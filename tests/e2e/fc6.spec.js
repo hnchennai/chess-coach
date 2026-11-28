@@ -25,6 +25,19 @@ function hangUnregister() {
   P.unregister = function () { window.__fc.push.calls.push('unregister'); window.__unreg = (window.__unreg || 0) + 1; return new Promise(() => {}); };
 }
 const PUSH = { push: { perm: 'granted' }, extra: [[hangUnregister, null]] };
+// A claude.ai cloud whose first pull answers only when released (as tests/e2e/fc4.spec.js): friend games wait to be recorded
+function fakeCloud() {
+  let release; const held = new Promise((r) => { release = r; });
+  window.__releaseCloud = () => release();
+  const doc = () => ({ get: () => held.then(() => ({ exists: false, data: () => null })), set: () => Promise.resolve() });
+  window.claude = { use: (k) => Promise.resolve(k === 'db' ? { doc } : { id: () => Promise.resolve('cloud-user') }) };
+}
+// Fix round 1, fix 3: the requests after the tap are a last sync with the old ID, then only its token refresh and deleteMe
+function afterTap(list, uid) {
+  const i = list.findIndex((x) => x[0] !== 'sync');
+  assert.ok(list.slice(0, i < 0 ? list.length : i).every((x) => x[1] === uid), 'the last sync is with the old ID');
+  return list.slice(i < 0 ? list.length : i);
+}
 const openSet = (page) => page.evaluate(() => window.__coach.openSettings());
 const closeSet = (page) => page.locator('[data-act="settingsclose"]').click();
 // The Friend games card in Settings, as the player sees it (null when it is not on screen)
@@ -33,9 +46,10 @@ const fset = (page) => page.evaluate(() => {
   if (!on(el)) return null;
   const bs = [...el.querySelectorAll('button')].filter(on), a = document.activeElement;
   const box = el.getBoundingClientRect();
-  return { id: t('fsId'), ask: t('fsAsk'), text: t('fsText'), msg: (document.getElementById('fsMsg') || {}).textContent || '', role: document.getElementById('fsMsg') ? document.getElementById('fsMsg').getAttribute('role') : null,
+  const ids = [...el.querySelectorAll('.fs-id')].filter(on).map((e) => e.textContent);
+  return { id: ids.length ? ids.join(' | ') : null, ids, ask: t('fsAsk'), text: t('fsText'), msg: (document.getElementById('fsMsg') || {}).textContent || '', role: document.getElementById('fsMsg') ? document.getElementById('fsMsg').getAttribute('role') : null,
     buttons: bs.map((b) => b.textContent + (b.disabled ? ' (off)' : '') + (b.getAttribute('aria-busy') === 'true' ? ' (busy)' : '')), spin: !!el.querySelector('[data-act="fdel"] .fg-spin'),
-    focus: a && el.contains(a) ? a.dataset.act || a.id : null, minH: Math.min(99, ...bs.map((b) => b.getBoundingClientRect().height)),
+    focus: a && el.contains(a) ? a.dataset.act || a.id : null, keepDesc: (el.querySelector('[data-act="fdelno"]') || { getAttribute: () => null }).getAttribute('aria-describedby'), minH: Math.min(99, ...bs.map((b) => b.getBoundingClientRect().height)),
     right: box.right, left: box.left, vw: window.innerWidth, scrollW: document.documentElement.scrollWidth, open: !document.getElementById('settingsSheet').hidden };
 });
 function fits(s, msg) {
@@ -188,7 +202,8 @@ const cases = [
     fits(s, 'done');
     await shot(D, 'settings_done');
     assert.equal(await D.evaluate(() => window.__unreg), 1, 'unregister was called once, and the delete did not wait for it');
-    assert.deepEqual(sentFrom(fb, 'D', i0), [['refresh', uidD], ['deleteMe', uidD]], 'only the token refresh and deleteMe');
+    assert.deepEqual(afterTap(sentFrom(fb, 'D', i0), uidD), [['refresh', uidD], ['deleteMe', uidD]], 'a last sync, then only the token refresh and deleteMe');
+    assert.ok(!(await D.evaluate(() => window.__coach.getProf().games.map((g) => g.id))).includes('f-' + g1), 'FC-D47: a game the delete forfeits is not in the history');
     const st = await frStore(D);
     assert.deepEqual([st.uid, st.games, st.del, st.tok, st.ask, st.since], [null, {}, [], null, false, 0]);
     assert.equal(JSON.parse(await D.evaluate((k) => localStorage.getItem(k), H.FKEY)).rt, null, 'the refresh token is gone once deleteMe answered ok');
@@ -217,7 +232,7 @@ const cases = [
     assert.equal((await fset(D)).msg, '', 'the done line does not come back');
     return [D, A, C];
   }],
-  ['After a delete a Challenge signs up a new ID, and asks for push again for it', async (vp, fb) => {
+  ['After a delete a Challenge signs up a new ID and registers push for it (allowed before: no new dialog, fix 4)', async (vp, fb) => {
     const D = await player(vp, fb, Object.assign({ who: 'D' }, PUSH));
     await challenge(D, 'w');
     await D.waitForTimeout(400);
@@ -232,7 +247,9 @@ const cases = [
     const sent = sentFrom(fb, 'D', i0);
     assert.deepEqual(sent.map((x) => x[0]), ['signUp', 'invite', 'hello']);
     assert.ok(sent.slice(1).every((x) => x[1] === st.uid), 'all with the new ID');
-    assert.equal((await D.evaluate(() => window.__fc.push.calls)).filter((c) => c.startsWith('requestPermissions')).length, asks + 1, 'asked again (FC-D14, for the new ID)');
+    const pc = await D.evaluate(() => window.__fc.push.calls);
+    assert.equal(pc.filter((c) => c.startsWith('requestPermissions')).length, asks, 'no new system dialog: the permission was already given');
+    assert.ok(pc.filter((c) => c === 'register').length >= 2, 'registered again for the new ID');
     await openSet(D);
     assert.equal((await fset(D)).id, W6.id + st.uid.slice(0, 8));
     return [D];
@@ -274,7 +291,7 @@ const cases = [
     st = await frStore(A);
     assert.deepEqual(st.del, []);
     assert.equal(fb.store.get('users', uid).gone, true);
-    assert.ok(sentFrom(fb, 'A', i0).every((x) => (x[0] === 'refresh' || x[0] === 'deleteMe') && x[1] === uid), 'only refresh and deleteMe: ' + JSON.stringify(sentFrom(fb, 'A', i0)));
+    assert.ok(sentFrom(fb, 'A', i0).every((x) => (x[0] === 'sync' || x[0] === 'refresh' || x[0] === 'deleteMe') && x[1] === uid), 'only a last sync, refresh and deleteMe: ' + JSON.stringify(sentFrom(fb, 'A', i0)));
     assert.deepEqual((await fset(A)).buttons, [W6.setting]);
     return [A];
   }],
@@ -322,6 +339,112 @@ const cases = [
     assert.equal(await E.evaluate(() => !!document.querySelector('#friendSet [data-act="fdelyes"]')), false, 'a delete already confirmed is retried without asking again');
     assert.deepEqual((await frStore(E)).del, []);
     return [A, B, E];
+  }],
+  // ---------- fix round 1 ----------
+  ['Fix 2: a finished game not yet recorded (cloud pull still pending) goes into the history and the record before the delete clears the store', async (vp, fb) => {
+    const D = await player(vp, fb, { who: 'D', extra: [[fakeCloud, null]] }), A = await player(vp, fb, { who: 'A' });
+    const gid = await startGame(D, A, 'w', null);
+    await refresh(D);
+    await fb.ops.handle({ uid: fb.store.get('games', gid).b }, { op: 'resign', g: gid });
+    await refresh(D);
+    await D.waitForFunction((g) => { const s = window.__coach.fr(); return s.games[g] && s.games[g].st === 'over'; }, gid, { timeout: 15000 });
+    await D.waitForTimeout(300);
+    assert.equal(await D.evaluate(() => window.__coach.getProf().games.length), 0, 'not recorded yet: the cloud pull is pending');
+    const opp = (await frStore(D)).games[gid].opp;
+    await openSet(D); await deleteAll(D); await waitMsg(D, W6.done);
+    const pg = await D.evaluate(() => window.__coach.getProf().games.map((g) => g.id + ':' + g.r));
+    assert.deepEqual(pg, ['f-' + gid + ':W'], 'in the history');
+    assert.deepEqual((await frStore(D)).friends[opp].res, { [gid]: 'w' }, 'and in the record');
+    return [D, A];
+  }],
+  ['Fix 3, FC-D47: a game the friend ended while this phone had not synced reaches the history; a game the delete forfeits does not', async (vp, fb) => {
+    const D = await player(vp, fb, { who: 'D' }), A = await player(vp, fb, { who: 'A' });
+    const g1 = await startGame(D, A, 'w', null), g2 = await startGame(D, A, 'b', null);
+    await refresh(D); await D.waitForTimeout(300);
+    await fb.ops.handle({ uid: fb.store.get('games', g1).b }, { op: 'resign', g: g1 }); // the friend resigns; D has not synced since
+    assert.equal((await frStore(D)).games[g1].st, 'active');
+    await openSet(D); await deleteAll(D); await waitMsg(D, W6.done);
+    const pg = await D.evaluate(() => window.__coach.getProf().games.map((g) => g.id + ':' + g.r));
+    assert.deepEqual(pg, ['f-' + g1 + ':W'], 'the win is in the history; the forfeited open game is not');
+    const rec = Object.values((await frStore(D)).friends).map((f) => f.res);
+    assert.deepEqual(rec, [{ [g1]: 'w' }], 'the record has the real result only');
+    assert.ok(!rec.some((r) => r[g2]), 'nothing for the forfeited game');
+    return [D, A];
+  }],
+  ['Fix 4: a player who said Don’t allow is not asked again after a delete (FC-D41)', async (vp, fb) => {
+    const D = await player(vp, fb, { who: 'D', push: { perm: 'prompt', answer: 'denied' }, extra: [[hangUnregister, null]] });
+    await challenge(D, 'w');
+    await D.waitForFunction(() => window.__fc.push.calls.some((c) => c.startsWith('requestPermissions')));
+    await openSet(D); await deleteAll(D); await waitMsg(D, W6.done); await closeSet(D);
+    await challenge(D, 'b');
+    await D.waitForTimeout(800);
+    const pc = await D.evaluate(() => window.__fc.push.calls);
+    assert.equal(pc.filter((c) => c.startsWith('requestPermissions')).length, 1, 'no second system dialog');
+    assert.equal(pc.filter((c) => c === 'register').length, 0, 'and no register');
+    return [D];
+  }],
+  ['Fix 5: a phone that was never asked for push gets no unregister call', async (vp, fb) => {
+    const uid = 'neverAsked0123456789', rt = 'rt-never-asked';
+    fb.refresh.set(rt, uid);
+    const D = await player(vp, fb, { who: 'D', store: { v: 1, test: true, uid, rt, ask: false, games: {} }, push: { perm: 'prompt' }, extra: [[hangUnregister, null]] });
+    await openSet(D); await deleteAll(D); await waitMsg(D, W6.done);
+    assert.equal(await D.evaluate(() => window.__unreg || 0), 0, 'no unregister');
+    assert.deepEqual(await D.evaluate(() => window.__fc.push.calls), [], 'no push plugin call at all');
+    return [D];
+  }],
+  ['Fix 6: a challenge link parked during the level check is dropped by the delete (no peek, no new ID)', async (vp, fb) => {
+    const C = await player(vp, fb, { who: 'C' }), D = await player(vp, fb, { who: 'D' });
+    const code = await challenge(C, 'w');
+    await challenge(D, 'w');
+    await D.evaluate(() => window.__coach.openPlacement(true));
+    await D.waitForFunction(() => window.Placement.isOpen());
+    await D.evaluate((u) => window.__fc.open(u), linkOf(code));
+    await D.evaluate(() => window.__coach.openSettings());
+    await D.evaluate(() => document.querySelector('#friendSet [data-act="fdel"]').click());
+    await D.evaluate(() => document.querySelector('#friendSet [data-act="fdelyes"]').click());
+    await waitMsg(D, W6.done);
+    const i0 = fb.calls.length;
+    await D.keyboard.press('Escape');
+    await D.keyboard.press('Escape');
+    await D.waitForFunction(() => !window.Placement.isOpen());
+    await goPlay(D); await D.waitForTimeout(1000);
+    assert.deepEqual(sentFrom(fb, 'D', i0), [], 'no peek and no sign-up without a fresh tap');
+    assert.equal((await frStore(D)).uid, null);
+    return [C, D];
+  }],
+  ['Fix 7: while an older delete has not finished, Settings shows its ID too, then the ID in use, one line each', async (vp, fb) => {
+    const D = await player(vp, fb, { who: 'D' });
+    await challenge(D, 'w');
+    const old = (await frStore(D)).uid;
+    fb.err.deleteMe = true;
+    await openSet(D); await deleteAll(D); await waitMsg(D, W6.error); await closeSet(D);
+    await challenge(D, 'b');
+    const now = (await frStore(D)).uid;
+    await openSet(D); await waitMsg(D, W6.error);
+    const s = await fset(D);
+    assert.deepEqual(s.ids, [W6.id + old.slice(0, 8), W6.id + now.slice(0, 8)]);
+    fits(s, 'two ID lines');
+    fb.err.deleteMe = 0;
+    return [D];
+  }],
+  ['Fix 8: the confirm steps’ focused buttons are described by their question (Delete and Resign)', async (vp, fb) => {
+    const D = await player(vp, fb, { who: 'D' }), A = await player(vp, fb, { who: 'A' });
+    const gid = await startGame(D, A, 'w', null);
+    await openSet(D);
+    await D.locator('#friendSet [data-act="fdel"]').click();
+    const s = await fset(D);
+    assert.equal(s.focus, 'fdelno');
+    assert.ok((s.keepDesc || '').split(' ').includes('fsAsk'), 'Keep my data is described by the question: ' + s.keepDesc);
+    await D.keyboard.press('Escape'); await closeSet(D);
+    await refresh(D);
+    await goPlay(D);
+    await D.locator('#friendCard [data-act="fopen"][data-g="' + gid + '"]').click();
+    await D.waitForFunction(() => window.__coach.st.mode === 'friend');
+    await D.locator('#friendBar [data-act="fresign"]').click();
+    const r = await D.evaluate(() => { const a = document.activeElement; return [a && a.dataset.act, a && a.getAttribute('aria-describedby')]; });
+    assert.equal(r[0], 'fresignno');
+    assert.ok((r[1] || '').split(' ').includes('fbAsk'), 'Keep playing is described by "Resign this game?": ' + r[1]);
+    return [D, A];
   }]
 ];
 

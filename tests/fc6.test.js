@@ -60,13 +60,13 @@ test('FC-D45: the approved wording, letter for letter, with no em dashes', () =>
 });
 
 test('The Friend game ID line: the first 8 characters of the uid; none with no ID and nothing pending', () => {
-  assert.equal(F.idLine(Object.assign(F.blank(), { uid: UID, rt: 'r' })), 'Friend game ID: 1a2b3c4d');
-  assert.equal(F.idLine(F.blank()), null);
+  assert.deepEqual(F.idLines(Object.assign(F.blank(), { uid: UID, rt: 'r' })), ['Friend game ID: 1a2b3c4d']);
+  assert.deepEqual(F.idLines(F.blank()), []);
   assert.equal(F.hasData(F.blank()), false);
   assert.equal(F.hasData(Object.assign(F.blank(), { uid: UID, rt: 'r' })), true);
   // an unfinished delete still holds data on the server: its ID shows (for an email request) and the button stays
   const s = full(); F.startDelete(s, T);
-  assert.equal(F.idLine(s), 'Friend game ID: 1a2b3c4d');
+  assert.deepEqual(F.idLines(s), ['Friend game ID: 1a2b3c4d']);
   assert.equal(F.hasData(s), true);
   assert.equal(F.delPending(s), true);
 });
@@ -81,6 +81,7 @@ test('FC-D44: a delete clears the ID and everything bound to it, keeps the nickn
   assert.deepEqual(s.links, []); assert.equal(s.launch, null);
   assert.deepEqual(s.friends, { [OPP]: { n: 'Priya', t: T - 9000, res: { [GID2]: 'w' } } }, 'nicknames and records stay');
   assert.equal(s.col, 'b'); assert.equal(s.test, true);
+  assert.equal(s.rechk, true, 'fix 4: asked before, so the next ask checks the permission first');
   assert.deepEqual(s.del, [{ uid: UID, rt: 'rt-old', t: T }], 'the unfinished delete keeps the old refresh token until deleteMe answers ok');
   assert.equal(F.startDelete(F.blank(), T), false, 'no ID: nothing to delete');
 });
@@ -233,7 +234,7 @@ test('A Challenge while a delete is still unfinished signs up a new ID; the old 
   let s = F.read(st.m.raw);
   assert.equal(s.uid, 'newuid12345'); assert.equal(s.rt, 'rt-new');
   assert.deepEqual(s.del.map((d) => d.uid), [UID], 'the old delete still waits');
-  assert.equal(F.idLine(s), 'Friend game ID: newuid12', 'the ID line shows the ID in use');
+  assert.deepEqual(F.idLines(s), ['Friend game ID: 1a2b3c4d', 'Friend game ID: newuid12'], 'the waiting ID, then the ID in use (fix 7)');
   assert.equal(await c.finishDelete(), true);
   assert.equal(net.calls[2].body, 'grant_type=refresh_token&refresh_token=rt-old');
   assert.equal(net.calls[3].headers.Authorization, 'Bearer id-' + UID);
@@ -254,4 +255,61 @@ test('Two unfinished deletes go one after the other; the placeholder config refu
   await assert.rejects(c2.finishDelete(), (e) => e.code === 'config');
   assert.equal(net2.calls.length, 0);
   assert.equal(await client(fakeNet([]), memStorage()).finishDelete(), true, 'nothing pending: done, no request');
+});
+
+// ---------- FC6a fix round 1 ----------
+test('Fix 1: a refresh in flight at the Delete tap never falls through to a sign-up (Challenge, peek or accept)', async () => {
+  for (const [op, data] of [['invite', { col: 'w' }], ['peek', { code: '7K3M9QH2XA' }], ['accept', { code: '7K3M9QH2XA' }]]) {
+    let release;
+    const held = new Promise((r) => { release = r; });
+    const net = fakeNet([
+      ['https://auth.fc.test/v1/accounts:signUp', async () => ({ status: 200, body: { idToken: 'id-new', refreshToken: 'rt-new', expiresIn: '3600', localId: 'newuid12345' } })],
+      ['https://token.fc.test/v1/token', async () => { await held; return refreshOk(UID)(); }],
+      [fnUrl, async () => ({ status: 200, body: { result: { now: T, games: [] } } })]
+    ]);
+    const st = memStorage(JSON.stringify(full()));
+    const c = client(net, st);
+    const p = c.op(op, data);
+    await new Promise((r) => setTimeout(r, 20));
+    c.startDelete();
+    release();
+    assert.equal(await p, null, op + ': dropped');
+    assert.deepEqual(opsOf(net), ['https://token.fc.test/v1/token'], op + ': no sign-up, no op');
+    const s = F.read(st.m.raw);
+    assert.equal(s.uid, null, op); assert.equal(s.rt, null, op);
+  }
+});
+
+test('Fix 1: after the tap, an old auth that answers late cannot let two Challenges sign up twice', async () => {
+  let releaseOld, releaseNew;
+  const heldOld = new Promise((r) => { releaseOld = r; }), heldNew = new Promise((r) => { releaseNew = r; });
+  let n = 0;
+  const net = fakeNet([
+    ['https://auth.fc.test/v1/accounts:signUp', async () => { n++; await heldNew; return { status: 200, body: { idToken: 'id-new' + n, refreshToken: 'rt-new' + n, expiresIn: '3600', localId: 'newuid' + n } }; }],
+    ['https://token.fc.test/v1/token', async () => { await heldOld; return refreshOk(UID)(); }],
+    [fnUrl, async () => ({ status: 200, body: { result: { now: T, games: [] } } })]
+  ]);
+  const c = client(net, memStorage(JSON.stringify(full())));
+  const old = c.op('hello', {}, { signUp: false });
+  await new Promise((r) => setTimeout(r, 20));
+  c.startDelete();
+  const a = c.op('invite', { col: 'w' });
+  await new Promise((r) => setTimeout(r, 20));
+  releaseOld(); await old;
+  await new Promise((r) => setTimeout(r, 20));
+  const b = c.op('invite', { col: 'b' });
+  await new Promise((r) => setTimeout(r, 20));
+  releaseNew();
+  await Promise.all([a, b]);
+  assert.equal(n, 1, 'one sign-up');
+  assert.equal(opsOf(net).filter((x) => x === 'https://auth.fc.test/v1/accounts:signUp').length, 1);
+});
+
+test('Fix 7: one "Friend game ID: xxxxxxxx" line per ID: the IDs whose delete has not finished first, then the ID in use', () => {
+  const s = full(); F.startDelete(s, T);
+  assert.deepEqual(F.idLines(s), ['Friend game ID: 1a2b3c4d']);
+  s.uid = 'newuid12345'; s.rt = 'rt-new';
+  assert.deepEqual(F.idLines(s), ['Friend game ID: 1a2b3c4d', 'Friend game ID: newuid12']);
+  assert.deepEqual(F.idLines(F.blank()), []);
+  assert.deepEqual(F.idLines(Object.assign(F.blank(), { uid: UID, rt: 'r' })), ['Friend game ID: 1a2b3c4d']);
 });

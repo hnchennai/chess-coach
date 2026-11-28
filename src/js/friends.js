@@ -80,8 +80,9 @@
   /* col: the colour picked last in the Challenge sheet (FC-D27); launch: the last launch link shown and when (fix 2);
      friends: { <opp>: { n: nickname, t: ms, res: { <gameId>: 'w'|'l'|'d' } } } (FC-D29; FC4 fills res);
      FC5: tok, the push token the server has (sent with op hello); ask, this phone was asked for notifications (FC-D14: once)
-     FC6a: del, the unfinished deletes: [{ uid, rt, t }], the ID and its refresh token, kept only until deleteMe answers ok */
-  function blank() { return { v: 1, uid: null, rt: null, tok: null, ask: false, since: 0, skew: 0, test: false, col: 'r', launch: null, links: [], friends: {}, games: {}, del: [] }; }
+     FC6a: del, the unfinished deletes: [{ uid, rt, t }], the ID and its refresh token, kept only until deleteMe answers ok;
+     rechk, this phone was asked before a delete: the next ask checks the permission first (fix round 1, fix 4) */
+  function blank() { return { v: 1, uid: null, rt: null, tok: null, ask: false, rechk: false, since: 0, skew: 0, test: false, col: 'r', launch: null, links: [], friends: {}, games: {}, del: [] }; }
 
   function normFriend(x) {
     var res = {}, r = isObj(x.res) ? x.res : {};
@@ -124,6 +125,7 @@
     if (typeof o.rt === 'string' && o.rt) s.rt = o.rt;
     if (tokenOk(o.tok)) s.tok = o.tok;
     s.ask = o.ask === true;
+    s.rechk = o.rechk === true;
     if (num(o.since) && o.since >= 0) s.since = o.since;
     if (num(o.skew)) s.skew = o.skew;
     s.test = o.test === true;
@@ -360,24 +362,29 @@
   function delPending(s) { return !!s && Array.isArray(s.del) && s.del.length > 0; }
   /* Settings shows the ID line and the button while this phone has an ID or a delete that has not finished (FC-D42) */
   function hasData(s) { return !!s && (!!s.uid || delPending(s)); }
-  /* "Friend game ID: 1a2b3c4d": the ID in use, else the one whose delete has not finished (for an email request), else none */
-  function idLine(s) {
-    var u = s && s.uid ? s.uid : delPending(s) ? s.del[s.del.length - 1].uid : null;
-    return u ? COPY.idLine + u.slice(0, 8) : null;
+  /* "Friend game ID: 1a2b3c4d", one line per ID (fix round 1, fix 7): the IDs whose delete has not finished first (their data is
+     still on the server, so an email request can quote them), then the ID in use. None: no line. */
+  function idLines(s) {
+    var ids = (delPending(s) ? s.del.map(function (d) { return d.uid; }) : []).concat(s && s.uid ? [s.uid] : []), out = [];
+    ids.forEach(function (u) { var l = COPY.idLine + u.slice(0, 8); if (out.indexOf(l) < 0) out.push(l); });
+    return out;
   }
   /* The tap on Delete: the ID and everything bound to it leave the store at once (the games, the waiting moves, the sync cursor,
      the push token and the ask, so a later Challenge registers push again for a new ID; the links), before deleteMe is called.
+     Fix round 1, fix 4: rechk, when this phone had been asked, so the next Challenge or Accept checks the permission before it
+     asks (FC-D41: a player who said Don't allow is never asked again; one who allowed gets no second dialog).
      The ID's refresh token moves into the unfinished delete, so only deleteMe can ever use it again (no other op with that ID),
      and a later Challenge signs up a new ID even while it waits. FC-D44: the nicknames and records (friends), the last colour
      and the test toggle stay; the phone's history is in the profile, which this never touches. false: no ID. */
   function startDelete(s, now) {
     if (!s || !s.uid || !s.rt) return false;
     s.del = (Array.isArray(s.del) ? s.del : []).concat([{ uid: s.uid, rt: s.rt, t: num(now) ? now : 0 }]).slice(-DEL_KEPT);
+    if (s.ask) s.rechk = true;
     s.uid = null; s.rt = null; s.games = {}; s.since = 0; s.skew = 0; s.tok = null; s.ask = false; s.links = []; s.launch = null;
     return true;
   }
 
-  return { CONFIG: CONFIG, name: name, delPending: delPending, hasData: hasData, idLine: idLine, startDelete: startDelete, CHANNEL: CHANNEL, tokenOk: tokenOk, pushGame: pushGame,
+  return { CONFIG: CONFIG, name: name, delPending: delPending, hasData: hasData, idLines: idLines, startDelete: startDelete, CHANNEL: CHANNEL, tokenOk: tokenOk, pushGame: pushGame,
     queue: queue, sendable: sendable, toSend: toSend, moveReq: moveReq, settleSend: settleSend, outcome: outcome, endCopy: endCopy, recorded: recorded, record: record,
     toRecord: toRecord, entry: entry, histName: histName, oppName: oppName, boardTitle: boardTitle, boardLine: boardLine, canOffer: canOffer, offered: offered,
     offerFrom: offerFrom, drawLine: drawLine, refusalLine: refusalLine, needsName: needsName, endedAt: endedAt, turnOf: turnOf, replayed: replayed, safeCopy: safeCopy, REPLAY_MS: REPLAY_MS, KEY: KEY, MAX_OPEN: MAX_OPEN, NICK_MAX: NICK_MAX, COPY: COPY, CODE_RE: CODE_RE,

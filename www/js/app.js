@@ -3730,15 +3730,21 @@
   var frPulled = false;
   function frSettle() {
     if (!FR) return;
+    var add = frRecordDone(cloudSettled() || frPulled || cloudState === 'failed');
+    if (st.mode === 'friend' || add) render(); else renderFriends();
+    if (add && st.tab === 'progress') renderProgress();
+  }
+  /* Each finished game with a result not yet counted goes into prof.games (deduped by its f- id) and the record. ok: false waits
+     (the cloud gate above). FC6a fix round 1, fix 2: a delete calls it with true, so a finished game is never wiped unrecorded. */
+  function frRecordDone(ok) {
     var s = FR.store(), add = false;
-    if (cloudSettled() || frPulled || cloudState === 'failed') Friends.toRecord(s).forEach(function (id) {
+    if (ok) Friends.toRecord(s).forEach(function (id) {
       var e = Friends.entry(s.games[id], s.skew); if (!e) return;
       if (!prof.games.some(function (x) { return x && x.id === e.id; })) { prof.games.unshift(e); prof.games = prof.games.slice(0, 30); dayRec(e.d).games++; add = true; }
       FR.record(id);
     });
     if (add) saveProfile();
-    if (st.mode === 'friend' || add) render(); else renderFriends();
-    if (add && st.tab === 'progress') renderProgress();
+    return add;
   }
   /* Every 60 s: a waiting move is sent again; with the board open the friend's move comes in (push is FC5); the time lines move on */
   function frTick() {
@@ -3818,7 +3824,7 @@
     var C = Friends.COPY, open = g.st === 'active', from = Friends.offerFrom(g), s = FR.store(), h = '', A = frActing[g.id] || null;
     if (!bar._built) { bar._built = true; bar.innerHTML = '<p class="fg-msg" id="fbMsg" role="status"></p><div class="controls fg-ctl" id="fbBtns"></div><p class="sr" id="fbLive" role="status"></p>'; }
     if (frBarMsg && (frBarMsg.g !== g.id || frBarMsg.v !== g.v)) frBarMsg = null; /* fix 2: a line about an older state of the game goes */
-    if (open && frConfirm === g.id) h = '<p class="fg-ask" id="fbAsk">' + esc(C.resignAsk) + '</p>' + frBtn('btn danger', 'fresignyes', C.resign, { busy: A === 'fresignyes', off: !!A, extra: ' aria-describedby="fbAsk"' }) + frBtn('btn', 'fresignno', C.keep, { off: !!A });
+    if (open && frConfirm === g.id) h = '<p class="fg-ask" id="fbAsk">' + esc(C.resignAsk) + '</p>' + frBtn('btn danger', 'fresignyes', C.resign, { busy: A === 'fresignyes', off: !!A, extra: ' aria-describedby="fbAsk"' }) + frBtn('btn', 'fresignno', C.keep, { off: !!A, extra: ' aria-describedby="fbAsk"' }); /* FC6a fix 8: focus starts here, so it reads the question */
     else if (open) {
       /* fix 2: no Accept or Decline while my move waits (it clears the offer on the server); Friends.offerFrom says so */
       if (from === 'friend') h = frBtn('btn primary', 'fdaccept', C.accept, { busy: A === 'fdaccept', off: !!A, extra: ' aria-describedby="fbMsg"' }) + frBtn('btn', 'fdecline', C.decline, { busy: A === 'fdecline', off: !!A, extra: ' aria-describedby="fbMsg"' });
@@ -3860,8 +3866,16 @@
      Challenge or Accept asks once more. Never at start. */
   function frPushFirst() {
     if (!frPush || !frOn() || !FR.signedIn() || FR.store().ask) return;
+    var re = FR.store().rechk === true;
     FR.setAsk(); frPushListen();
-    pcall(function () { return frPush.requestPermissions(); }).then(function (r) { if (r && r.receive === 'granted') frPushReg(); }).catch(rmNone);
+    function ask() { pcall(function () { return frPush.requestPermissions(); }).then(function (r) { if (r && r.receive === 'granted') frPushReg(); }).catch(rmNone); }
+    /* FC6a fix round 1, fix 4: asked before a delete: check first. Allowed: register for the new ID with no dialog; "Don't allow":
+       never asked again (FC-D41); "prompt" (turned off since, or never answered): ask as usual */
+    if (!re) { ask(); return; }
+    pcall(function () { return frPush.checkPermissions(); }).then(function (r) {
+      var p = r && r.receive;
+      if (p === 'granted') frPushReg(); else if (p === 'prompt') ask();
+    }).catch(rmNone);
   }
   /* The channel the server's messages name, then register(): its "registration" event brings the token */
   function frPushReg() {
@@ -3928,11 +3942,11 @@
     if (!box._built) { box._built = true; box.innerHTML = '<div id="fsSw"></div><div id="fsDel"></div><p class="fg-msg" id="fsMsg" role="status"></p>'; }
     var on = FR.store().test === true;
     var sw = tog ? '<button class="switchrow" type="button" role="switch" aria-checked="' + on + '" data-act="ftest" id="friendSw"><span><b>' + esc(C.setting) + '</b></span><i class="sw" aria-hidden="true"></i></button>' : '';
-    var line = Friends.idLine(FR.store()), dh = '';
+    var lines = Friends.idLines(FR.store()), dh = '';
     if (del) {
-      dh = line ? '<p class="fs-id" id="fsId">' + esc(line) + '</p>' : '';
+      dh = lines.length ? '<div id="fsIds">' + lines.map(function (l) { return '<p class="fs-id">' + esc(l) + '</p>'; }).join('') + '</div>' : ''; /* fix round 1, fix 7: one line per ID */
       if (frDel.ask && !frDel.busy) dh += '<p class="fg-ask" id="fsAsk">' + esc(C.delAsk) + '</p><p class="fs-text" id="fsText">' + esc(C.delText) + '</p><div class="fg-acts">' +
-        frBtn('btn danger', 'fdelyes', C.delYes, { extra: ' aria-describedby="fsAsk fsText"' }) + frBtn('btn', 'fdelno', C.delKeep) + '</div>';
+        frBtn('btn danger', 'fdelyes', C.delYes, { extra: ' aria-describedby="fsAsk fsText"' }) + frBtn('btn', 'fdelno', C.delKeep, { extra: ' aria-describedby="fsAsk fsText"' }) + '</div>'; /* fix 8: the focused button reads the question */
       else dh += frBtn('btn fs-del', 'fdel', C.delBtn, { busy: frDel.busy });
     }
     var a = document.activeElement, keep = a && box.contains(a) ? a.dataset.act || '' : null;
@@ -3970,19 +3984,36 @@
     frDel.ask = true; frDel.msg = ''; renderFriendSet(); frDelFocus('fdelno');
   }
   function frDelKeep() { if (!frDel.ask) return; frDel.ask = false; renderFriendSet(); frDelFocus('fdel'); }
+  /* Delete, after the confirm step. Fix round 1, fix 3: first one last sync with the old ID (fresh, at most DEL_SYNC_MS; offline or
+     a failure goes on), so a game the server ended while the app was closed (the friend resigned) reaches the history. Then the
+     commit point: every finished game is recorded (fix 2, without the cloud gate; FC-D47: a game this delete forfeits is never
+     seen by this phone, so it is not recorded), unregister() only if push was set up here (fix 5), a link parked during the level
+     check goes (fix 6), the ID leaves the store, and deleteMe runs. */
+  var DEL_SYNC_MS = 10000;
   function frDelGo() {
     if (!FR || !frDel.ask || frDel.busy) return;
     frDel.ask = false;
     if (frOffline()) { frDel.msg = Friends.COPY.offline; renderFriendSet(); frDelFocus('fdel'); return; }
-    if (FR.store().uid) {
-      frSettle(); /* a finished game this phone has not recorded yet goes into the history first (it stays there) */
-      if (frPush) pcall(function () { return frPush.unregister(); }).catch(rmNone); /* never awaited: plugin 8.1.3 never resolves it */
-      frTokWait = null; frPushPend = null; frLine = null; frBarMsg = null; frConfirm = null; frBusy = {}; frActing = {}; frSending = {};
+    if (!FR.store().uid) { frDelRun(); return; }
+    frDel.busy = true; frDel.msg = ''; renderFriendSet();
+    var done = false;
+    function commit() {
+      if (done) return; done = true;
+      var add = frRecordDone(true);
+      var s = FR.store(), pushed = !!(s.ask || s.tok); /* read before startDelete clears them */
+      if (frPush && pushed) pcall(function () { return frPush.unregister(); }).catch(rmNone); /* never awaited: plugin 8.1.3 never resolves it */
+      frTokWait = null; frPushPend = null; frPending = null; frLine = null; frBarMsg = null; frConfirm = null; frBusy = {}; frActing = {}; frSending = {};
       FR.startDelete(); /* from here no request with that ID but deleteMe (fclient.js drops any answer still on its way) */
       if (st.mode === 'friend') frLeave();
       render();
+      if (add && st.tab === 'progress') renderProgress();
+      frDel.busy = false; frDelRun();
     }
-    frDelRun();
+    var p = null;
+    try { p = FR.sync({ fresh: true }); } catch (e) { p = null; }
+    if (!p) { commit(); return; }
+    p.then(commit, commit);
+    setTimeout(commit, DEL_SYNC_MS);
   }
   /* deleteMe for every unfinished delete. Network errors: tried again after 1 s and 3 s, then at the next start, when Settings
      opens, on online, or on a tap. The line is shown only while Settings is open. */

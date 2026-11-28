@@ -91,13 +91,16 @@
     function auth(allowSignUp, force) {
       if (!force && id && now() < id.exp - EARLY) return Promise.resolve(true);
       if (authP) return authP;
-      authP = (store.rt ? refresh() : Promise.resolve(false)).then(function (ok) {
+      /* FC6a fix round 1, fix 1: a refresh in flight at the Delete tap answers false; it must not fall through to a sign-up, and
+         this old auth must not clear a newer one when it ends */
+      var g0 = gen;
+      var mine = authP = (store.rt ? refresh() : Promise.resolve(false)).then(function (ok) {
         if (ok) return true;
-        if (!allowSignUp) return false;
+        if (!allowSignUp || gen !== g0) return false;
         return signUp();
       });
-      authP.then(function () { authP = null; }, function () { authP = null; });
-      return authP;
+      mine.then(function () { if (authP === mine) authP = null; }, function () { if (authP === mine) authP = null; });
+      return mine;
     }
 
     function callOnce(data) {
@@ -242,7 +245,7 @@
         });
       },
       /* FC-D14: the notification permission is asked once, on the first Challenge or Accept */
-      setAsk: function () { store.ask = true; save(); },
+      setAsk: function () { store.ask = true; store.rechk = false; save(); }, /* FC6a fix 4: the check after a delete is done once */
       /* FC5 fix round 1, fix 6: a restored backup's ask and tok (FC-D30) are another phone's: ask again here */
       resetPush: function () { store.ask = false; store.tok = null; save(); },
       setCol: function (c) { if (c === 'w' || c === 'b' || c === 'r') { store.col = c; save(); } },

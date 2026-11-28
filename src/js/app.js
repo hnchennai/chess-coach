@@ -2438,9 +2438,11 @@
     setOpener = document.activeElement; renderLevelCard(); renderLook(); adDebug(); renderRemind(); remindPerm(); renderFriendSet();
     sh.hidden = false; document.documentElement.classList.add('sheet-open'); adSync(); /* A-D12 */
     var pn = sh.querySelector('.sheet-panel'); if (pn) pn.focus({ preventScroll: true });
+    frSetShown(); /* FC6a: an unfinished delete is tried again */
   }
   function closeSettings(noFocus) {
     var sh = $('settingsSheet'); if (!sh || sh.hidden) return;
+    frSetHidden(); /* FC6a: the delete's confirm step and line go with the sheet */
     sh.hidden = true; document.documentElement.classList.remove('sheet-open'); unask(); adSync();
     var back = setOpener && setOpener.isConnected && setOpener.offsetParent !== null ? setOpener : $('settingsBtn');
     if (!noFocus && back) back.focus(); setOpener = null;
@@ -2455,7 +2457,7 @@
   }
   document.addEventListener('keydown', function (e) {
     var sh = $('settingsSheet'); if (!sh || sh.hidden) return;
-    if (e.key === 'Escape') { e.preventDefault(); closeSettings(); return; }
+    if (e.key === 'Escape') { e.preventDefault(); if (frDel.ask) frDelKeep(); else closeSettings(); return; } /* FC6a: Esc on the delete's confirm step is Keep my data */
     if (e.key === 'Tab') { trapTab(sh.querySelector('.sheet-panel'), e); return; }
     var t = e.target; if (!t || !t.dataset || !t.dataset.lvset) return;
     var d = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key]; if (!d) return;
@@ -3094,6 +3096,10 @@
     if (d.act === 'fcancel') { frCancel(d.g); return; }
     if (d.act === 'fshare') { frAgain(d.g); return; }
     if (d.act === 'ftest') { frToggle(); return; }
+    /* FC6a: Delete my friend game data (Settings) */
+    if (d.act === 'fdel') { frDelAsk(); return; }
+    if (d.act === 'fdelyes') { frDelGo(); return; }
+    if (d.act === 'fdelno') { frDelKeep(); return; }
     if (d.fcol) { frPick(d.fcol); return; }
     /* FC4: the friend board */
     if (d.act === 'fopen') { frOpenBoard(d.g); return; }
@@ -3199,7 +3205,7 @@
        note closes as its Esc does, which leaves a tip behind it alone (s2a). */
     if (step === 'close' || step === 'home' || step === 'leave') { hideTip(); if (st.pv) endPreview(); }
     switch (step) {
-      case 'settings': closeSettings(); return true;
+      case 'settings': if (frDel.ask) frDelKeep(); else closeSettings(); return true; /* FC6a: back on the delete's confirm step is Keep my data */
       case 'check': Placement.onEsc(); return true; /* where Esc does nothing the press is still used up: never leave from the level check */
       case 'note': escNote(); return true;
       case 'close': closeAct(); return true; /* phones only: a review opened mid-game goes back to the game (G-D27) */
@@ -3413,7 +3419,7 @@
      Wording section; tech spec sections 3, 8 and 9). The UI only: rules and wording are in friends.js, the network in fclient.js.
      Android app only: fclient.js and fconfig.js are loaded only there (scripts/build.sh). On the web FR stays null, so there is
      no card, no Settings row, no sheet and no request (FC-D4, scenario 11). In the app the card shows only when
-     Friends.available() says so: the launch switch (off until FC6), or Settings' "Friend games (test)", which exists only in a
+     Friends.available() says so: the launch switch (off until FC6b), or Settings' "Friend games (test)", which exists only in a
      test build (window.CC_BUILD.test, written by scripts/build.sh) with a real friend server config (fix round 1, fix 1).
      No request is made before the player's first Challenge or opened challenge link (FC-D3). Nicknames and records are in the
      friend store on this phone, never in the profile or the cloud save (FC-D29). Every plugin call and every request is a
@@ -3910,13 +3916,99 @@
     switchTab('play'); render();
     frSync(true, function () { if (st.mode !== 'friend' && !Placement.isOpen()) open(); }, true);
   }
-  /* Settings: "Friend games (test)", only in a test build with a real config while the launch switch is off (fix 1) */
+  /* Settings' Friend games card: "Friend games (test)", only in a test build with a real config while the launch switch is off
+     (fix 1); FC6a: the Friend game ID line and Delete my friend game data, whenever this phone has an ID or a delete that has
+     not finished, even with the feature off (FC-D42: deletion stays reachable while there is data). Never on the web (FR is
+     null). Its frame (the toggle, the delete part, one persistent role="status" line) is built once; a render changes only what
+     changed. */
   function renderFriendSet() {
     var box = $('friendSet'); if (!box) return;
-    if (!frToggleShown()) { box.hidden = true; box.innerHTML = ''; return; }
+    var C = Friends.COPY, tog = frToggleShown(), del = !!FR && (Friends.hasData(FR.store()) || frDel.busy), msg = frDel.busy ? C.busy : frDel.msg || '';
+    if (!FR || (!tog && !del && !msg)) { box.hidden = true; box.innerHTML = ''; box._built = false; return; }
+    if (!box._built) { box._built = true; box.innerHTML = '<div id="fsSw"></div><div id="fsDel"></div><p class="fg-msg" id="fsMsg" role="status"></p>'; }
     var on = FR.store().test === true;
-    box.innerHTML = '<button class="switchrow" type="button" role="switch" aria-checked="' + on + '" data-act="ftest" id="friendSw"><span><b>' + esc(Friends.COPY.setting) + '</b></span><i class="sw" aria-hidden="true"></i></button>';
+    var sw = tog ? '<button class="switchrow" type="button" role="switch" aria-checked="' + on + '" data-act="ftest" id="friendSw"><span><b>' + esc(C.setting) + '</b></span><i class="sw" aria-hidden="true"></i></button>' : '';
+    var line = Friends.idLine(FR.store()), dh = '';
+    if (del) {
+      dh = line ? '<p class="fs-id" id="fsId">' + esc(line) + '</p>' : '';
+      if (frDel.ask && !frDel.busy) dh += '<p class="fg-ask" id="fsAsk">' + esc(C.delAsk) + '</p><p class="fs-text" id="fsText">' + esc(C.delText) + '</p><div class="fg-acts">' +
+        frBtn('btn danger', 'fdelyes', C.delYes, { extra: ' aria-describedby="fsAsk fsText"' }) + frBtn('btn', 'fdelno', C.delKeep) + '</div>';
+      else dh += frBtn('btn fs-del', 'fdel', C.delBtn, { busy: frDel.busy });
+    }
+    var a = document.activeElement, keep = a && box.contains(a) ? a.dataset.act || '' : null;
+    var s1 = $('fsSw'), s2 = $('fsDel'), m = $('fsMsg');
+    if (s1._h !== sw) { s1._h = sw; s1.innerHTML = sw; }
+    if (s2._h !== dh) { s2._h = dh; s2.innerHTML = dh; }
+    if (m.textContent !== msg) m.textContent = msg;
     box.hidden = false;
+    if (keep != null && !box.contains(document.activeElement)) frDelFocus(keep, true);
+  }
+  /* ---------- FC6a: Delete my friend game data (tech spec section 9 "Settings" and section 4 note (b); product spec FC-D16,
+     FC-D17, FC-D22, FC-D42 to FC-D45, scenario 10, criterion 9). Offline at the tap: the approved line, nothing changes. Then a
+     confirm step as Resign's (focus on Keep my data; Esc and back keep). Delete: the push work stops (unregister() is called and
+     never waited for: plugin 8.1.3 never resolves it), the ID and everything bound to it leave the friend store at once (its
+     refresh token waits in the unfinished delete, store.del), then deleteMe, retried on network errors. An unfinished delete
+     survives a restart and is tried again at the next start, when Settings opens and when the phone is back online, and never any
+     other op with that ID (fclient.js). The phone's history (prof.games) and the nicknames and records stay (FC-D44). ---------- */
+  var frDel = { ask: false, busy: false, msg: '' }, DEL_RETRY = [1000, 3000], frDelOnline = false;
+  function frSetOpen() { var sh = $('settingsSheet'); return !!sh && !sh.hidden; }
+  /* Focus on a button of the card (the same one, else Delete, else the Settings sheet: never the page). lost: only when the focus
+     went with a button a render took away (it is on the page or parked on the sheet), so a run that ends while the player is
+     elsewhere in Settings leaves the focus alone. */
+  function frDelFocus(act, lost) {
+    var box = $('friendSet'), sh = $('settingsSheet'); if (!box || !frSetOpen()) return;
+    var pn = sh.querySelector('.sheet-panel'), a = document.activeElement;
+    if (lost && a && a !== pn && sh.contains(a)) return;
+    var b = (act && box.querySelector('[data-act="' + act + '"]:not([disabled])')) || box.querySelector('[data-act="fdel"]:not([disabled])') || pn;
+    if (b && b !== a) try { b.focus({ preventScroll: true }); } catch (e) {}
+  }
+  function frDelAsk() {
+    if (!FR || frDel.busy || !Friends.hasData(FR.store())) return;
+    var s = FR.store();
+    if (!s.uid && FR.delPending()) { frDelRun(); return; } /* already confirmed and waiting: this tap tries again now */
+    if (frOffline()) { frDel.ask = false; frDel.msg = Friends.COPY.offline; renderFriendSet(); return; } /* nothing changes */
+    frDel.ask = true; frDel.msg = ''; renderFriendSet(); frDelFocus('fdelno');
+  }
+  function frDelKeep() { if (!frDel.ask) return; frDel.ask = false; renderFriendSet(); frDelFocus('fdel'); }
+  function frDelGo() {
+    if (!FR || !frDel.ask || frDel.busy) return;
+    frDel.ask = false;
+    if (frOffline()) { frDel.msg = Friends.COPY.offline; renderFriendSet(); frDelFocus('fdel'); return; }
+    if (FR.store().uid) {
+      frSettle(); /* a finished game this phone has not recorded yet goes into the history first (it stays there) */
+      if (frPush) pcall(function () { return frPush.unregister(); }).catch(rmNone); /* never awaited: plugin 8.1.3 never resolves it */
+      frTokWait = null; frPushPend = null; frLine = null; frBarMsg = null; frConfirm = null; frBusy = {}; frActing = {}; frSending = {};
+      FR.startDelete(); /* from here no request with that ID but deleteMe (fclient.js drops any answer still on its way) */
+      if (st.mode === 'friend') frLeave();
+      render();
+    }
+    frDelRun();
+  }
+  /* deleteMe for every unfinished delete. Network errors: tried again after 1 s and 3 s, then at the next start, when Settings
+     opens, on online, or on a tap. The line is shown only while Settings is open. */
+  function frDelRun() {
+    if (!FR || frDel.busy || !FR.delPending()) return;
+    if (frOffline()) { if (frSetOpen()) { frDel.msg = Friends.COPY.offline; renderFriendSet(); } return; }
+    frDel.busy = true; frDel.msg = ''; renderFriendSet();
+    var n = 0;
+    (function go() {
+      FR.finishDelete().then(function () {
+        frDel.busy = false; frDel.msg = frSetOpen() ? Friends.COPY.delDone : ''; renderFriendSet(); frDelFocus(null, true);
+      }, function (e) {
+        var off = e && e.code === 'offline';
+        if (off && n < DEL_RETRY.length && !frOffline()) { setTimeout(go, DEL_RETRY[n++]); return; }
+        frDel.busy = false; frDel.msg = frSetOpen() ? (off ? Friends.COPY.offline : Friends.COPY.error) : ''; renderFriendSet(); frDelFocus('fdel', true);
+      });
+    })();
+  }
+  /* Settings opened: an unfinished delete is tried again. Settings closed: the confirm step and the line go. */
+  function frSetShown() { frDelRun(); }
+  function frSetHidden() { frDel.ask = false; frDel.msg = ''; }
+  /* Start-up (friendsBoot), with or without the feature on: an unfinished delete from before is finished */
+  function frDelBoot() {
+    if (!FR) return;
+    if (!frDelOnline) { frDelOnline = true; window.addEventListener('online', function () { frDelRun(); }); }
+    frDelRun();
   }
   function frToggle() { if (!frToggleShown()) return; FR.setTest(!FR.store().test); renderFriendSet(); var b = $('friendSw'); if (b) b.focus(); friendsBoot(true); render(); } /* later: no launch link (one from before the toggle is not read now) */
   document.addEventListener('keydown', function (e) {
@@ -3935,6 +4027,7 @@
   var frBooted = false;
   function friendsBoot(later) {
     renderFriendSet();
+    frDelBoot(); /* FC6a: an unfinished delete, also with the feature off */
     if (!FR || !frApp || frBooted || !frOn()) return;
     frBooted = true;
     try { var a = frApp.addListener('appUrlOpen', function (d) { try { frLink(d && d.url, false); } catch (e) {} }); if (a && typeof a.catch === 'function') a.catch(rmNone); } catch (e) {}

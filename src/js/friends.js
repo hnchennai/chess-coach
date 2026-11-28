@@ -7,7 +7,7 @@
   if (typeof module === 'object' && module.exports) module.exports = F; else root.Friends = F;
 })(typeof window !== 'undefined' ? window : this, function () {
   'use strict';
-  /* THE LAUNCH SWITCH (tech spec section 0). Off until slice FC6 and the Play forms are done; turning it on is a checkpoint
+  /* THE LAUNCH SWITCH (tech spec section 0). Off until slice FC6b and the Play forms are done; turning it on is a checkpoint
      (Suresh's yes). While it is off only a test build's "Friend games (test)" toggle shows the feature. */
   var CONFIG = Object.freeze({ live: false });
   /* Device only, never in the profile or the cloud save (FC-D3, FC-D29): the ID, the games, and the nicknames and records per
@@ -24,6 +24,7 @@
   var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   var LINKS_KEPT = 10;
   var REPLAY_MS = 120000; /* fix 2: the same launch link again within 2 minutes is an activity recreate, not a new tap */
+  var DEL_KEPT = 10; /* FC6a: unfinished deletes kept (one per ID; a new ID needs a Challenge or Accept, so more than one is rare) */
 
   /* FC-D23, FC-D25: the approved wording (Suresh, 2026-11-25), letter for letter. Lines marked "proposed" are listed in the
      product spec's Wording section and wait for his approval. No em dashes. */
@@ -65,7 +66,12 @@
     winText: 'Great finish. Review it.', lossText: 'Your friend wins this one. Review it to find the turning point.',
     why: { resign: 'Your friend resigned.', time: 'Your friend ran out of time.', abandoned: 'Your friend left the game.', agreed: 'You both agreed to a draw.',
       stalemate: 'No legal moves and no check, so it\u2019s a draw.', repetition: 'The same position came up three times.', fifty: '50 moves without a capture or pawn move.',
-      material: 'Not enough pieces left to checkmate.', cap: 'The game reached the move limit.' }
+      material: 'Not enough pieces left to checkmate.', cap: 'The game reached the move limit.' },
+    /* FC6a, approved 2026-11-28 (FC-D45): Settings' Friend game ID line and Delete my friend game data (FC-D16), its confirm step
+       and its result. While it runs: busy (FC-D31); offline and other failures: offline and error above. */
+    idLine: 'Friend game ID: ', delBtn: 'Delete my friend game data',
+    delAsk: 'Delete your friend game data?', delText: 'Your open friend games end, and your friends win them. Your game history stays on this phone.',
+    delYes: 'Delete', delKeep: 'Keep my data', delDone: 'Your friend game data is deleted.'
   });
 
   function isObj(x) { return !!x && typeof x === 'object' && !Array.isArray(x); }
@@ -73,8 +79,9 @@
 
   /* col: the colour picked last in the Challenge sheet (FC-D27); launch: the last launch link shown and when (fix 2);
      friends: { <opp>: { n: nickname, t: ms, res: { <gameId>: 'w'|'l'|'d' } } } (FC-D29; FC4 fills res);
-     FC5: tok, the push token the server has (sent with op hello); ask, this phone was asked for notifications (FC-D14: once) */
-  function blank() { return { v: 1, uid: null, rt: null, tok: null, ask: false, since: 0, skew: 0, test: false, col: 'r', launch: null, links: [], friends: {}, games: {} }; }
+     FC5: tok, the push token the server has (sent with op hello); ask, this phone was asked for notifications (FC-D14: once)
+     FC6a: del, the unfinished deletes: [{ uid, rt, t }], the ID and its refresh token, kept only until deleteMe answers ok */
+  function blank() { return { v: 1, uid: null, rt: null, tok: null, ask: false, since: 0, skew: 0, test: false, col: 'r', launch: null, links: [], friends: {}, games: {}, del: [] }; }
 
   function normFriend(x) {
     var res = {}, r = isObj(x.res) ? x.res : {};
@@ -125,6 +132,8 @@
     if (isObj(o.friends)) Object.keys(o.friends).forEach(function (k) { if (OPP_RE.test(k) && isObj(o.friends[k])) s.friends[k] = normFriend(o.friends[k]); });
     if (Array.isArray(o.links)) s.links = o.links.filter(function (c) { return typeof c === 'string' && CODE_RE.test(c); }).slice(-LINKS_KEPT);
     if (isObj(o.games)) Object.keys(o.games).forEach(function (id) { var g = normGame(id, o.games[id]); if (g) s.games[id] = g; });
+    if (Array.isArray(o.del)) s.del = o.del.filter(function (d) { return isObj(d) && typeof d.uid === 'string' && d.uid && d.uid.length <= 128 && typeof d.rt === 'string' && d.rt; })
+      .map(function (d) { return { uid: d.uid, rt: d.rt, t: num(d.t) ? d.t : 0 }; }).slice(-DEL_KEPT);
     return s;
   }
 
@@ -254,7 +263,11 @@
   /* Fix 2: the same launch link again within 2 minutes of showing it */
   function replayed(s, url, now) { return !!s.launch && s.launch.url === url && now - s.launch.t >= 0 && now - s.launch.t < REPLAY_MS; }
   /* Fix 8: the store without the refresh token (for window.__coach and debugging) */
-  function safeCopy(s) { var c = JSON.parse(JSON.stringify(s)); delete c.rt; return c; }
+  function safeCopy(s) {
+    var c = JSON.parse(JSON.stringify(s)); delete c.rt;
+    if (Array.isArray(c.del)) c.del = c.del.map(function (d) { return { uid: d.uid, t: d.t }; }); /* FC6a: nor an unfinished delete's */
+    return c;
+  }
 
   /* ---------- FC4: the friend board (tech spec section 9). Moves wait in the store as pend before any call (FC-D13). ---------- */
   function keepsPend(g, p) { return !!p && g.st === 'active' && g.moves.length === p.ply && turnOf(g) === g.me; }
@@ -343,7 +356,28 @@
   /* The game a push is about: a notification (pushNotificationReceived) or a tap's notification (pushNotificationActionPerformed) */
   function pushGame(n) { var d = isObj(n) && isObj(n.data) ? n.data : null; return d && typeof d.g === 'string' && GAME_RE.test(d.g) ? d.g : null; }
 
-  return { CONFIG: CONFIG, name: name, CHANNEL: CHANNEL, tokenOk: tokenOk, pushGame: pushGame,
+  /* ---------- FC6a: Delete my friend game data (tech spec section 9 "Settings"; FC-D16, FC-D17, FC-D22, FC-D44). ---------- */
+  function delPending(s) { return !!s && Array.isArray(s.del) && s.del.length > 0; }
+  /* Settings shows the ID line and the button while this phone has an ID or a delete that has not finished (FC-D42) */
+  function hasData(s) { return !!s && (!!s.uid || delPending(s)); }
+  /* "Friend game ID: 1a2b3c4d": the ID in use, else the one whose delete has not finished (for an email request), else none */
+  function idLine(s) {
+    var u = s && s.uid ? s.uid : delPending(s) ? s.del[s.del.length - 1].uid : null;
+    return u ? COPY.idLine + u.slice(0, 8) : null;
+  }
+  /* The tap on Delete: the ID and everything bound to it leave the store at once (the games, the waiting moves, the sync cursor,
+     the push token and the ask, so a later Challenge registers push again for a new ID; the links), before deleteMe is called.
+     The ID's refresh token moves into the unfinished delete, so only deleteMe can ever use it again (no other op with that ID),
+     and a later Challenge signs up a new ID even while it waits. FC-D44: the nicknames and records (friends), the last colour
+     and the test toggle stay; the phone's history is in the profile, which this never touches. false: no ID. */
+  function startDelete(s, now) {
+    if (!s || !s.uid || !s.rt) return false;
+    s.del = (Array.isArray(s.del) ? s.del : []).concat([{ uid: s.uid, rt: s.rt, t: num(now) ? now : 0 }]).slice(-DEL_KEPT);
+    s.uid = null; s.rt = null; s.games = {}; s.since = 0; s.skew = 0; s.tok = null; s.ask = false; s.links = []; s.launch = null;
+    return true;
+  }
+
+  return { CONFIG: CONFIG, name: name, delPending: delPending, hasData: hasData, idLine: idLine, startDelete: startDelete, CHANNEL: CHANNEL, tokenOk: tokenOk, pushGame: pushGame,
     queue: queue, sendable: sendable, toSend: toSend, moveReq: moveReq, settleSend: settleSend, outcome: outcome, endCopy: endCopy, recorded: recorded, record: record,
     toRecord: toRecord, entry: entry, histName: histName, oppName: oppName, boardTitle: boardTitle, boardLine: boardLine, canOffer: canOffer, offered: offered,
     offerFrom: offerFrom, drawLine: drawLine, refusalLine: refusalLine, needsName: needsName, endedAt: endedAt, turnOf: turnOf, replayed: replayed, safeCopy: safeCopy, REPLAY_MS: REPLAY_MS, KEY: KEY, MAX_OPEN: MAX_OPEN, NICK_MAX: NICK_MAX, COPY: COPY, CODE_RE: CODE_RE,

@@ -32,6 +32,9 @@
     var store = Friends.read(storage.get());
     var id = null; /* { tok, exp }: the ID token lives in memory only */
     var authP = null, syncP = null;
+    /* FC6a: bumps when Delete my friend game data starts. A request begun before it (a sync, a move, a refresh, a sign-up) is
+       dropped when it answers: nothing of it reaches the store, and nothing more is sent for it (no next page, no retry). */
+    var gen = 0;
 
     function save() { try { storage.set(JSON.stringify(store)); } catch (e) {} }
 
@@ -57,21 +60,25 @@
     function forget() { id = null; store.uid = null; store.rt = null; store.since = 0; store.games = {}; save(); }
 
     function signUp() {
+      var g0 = gen;
       return req(cfg.authBase + '/v1/accounts:signUp?key=' + encodeURIComponent(cfg.apiKey), {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ returnSecureToken: true })
       }).then(function (r) {
         var b = r.body;
         if (r.status !== 200 || !b || typeof b.idToken !== 'string' || typeof b.refreshToken !== 'string' || typeof b.localId !== 'string') throw FcError('error');
-        keep(b.idToken, b.refreshToken, b.expiresIn, b.localId);
+        if (gen !== g0) return false;
+        keep(b.idToken, b.refreshToken, b.expiresIn, b.localId); return true;
       });
     }
     /* resolves true when there is a fresh ID token; false when the refresh token is dead (the store is then cleared) */
     function refresh() {
+      var g0 = gen;
       return req(cfg.tokenBase + '/v1/token?key=' + encodeURIComponent(cfg.apiKey), {
         method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: 'grant_type=refresh_token&refresh_token=' + encodeURIComponent(store.rt)
       }).then(function (r) {
         var b = r.body;
+        if (gen !== g0) return false; /* FC6a: the ID was deleted meanwhile: never put it back */
         if (r.status === 200 && b && typeof b.id_token === 'string' && typeof b.refresh_token === 'string') {
           keep(b.id_token, b.refresh_token, b.expires_in, typeof b.user_id === 'string' ? b.user_id : store.uid); return true;
         }
@@ -87,7 +94,7 @@
       authP = (store.rt ? refresh() : Promise.resolve(false)).then(function (ok) {
         if (ok) return true;
         if (!allowSignUp) return false;
-        return signUp().then(function () { return true; });
+        return signUp();
       });
       authP.then(function () { authP = null; }, function () { authP = null; });
       return authP;
@@ -104,12 +111,13 @@
       if (!configured(cfg)) return Promise.reject(FcError('config'));
       var allow = !(opts && opts.signUp === false), data = { op: name };
       Object.keys(payload || {}).forEach(function (k) { data[k] = payload[k]; });
-      var t0 = now();
+      var t0 = now(), g0 = gen;
       function attempt(retry) {
         return auth(allow, retry).then(function (ok) {
-          if (!ok) return { none: true };
+          if (!ok || gen !== g0) return { none: true };
           return callOnce(data).then(function (r) {
             var b = r.body;
+            if (gen !== g0) return { none: true }; /* FC6a: answered after the delete started: dropped */
             if (r.status === 200 && b && b.result !== undefined) return { result: b.result };
             var err = b && b.error ? b.error : null, st = canon(err && err.status);
             if (st === 'unauthenticated' && !retry) return attempt(true);
@@ -153,9 +161,64 @@
           return r;
         });
       }
-      syncP = page();
-      syncP.then(function () { syncP = null; }, function () { syncP = null; });
+      var mine = syncP = page();
+      syncP.then(function () { if (syncP === mine) syncP = null; }, function () { if (syncP === mine) syncP = null; });
       return syncP;
+    }
+
+    /* ---------- FC6a: Delete my friend game data (tech spec section 9 "Settings"). startDelete is the tap: from here no request
+       for that ID is sent but deleteMe. Its refresh token waits in the unfinished delete (store.del) until deleteMe answers ok,
+       so a retry after the 1-hour ID token has gone can still get a fresh one. ---------- */
+    function startDelete() {
+      if (!Friends.startDelete(store, now())) return false;
+      gen++; id = null; authP = null; syncP = null; syncNext = null;
+      save();
+      return true;
+    }
+    /* One unfinished delete: a fresh ID token from its own refresh token (the store's ID is never touched), then op deleteMe. A
+       refresh refused because the Auth user is already gone counts as done (the server side finished, or daily finishes it).
+       Resolves once it is done; rejects 'offline' (a network failure: a retry is harmless) or the server's code. */
+    function delOne(d) {
+      function token() {
+        return req(cfg.tokenBase + '/v1/token?key=' + encodeURIComponent(cfg.apiKey), {
+          method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: 'grant_type=refresh_token&refresh_token=' + encodeURIComponent(d.rt)
+        }).then(function (r) {
+          var b = r.body;
+          if (r.status === 200 && b && typeof b.id_token === 'string') {
+            if (typeof b.refresh_token === 'string' && b.refresh_token) { d.rt = b.refresh_token; save(); }
+            return b.id_token;
+          }
+          var msg = b && b.error && typeof b.error.message === 'string' ? b.error.message.split(' ')[0].replace(/:$/, '') : '';
+          if (r.status === 400 && DEAD.indexOf(msg) > -1) return null;
+          throw FcError('error');
+        });
+      }
+      function attempt(retry) {
+        return token().then(function (tok) {
+          if (tok === null) return;
+          return req(cfg.fnBase + '/friend', {
+            method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify({ data: { op: 'deleteMe' } })
+          }).then(function (r) {
+            var b = r.body;
+            if (r.status === 200 && b && b.result !== undefined) return;
+            var err = b && b.error ? b.error : null, st = canon(err && err.status);
+            if (st === 'unauthenticated' && !retry) return attempt(true);
+            throw FcError(err && typeof err.message === 'string' && err.message ? err.message : 'error', st);
+          });
+        });
+      }
+      return attempt(false).then(function () { store.del = store.del.filter(function (x) { return x !== d; }); save(); });
+    }
+    /* Every unfinished delete, oldest first, one at a time (a second call shares the running one). true: none left. */
+    var delP = null;
+    function finishDelete() {
+      if (!Friends.delPending(store)) return Promise.resolve(true);
+      if (!configured(cfg)) return Promise.reject(FcError('config'));
+      if (delP) return delP;
+      var mine = delP = (function next() { return Friends.delPending(store) ? delOne(store.del[0]).then(next) : Promise.resolve(true); })();
+      delP.then(function () { if (delP === mine) delP = null; }, function () { if (delP === mine) delP = null; });
+      return delP;
     }
 
     return {
@@ -164,6 +227,9 @@
       signedIn: function () { return !!(store.uid && store.rt); },
       op: op,
       sync: sync,
+      startDelete: startDelete,
+      finishDelete: finishDelete,
+      delPending: function () { return Friends.delPending(store); },
       setTest: function (on) { store.test = !!on; save(); },
       /* FC5 (tech spec section 4): the push token goes to the server with op hello, only when it is new or changed, and only
          with an ID (never signs up). tok is kept once the server has it, so a failed send is tried again at the next start.

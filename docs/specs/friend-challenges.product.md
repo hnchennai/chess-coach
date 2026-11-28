@@ -56,6 +56,10 @@ Two friends play a turn-based game of chess in the app: one sends a challenge li
 | FC-D39 | `LICENSE-EXCEPTION` and the constitution's licence line keep "the Google Play In-App Review Library and the Google Play Core Common library it uses" (DP-D14) alongside the section 13 Firebase draft. The merged text as in commit 3e6a1d5 is approved | Suresh, 2026-11-27 |
 | FC-D40 | The Settings licence credit (`src/body.html`, DP-D16) ends: "...Google Play In-App Review and Google Play Core Common, Firebase Cloud Messaging and App Check, Google Play Integrity, and the Google Play services libraries they use." | Suresh, 2026-11-27 |
 | FC-D41 | If notifications were allowed and later turned off (by the player in Android settings, or by Android for an unused app), the app asks once more on the next Challenge or Accept, never at start. A player who answered "Don't allow" is never asked again. This also covers the app being killed while the system dialog was open | Suresh, 2026-11-27 |
+| FC-D42 | FC6 is split. FC6a: Delete my friend game data, the Friend game ID line, the website deletion page and privacy section, the constitution amendment. FC6b (after the Play Console account exists, waiting on D-U-N-S): App Check with Play Integrity (monitor, then enforce), the real `assetlinks.json` fingerprints, Data safety and content rating, launch switch on | Suresh, 2026-11-28 |
+| FC-D43 | The constitution amendment in tech spec section 13 is approved as drafted (the offline exception, the Security and privacy line, the Engineering rules line) and applied word for word | Suresh, 2026-11-28 |
+| FC-D44 | After a delete the phone keeps the nicknames and the W-L-D records in the friend store (FC-D29), so history rows still say "vs Priya (friend)". Only the ID, the refresh token (once deleteMe returns ok), the push token, the open games and the rest of the ID-bound state go. "The rest of the friend store" in tech spec section 9 means everything except `friends` (and the phone-only `col` and `test`) | Suresh, 2026-11-28 |
+| FC-D45 | The FC6a wording (Wording, "Proposed in FC6a, approved on 2026-11-28") is approved and used letter for letter | Suresh, 2026-11-28 |
 
 ## Wording
 Approved by Suresh, 2026-11-25 (FC-D23), letter for letter:
@@ -112,6 +116,28 @@ Proposed in FC4 and approved on 2026-11-25 (FC-D32); the app's own lines are reu
 | History row | 25 Nov · vs Priya (friend) · White; no nickname: vs a friend (FC-D34) |
 | Review of a friend game, the friend's moves | Your friend's move; Your friend played e5; Here is what the move does. |
 
+Proposed in FC6a, approved on 2026-11-28 (FC-D45):
+| Where | Text |
+|---|---|
+| Settings button | Delete my friend game data (FC-D16) |
+| Settings line | Friend game ID: 1a2b3c4d (the first 8 characters of the uid) |
+| Confirm step title | Delete your friend game data? |
+| Confirm step line | Your open friend games end, and your friends win them. Your game history stays on this phone. |
+| Confirm buttons | Delete; Keep my data (focus on Keep my data) |
+| While it runs | One moment. (FC-D31) |
+| Done | Your friend game data is deleted. |
+| Offline | Friend games need the internet. Try again when you are online. (approved) |
+| Other failure | Something went wrong. Please try again. |
+
+Proposed in FC6a for the website (branch `crew/fc6-delete`), used until Suresh approves or changes them. The privacy section "Friend games (Android app only)" and `delete.html` follow tech spec section 13's drafts; these lines are new:
+| Where | Text |
+|---|---|
+| Privacy, The short version (new bullet) | If you play a friend game, our friend game server keeps a random ID, a push token and that game's moves. No names. You can delete this data at any time. |
+| Privacy, What stays on your phone (changed) | We do not have a server that receives this data. The chess engine runs on your phone, so your moves against it are not sent anywhere. The one exception is friend games, below. |
+| Privacy, Deleting your data (changed and new) | Everything else the app saves is on your phone. (rest unchanged) / Friend game data is on our friend game server. To delete it, open Settings in the app and tap Delete my friend game data, or email us as explained in How to delete your friend game data. Uninstalling the app does not delete it; an unused ID is deleted after 60 days. |
+| delete.html, under the title | For the Chess Coach app for Android on Google Play (package com.suresh.chesscoach), published by Chess Coach. |
+| delete.html, after What is deleted | Your game history stays on your phone. (the approved confirm line's second sentence) |
+
 ## Scenarios
 1. **Invite.** Priya taps Challenge a friend on Play, picks Random, and shares the link to Ravi on WhatsApp. Her Play tab shows the game as "Waiting for your friend", with an expiry date 7 days ahead.
 2. **Accept.** Ravi has the app. He sees Priya's WhatsApp message with the link (the message text is written on Priya's phone and never stored on the server). He taps the link, the app opens on "A friend challenges you", he taps Accept and names the opponent "Priya". Colours are set; White moves first.
@@ -158,6 +184,7 @@ Proposed in FC4 and approved on 2026-11-25 (FC-D32); the app's own lines are reu
 - Confirmed by Suresh, 2026-11-26 (FC5): FC-D37 (the licence exception as drafted in tech spec section 13, and `firebase-messaging` 25.0.1 through `@capacitor/push-notifications` 8.1.3) and FC-D38 (the real Firebase project `chess-coach-100` in the app; the website's fingerprints stay placeholders until FC6; the switch stays off).
 - Confirmed by Suresh, 2026-11-27 (FC5 fix round 1): FC-D39 (the merged licence exception keeps DP-D14's two libraries) and FC-D40 (the Settings credit names Firebase Cloud Messaging and App Check and Google Play Integrity).
 - Confirmed by Suresh, 2026-11-27 (FC5 fix round 2): FC-D41 (after notifications are turned off, ask once more on the next Challenge or Accept; never after "Don't allow").
+- Confirmed by Suresh, 2026-11-28 (FC6a): FC-D42 (FC6 split into FC6a and FC6b), FC-D43 (the constitution amendment as drafted), FC-D44 (a delete keeps nicknames and records), FC-D45 (the FC6a wording).
 - Proposed by Claude, approved by Suresh on 2026-11-24: FC-D9 to FC-D16 and the beyond-code changes.
 - Verified by tool: none yet; Firebase pricing, the Blaze free quotas and the Play deletion rule are checked in readiness.
 

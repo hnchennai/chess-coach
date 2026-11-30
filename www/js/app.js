@@ -3461,7 +3461,7 @@
       card.setAttribute('aria-labelledby', 'friendTitle');
       card.innerHTML = '<p class="eyebrow" id="friendTitle">' + esc(C.card) + '</p><div id="friendList"></div><p class="fg-msg" id="friendStatus" role="status"></p><div id="friendGo"></div>';
     }
-    var s = FR.store(), rows = Friends.rows(s, Date.now()), full = !Friends.canChallenge(s), busy = Object.keys(frBusy).length > 0;
+    var s = FR.store(), rows = Friends.rows(s, Date.now()), full = !Friends.canChallenge(s), busy = Object.keys(frBusy).length > 0 || frHeld(); /* FC6a fix round 3: "One moment." while a delete holds the ID */
     var h = rows.length ? '<div class="fg-list">' + rows.map(function (r) {
       /* FC4: an active game's row opens its board (the whole text is one button); FC-D28: "Name your friend" while unnamed */
       var inner = '<b>' + esc(r.name) + '</b><span class="fg-state">' + esc(r.line) + '</span>' + (r.record ? '<small class="fg-rec">' + esc(r.record) + '</small>' : '');
@@ -3564,7 +3564,8 @@
   }
   function frMsg(text) { if (!frSheet) return; frSheet.msg = text; frSheet.busy = false; drawFriendSheet(); }
   function frChallenge() {
-    if (!frOn() || frHeld()) return;
+    if (!frOn()) return;
+    if (frHeld()) { renderFriends(); return; } /* fix round 3: the card says "One moment." until the delete commits */
     if (!Friends.canChallenge(FR.store())) { renderFriends(); return; }
     frOpen('challenge', { col: FR.store().col }); /* FC-D27: the colour used last time, Random the first time */
   }
@@ -3706,7 +3707,8 @@
   }
   /* A move: checked by chess.js here, shown at once, saved as pend, then sent (FC-D13). No undo, no takebacks. */
   function friendMove(from, to) {
-    var g = frGame(); if (!g || !frCanMove() || frHeld()) return;
+    if (frHeld()) { st.sel = null; render(); return; } /* fix round 3: the bar says "One moment." until the delete commits */
+    var g = frGame(); if (!g || !frCanMove()) return;
     var m = st.fg.move({ from: from, to: to, promotion: 'q' }); if (!m) return;
     st.fg.undo();
     var mv = { from: from, to: to }; if (m.flags.indexOf('p') > -1) mv.promo = 'q'; /* the app promotes to a queen, as in every game */
@@ -3833,7 +3835,7 @@
       h += frBtn('btn', 'fresign', C.resign, { off: !!A });
     }
     if (Friends.needsName(s, g)) h += frBtn('btn', 'fname', C.nameLabel, { g: g.id });
-    var msg = A ? C.busy : (frBarMsg && frBarMsg.text) || (open ? Friends.drawLine(g) : '') || '';
+    var msg = A || frHeld() ? C.busy : (frBarMsg && frBarMsg.text) || (open ? Friends.drawLine(g) : '') || ''; /* FC6a fix round 3: also while a delete holds the ID */
     var a = document.activeElement, keep = a && bar.contains(a) ? a.dataset.act || '' : null;
     var bx = $('fbBtns'), m = $('fbMsg');
     if (bx._h !== h) { bx._h = h; bx.innerHTML = h; }
@@ -3998,6 +4000,7 @@
     if (!FR.store().uid) { frDelRun(); return; }
     frDel.busy = true; frDel.msg = ''; renderFriendSet();
     FR.markDelete();
+    render(); /* the card and the board show "One moment." while the ID is held (fix round 3) */
     var done = false;
     function commit() { if (done) return; done = true; frDelCommit(); }
     var p = null;

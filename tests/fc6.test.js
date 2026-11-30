@@ -343,3 +343,30 @@ test('Round 2, fixes 1 and 2: between the tap and the commit the old ID is held:
   assert.equal(c3.held(), false); assert.equal(F.read(st3.m.raw).delGo, null);
   assert.equal(F.read(JSON.stringify({ v: 1, delGo: 7 })).delGo, null);
 });
+
+// ---------- FC6a fix round 3 ----------
+test('Round 3, fix 1a: an accept whose token refresh is in flight at the tap never sends accept during the window', async () => {
+  let release;
+  const held = new Promise((r) => { release = r; });
+  const net = fakeNet([['https://token.fc.test/v1/token', async () => { await held; return refreshOk(UID)(); }], [fnUrl, async () => ({ status: 200, body: { result: { now: T, games: [] } } })]]);
+  const c = client(net, memStorage(JSON.stringify(full())));
+  const p = c.op('accept', { code: '7K3M9QH2XA' });
+  await new Promise((r) => setTimeout(r, 20));
+  c.markDelete();
+  release();
+  assert.equal(await p, null, 'dropped');
+  assert.deepEqual(opsOf(net), ['https://token.fc.test/v1/token'], 'only the token refresh, no accept');
+});
+
+test('Round 3, fix 1b: a move answered UNAUTHENTICATED after the tap is not refreshed and sent again during the window', async () => {
+  let release;
+  const held = new Promise((r) => { release = r; });
+  const net = fakeNet([['https://token.fc.test/v1/token', refreshOk(UID)], [fnUrl, async () => { await held; return { status: 401, body: { error: { status: 'UNAUTHENTICATED', message: 'auth' } } }; }]]);
+  const c = client(net, memStorage(JSON.stringify(full())));
+  const p = c.op('move', { g: GID, ply: 1, from: 'e7', to: 'e5' }, { signUp: false });
+  await new Promise((r) => setTimeout(r, 20));
+  c.markDelete();
+  release();
+  assert.equal(await p, null, 'dropped');
+  assert.deepEqual(opsOf(net), ['https://token.fc.test/v1/token', 'move'], 'no second refresh, no second move');
+});

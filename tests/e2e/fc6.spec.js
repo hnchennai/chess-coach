@@ -517,6 +517,28 @@ const cases = [
     await waitMsg(D, W6.done);
     assert.equal((await frStore(D)).uid, null);
     return [D];
+  }],
+  // ---------- fix round 3 ----------
+  ['Round 3, fix 2: during the window a move on the board or a Challenge tap shows "One moment." where its status shows', async (vp, fb) => {
+    const D = await player(vp, fb, { who: 'D' }), A = await player(vp, fb, { who: 'A' });
+    const gid = await startGame(D, A, 'w', null);
+    await refresh(D);
+    await goPlay(D);
+    await D.locator('#friendCard [data-act="fopen"][data-g="' + gid + '"]').click();
+    await D.waitForFunction(() => window.__coach.st.mode === 'friend');
+    await openSet(D);
+    fb.after.sync = 3000;
+    await deleteAll(D);
+    await D.waitForFunction(() => { const b = document.querySelector('#friendSet [data-act="fdel"]'); return b && b.disabled; });
+    await D.evaluate(() => { const q = (s) => document.querySelector(s); q('#grid .sq[data-sq="e2"]').click(); q('#grid .sq[data-sq="e4"]').click(); });
+    assert.equal(await D.evaluate(() => document.getElementById('fbMsg').textContent), W6.busy, 'the board says One moment.');
+    await D.evaluate(() => { const b = document.querySelector('[data-act="fchallenge"]'); if (b) b.click(); });
+    assert.equal(await D.evaluate(() => document.getElementById('friendStatus').textContent), W6.busy, 'the card says One moment.');
+    assert.equal(await D.evaluate(() => !document.getElementById('friendSheet').hidden), false, 'no Challenge sheet');
+    fb.after.sync = 0;
+    await waitMsg(D, W6.done, 20000);
+    assert.notEqual(await D.evaluate(() => document.getElementById('friendStatus').textContent), W6.busy, 'the line goes after the commit');
+    return [D, A];
   }]
 ];
 

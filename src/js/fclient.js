@@ -116,18 +116,18 @@
     function op(name, payload, opts) {
       if (!configured(cfg)) return Promise.reject(FcError('config'));
       if (held && !(opts && opts.last)) return Promise.reject(FcError('busy'));
-      var allow = !(opts && opts.signUp === false), data = { op: name };
+      var allow = !(opts && opts.signUp === false), last = !!(opts && opts.last), data = { op: name };
       Object.keys(payload || {}).forEach(function (k) { data[k] = payload[k]; });
       var t0 = now(), g0 = gen;
       function attempt(retry) {
         return auth(allow, retry).then(function (ok) {
-          if (!ok || gen !== g0) return { none: true };
+          if (!ok || gen !== g0 || (held && !last)) return { none: true }; /* fix round 3: held after the auth (an op already in flight at the tap) */
           return callOnce(data).then(function (r) {
             var b = r.body;
             if (gen !== g0) return { none: true }; /* FC6a: answered after the delete started: dropped */
             if (r.status === 200 && b && b.result !== undefined) return { result: b.result };
             var err = b && b.error ? b.error : null, st = canon(err && err.status);
-            if (st === 'unauthenticated' && !retry) return attempt(true);
+            if (st === 'unauthenticated' && !retry) { if (held && !last) return { none: true }; return attempt(true); } /* fix round 3: no refresh and resend in the window */
             var details = err && err.details;
             if (details && details.games) { var sk = store.skew; Friends.apply(store, details.games, null, null); store.skew = sk; save(); }
             throw FcError(err && typeof err.message === 'string' && err.message ? err.message : 'error', st, details);

@@ -138,7 +138,7 @@ Proposed in FC6a for the website (branch `crew/fc6-delete`), approved on 2026-11
 |---|---|
 | Privacy, The short version (new bullet) | If you play a friend game, our friend game server keeps a random ID, a push token and that game's moves. No names. You can delete this data at any time. |
 | Privacy, What stays on your phone (changed) | We do not have a server that receives this data. The chess engine runs on your phone, so your moves against it are not sent anywhere. The one exception is friend games, below. |
-| Privacy, Deleting your data (changed and new) | Everything else the app saves is on your phone. (rest unchanged) / Friend game data is on our friend game server. To delete it, open Settings in the app and tap Delete my friend game data, or email us as explained in How to delete your friend game data. Uninstalling the app does not delete it; an unused ID is deleted after 60 days. |
+| Privacy, Deleting your data (changed and new) | Everything else the app saves is on your phone. (rest unchanged) / Friend game data is on our friend game server. To delete it, open Settings in the app and tap Delete my friend game data, or email us as explained in How to delete your data. Uninstalling the app does not delete it; an unused ID is deleted after 60 days. |
 | delete.html, under the title | For the Chess Coach app for Android on Google Play (package com.suresh.chesscoach), published by Chess Coach. |
 | delete.html, after What is deleted | Your game history stays on your phone. (the approved confirm line's second sentence) |
 | delete.html, What is deleted (FC-D46) | Your friend game ID. / Your push token. / Your games are no longer linked to you. They are deleted 30 days after they end. Your open games end for your friends. |

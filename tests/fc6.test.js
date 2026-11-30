@@ -313,3 +313,33 @@ test('Fix 7: one "Friend game ID: xxxxxxxx" line per ID: the IDs whose delete ha
   assert.deepEqual(F.idLines(F.blank()), []);
   assert.deepEqual(F.idLines(Object.assign(F.blank(), { uid: UID, rt: 'r' })), ['Friend game ID: 1a2b3c4d']);
 });
+
+// ---------- FC6a fix round 2 ----------
+test('Round 2, fixes 1 and 2: between the tap and the commit the old ID is held: only the last sync goes; the intent is saved and survives a restart', async () => {
+  const net = fakeNet([['https://token.fc.test/v1/token', refreshOk(UID)], [fnUrl, async () => ({ status: 200, body: { result: { now: T, next: T - 1, more: false, games: [] } } })]]);
+  const st = memStorage(JSON.stringify(full()));
+  const c = client(net, st);
+  assert.equal(c.markDelete(), true);
+  assert.equal(F.read(st.m.raw).delGo, UID, 'the confirmed delete is saved before any request');
+  await assert.rejects(c.op('invite', { col: 'w' }), (e) => e.code === 'busy');
+  await assert.rejects(c.op('move', { g: GID, ply: 1, from: 'e7', to: 'e5' }, { signUp: false }), (e) => e.code === 'busy');
+  assert.equal(c.sync(), null, 'an ordinary sync waits');
+  await assert.rejects(c.sendTok('fcm:tok_2'), (e) => e.code === 'busy');
+  assert.equal(net.calls.length, 0, 'nothing sent');
+  await c.sync({ fresh: true, last: true });
+  assert.deepEqual(opsOf(net), ['https://token.fc.test/v1/token', 'sync'], 'the last sync goes');
+  // a restart with the marker: still held until the commit
+  const c2 = client(net, st);
+  assert.equal(c2.held(), true);
+  assert.equal(c2.sync(), null);
+  await assert.rejects(c2.op('hello', {}, { signUp: false }), (e) => e.code === 'busy');
+  assert.equal(c2.startDelete(), true);
+  assert.equal(c2.held(), false);
+  assert.equal(F.read(st.m.raw).delGo, null, 'the commit clears the marker');
+  assert.deepEqual(F.read(st.m.raw).del.map((d) => d.uid), [UID]);
+  // a commit that failed lets go (the player can try again)
+  const st3 = memStorage(JSON.stringify(full())), c3 = client(fakeNet([]), st3);
+  c3.markDelete(); c3.unmark();
+  assert.equal(c3.held(), false); assert.equal(F.read(st3.m.raw).delGo, null);
+  assert.equal(F.read(JSON.stringify({ v: 1, delGo: 7 })).delGo, null);
+});

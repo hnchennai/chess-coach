@@ -445,6 +445,78 @@ const cases = [
     assert.equal(r[0], 'fresignno');
     assert.ok((r[1] || '').split(' ').includes('fbAsk'), 'Keep playing is described by "Resign this game?": ' + r[1]);
     return [D, A];
+  }],
+  // ---------- fix round 2 ----------
+  ['Round 2, fix 1: between the tap and the commit (the last sync running) the old ID does nothing else: no Challenge, link, Accept, move, resume or tick op', async (vp, fb) => {
+    const C = await player(vp, fb, { who: 'C' }), D = await player(vp, fb, { who: 'D' }), A = await player(vp, fb, { who: 'A' });
+    const gid = await startGame(D, A, 'w', null); // D is White, to move
+    const code = await challenge(C, 'w');
+    await refresh(D);
+    await goPlay(D);
+    await D.locator('#friendCard [data-act="fopen"][data-g="' + gid + '"]').click();
+    await D.waitForFunction(() => window.__coach.st.mode === 'friend');
+    const uid = (await frStore(D)).uid, games0 = Object.keys(fb.store.dump().games).length;
+    await openSet(D);
+    fb.after.sync = 3000;
+    const i0 = fb.calls.length;
+    await deleteAll(D);
+    await D.waitForFunction(() => { const b = document.querySelector('#friendSet [data-act="fdel"]'); return b && b.disabled; });
+    // the window: try everything that would send with the old ID
+    await D.evaluate(() => { const q = (s) => document.querySelector(s); q('#grid .sq[data-sq="e2"]').click(); q('#grid .sq[data-sq="e4"]').click(); });
+    await D.evaluate(() => { window.__fc.resume(); window.__coach.frTick(); window.dispatchEvent(new Event('online')); });
+    await D.evaluate((u) => window.__fc.open(u), linkOf(code));
+    await D.waitForTimeout(300);
+    await D.evaluate(() => { const a = document.querySelector('#friendSheet [data-act="faccept"]'); if (a) a.click(); });
+    await D.evaluate(() => { const b = document.querySelector('[data-act="fchallenge"]'); if (b) b.click(); });
+    await D.waitForTimeout(200);
+    await D.evaluate(() => { const b = document.querySelector('#friendSheet [data-act="fsend"]'); if (b) b.click(); });
+    fb.after.sync = 0;
+    await waitMsg(D, W6.done, 20000);
+    await D.waitForTimeout(600);
+    const sent = sentFrom(fb, 'D', i0);
+    assert.ok(!sent.some((x) => ['invite', 'peek', 'accept', 'move', 'hello', 'signUp'].includes(x[0])), 'nothing but the last sync and the delete: ' + JSON.stringify(sent));
+    assert.equal(sent.filter((x) => x[0] === 'sync').length, 1, 'one last sync');
+    assert.deepEqual(afterTap(sent, uid), [['refresh', uid], ['deleteMe', uid]]);
+    assert.equal(Object.keys(fb.store.dump().games).length, games0, 'no game or invite created');
+    assert.deepEqual(fb.store.get('games', gid).moves, [], 'no move reached the server');
+    assert.equal((await frStore(D)).uid, null, 'no new ID either: the parked link was dropped');
+    return [C, D, A];
+  }],
+  ['Round 2, fix 2: a restart during the window does not forget the confirmed delete: the next start commits it and deletes, with no other op', async (vp, fb) => {
+    const D = await player(vp, fb, Object.assign({ who: 'D' }, PUSH)), A = await player(vp, fb, { who: 'A' });
+    const gid = await startGame(D, A, 'w', null);
+    await refresh(D); await D.waitForTimeout(300);
+    const uid = (await frStore(D)).uid;
+    await openSet(D);
+    // the app is killed while the last sync is out: that fetch never settles, and the page goes before the 10 s timer, so nothing
+    // in it can commit (a plain reload would abort the fetch and let its failure run the commit first)
+    await D.evaluate(() => { const f = window.fetch; window.fetch = (u, i) => (i && typeof i.body === 'string' && i.body.includes('"op":"sync"') ? new Promise(() => {}) : f(u, i)); });
+    await deleteAll(D);
+    await D.waitForTimeout(600);
+    const i1 = fb.calls.length;
+    await D.reload(); await D.waitForFunction(() => window.__coach && window.Placement);
+    await D.waitForFunction(() => { const s = window.__coach.fr(); return s.uid === null && s.del.length === 0; }, null, { timeout: 15000 });
+    await goPlay(D); await D.waitForTimeout(800);
+    assert.deepEqual(sentFrom(fb, 'D', i1), [['refresh', uid], ['deleteMe', uid]], 'at start: only the delete');
+    assert.equal(fb.store.get('users', uid).gone, true);
+    assert.deepEqual(fb.store.get('games', gid).res, { r: 'b', why: 'abandoned' }, 'the friend wins');
+    assert.equal(await D.evaluate(() => window.__fc.push.calls.filter((c) => !c.startsWith('addListener')).length), 1, 'only the unregister at start, no register');
+    return [D, A];
+  }],
+  ['Round 2, fix 3: a failure inside the commit clears the busy state, says the approved line, and the button works again', async (vp, fb) => {
+    const D = await player(vp, fb, { who: 'D' });
+    await challenge(D, 'w');
+    await D.evaluate(() => { window.__sd = window.Friends.startDelete; window.Friends.startDelete = () => { throw new Error('forced'); }; });
+    await openSet(D); await deleteAll(D);
+    await waitMsg(D, W6.error);
+    let s = await fset(D);
+    assert.deepEqual(s.buttons, [W6.setting, W6.del], 'the button is back, not busy');
+    await D.evaluate(() => { window.Friends.startDelete = window.__sd; });
+    await D.locator('#friendSet [data-act="fdel"]').click();
+    await D.locator('#friendSet [data-act="fdelyes"]').click();
+    await waitMsg(D, W6.done);
+    assert.equal((await frStore(D)).uid, null);
+    return [D];
   }]
 ];
 

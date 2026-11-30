@@ -81,8 +81,9 @@
      friends: { <opp>: { n: nickname, t: ms, res: { <gameId>: 'w'|'l'|'d' } } } (FC-D29; FC4 fills res);
      FC5: tok, the push token the server has (sent with op hello); ask, this phone was asked for notifications (FC-D14: once)
      FC6a: del, the unfinished deletes: [{ uid, rt, t }], the ID and its refresh token, kept only until deleteMe answers ok;
-     rechk, this phone was asked before a delete: the next ask checks the permission first (fix round 1, fix 4) */
-  function blank() { return { v: 1, uid: null, rt: null, tok: null, ask: false, rechk: false, since: 0, skew: 0, test: false, col: 'r', launch: null, links: [], friends: {}, games: {}, del: [] }; }
+     rechk, this phone was asked before a delete: the next ask checks the permission first (fix round 1, fix 4);
+     delGo, the ID whose delete the player confirmed and which is not committed yet (fix round 2, fix 2: a restart commits it) */
+  function blank() { return { v: 1, uid: null, rt: null, tok: null, ask: false, rechk: false, delGo: null, since: 0, skew: 0, test: false, col: 'r', launch: null, links: [], friends: {}, games: {}, del: [] }; }
 
   function normFriend(x) {
     var res = {}, r = isObj(x.res) ? x.res : {};
@@ -126,6 +127,7 @@
     if (tokenOk(o.tok)) s.tok = o.tok;
     s.ask = o.ask === true;
     s.rechk = o.rechk === true;
+    if (typeof o.delGo === 'string' && o.delGo) s.delGo = o.delGo;
     if (num(o.since) && o.since >= 0) s.since = o.since;
     if (num(o.skew)) s.skew = o.skew;
     s.test = o.test === true;
@@ -380,6 +382,7 @@
     if (!s || !s.uid || !s.rt) return false;
     s.del = (Array.isArray(s.del) ? s.del : []).concat([{ uid: s.uid, rt: s.rt, t: num(now) ? now : 0 }]).slice(-DEL_KEPT);
     if (s.ask) s.rechk = true;
+    s.delGo = null;
     s.uid = null; s.rt = null; s.games = {}; s.since = 0; s.skew = 0; s.tok = null; s.ask = false; s.links = []; s.launch = null;
     return true;
   }

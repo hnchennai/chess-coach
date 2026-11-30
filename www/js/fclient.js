@@ -35,6 +35,9 @@
     /* FC6a: bumps when Delete my friend game data starts. A request begun before it (a sync, a move, a refresh, a sign-up) is
        dropped when it answers: nothing of it reaches the store, and nothing more is sent for it (no next page, no retry). */
     var gen = 0;
+    /* FC6a fix round 2, fix 1: held between the Delete tap and its commit point (and at a start that finds the confirmed delete
+       not yet committed, fix 2): no op goes with the ID but the last sync (o.last), and its token refresh */
+    var held = !!store.delGo;
 
     function save() { try { storage.set(JSON.stringify(store)); } catch (e) {} }
 
@@ -112,6 +115,7 @@
        ('used', 'full', ...), 'offline', 'config' or 'error'. */
     function op(name, payload, opts) {
       if (!configured(cfg)) return Promise.reject(FcError('config'));
+      if (held && !(opts && opts.last)) return Promise.reject(FcError('busy'));
       var allow = !(opts && opts.signUp === false), data = { op: name };
       Object.keys(payload || {}).forEach(function (k) { data[k] = payload[k]; });
       var t0 = now(), g0 = gen;
@@ -149,15 +153,18 @@
     var syncNext = null;
     function sync(o) {
       if (!store.uid || !store.rt) return null;
+      var last = !!(o && o.last);
+      if (held && !last) return null;
+      if (syncP && last) return syncP.then(null, function () {}).then(function () { return sync({ last: true }); }); /* its own, after the running one */
       if (syncP && o && o.fresh) {
-        if (!syncNext) syncNext = syncP.then(null, function () {}).then(function () { syncNext = null; return sync(); });
+        if (!syncNext) syncNext = syncP.then(null, function () {}).then(function () { syncNext = null; return sync(last ? { last: true } : undefined); });
         return syncNext;
       }
       if (syncP) return syncP;
       var pages = 0;
       function page() {
         var since = store.since;
-        return op('sync', { since: since }, { signUp: false }).then(function (r) {
+        return op('sync', { since: since }, { signUp: false, last: last }).then(function (r) {
           if (!r) return null;
           if (typeof r.next === 'number' && r.next >= 0) { store.since = r.next; save(); }
           if (r.more && ++pages < SYNC_PAGES && store.since !== since) return page();
@@ -174,7 +181,7 @@
        so a retry after the 1-hour ID token has gone can still get a fresh one. ---------- */
     function startDelete() {
       if (!Friends.startDelete(store, now())) return false;
-      gen++; id = null; authP = null; syncP = null; syncNext = null;
+      held = false; gen++; id = null; authP = null; syncP = null; syncNext = null;
       save();
       return true;
     }
@@ -233,6 +240,10 @@
       startDelete: startDelete,
       finishDelete: finishDelete,
       delPending: function () { return Friends.delPending(store); },
+      /* Fix round 2: the tap saves the confirmed delete (delGo) and holds the ID; unmark lets go after a commit that failed */
+      markDelete: function () { if (!store.uid) return false; store.delGo = store.uid; held = true; save(); return true; },
+      unmark: function () { store.delGo = null; held = false; save(); },
+      held: function () { return held; },
       setTest: function (on) { store.test = !!on; save(); },
       /* FC5 (tech spec section 4): the push token goes to the server with op hello, only when it is new or changed, and only
          with an ID (never signs up). tok is kept once the server has it, so a failed send is tried again at the next start.

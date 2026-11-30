@@ -3452,7 +3452,7 @@
      Its frame (title, list, one persistent status line, button) is built once; a render changes only what changed (fix 7). */
   function renderFriends() {
     var card = $('friendCard'); if (!card) return;
-    if (frPending && frOn() && !Placement.isOpen()) { var u = frPending; frPending = null; setTimeout(function () { frLink(u.url, u.cold); }, 0); }
+    if (frPending && frOn() && !Placement.isOpen() && !frHeld()) { var u = frPending; frPending = null; setTimeout(function () { frLink(u.url, u.cold); }, 0); }
     if (frPushPend && frOn() && !Placement.isOpen()) { var pg = frPushPend; frPushPend = null; setTimeout(function () { frPushOpen(pg); }, 0); } /* FC5: a tap that came during the level check */
     if (!frOn()) { if (!card.hidden) card.hidden = true; return; }
     var C = Friends.COPY;
@@ -3488,7 +3488,7 @@
      FC5: then, when given, runs after a sync that was sent has answered (a tap on a notification opens the game it names);
      fresh (a push): a sync already running may predate the change, so one more runs after it (FClient sync o.fresh). */
   function frSync(force, then, fresh) {
-    if (!frOn() || !FR.signedIn()) return;
+    if (!frOn() || !FR.signedIn() || frHeld()) return;
     frFlushAll(); /* FC4: a move waiting to be sent goes first (Play open, App resume, back online) */
     if (frTokWait && !frTokBusy && !frOffline()) frTokSend(frTokWait); /* FC5: a push token that did not go out (offline) */
     if (!force && Date.now() - frLastSync < 10000) return;
@@ -3564,14 +3564,14 @@
   }
   function frMsg(text) { if (!frSheet) return; frSheet.msg = text; frSheet.busy = false; drawFriendSheet(); }
   function frChallenge() {
-    if (!frOn()) return;
+    if (!frOn() || frHeld()) return;
     if (!Friends.canChallenge(FR.store())) { renderFriends(); return; }
     frOpen('challenge', { col: FR.store().col }); /* FC-D27: the colour used last time, Random the first time */
   }
   /* Share link: the invite op (the first one signs up), then Android's share sheet. The sheet closes on success; the waiting
      row on Play can share the same link again. */
   function frSend() {
-    var f = frSheet; if (!f || f.kind !== 'challenge' || f.busy) return;
+    var f = frSheet; if (!f || f.kind !== 'challenge' || f.busy || frHeld()) return;
     if (frOffline()) { frMsg(Friends.COPY.offline); return; }
     f.busy = true; f.msg = null; drawFriendSheet();
     FR.op('invite', { col: f.col }).then(function (r) {
@@ -3589,6 +3589,7 @@
   function frLink(url, cold) {
     if (!FR) return;
     if (!frOn()) return; /* the feature is off on this phone: the link does nothing */
+    if (frHeld()) { frPending = { url: url, cold: cold }; return; } /* FC6a fix round 2: parked during the delete's window, dropped by the commit */
     if (Placement.isOpen()) { frPending = { url: url, cold: cold }; return; } /* after the level check */
     var code = Friends.parseLink(url), now = Date.now();
     if (!code) { showNote(Friends.COPY.invalid); return; }
@@ -3618,7 +3619,7 @@
   /* Accept: the nickname (optional, trimmed, at most 20 characters) goes into the friend store under the friend's key, on this
      phone only (FC-D5, FC-D29). A retry after a lost answer gets the same game back (fix 6). */
   function frAccept() {
-    var f = frSheet; if (!f || f.kind !== 'accept' || f.busy || f.loading || f.dead) return;
+    var f = frSheet; if (!f || f.kind !== 'accept' || f.busy || f.loading || f.dead || frHeld()) return;
     var n = Friends.nick(($('fgNick') || {}).value);
     if (frOffline()) { frMsg(Friends.COPY.offline); return; }
     f.busy = true; f.msg = null; drawFriendSheet();
@@ -3639,7 +3640,7 @@
   /* FC-D18: Cancel invite frees its slot. One call at a time per row (fix 5). "over" (it already ended) is done; "used" (the
      friend accepted first) is no error either: the answer's game turns the row into the started game. */
   function frCancel(id) {
-    if (!frOn() || frBusy[id]) return;
+    if (!frOn() || frBusy[id] || frHeld()) return;
     if (frOffline()) { frLine = Friends.COPY.offline; renderFriends(); return; }
     frBusy[id] = true; frLine = null; renderFriends();
     FR.op('cancel', { g: id }).then(function () { frLine = null; }, function (e) {
@@ -3705,7 +3706,7 @@
   }
   /* A move: checked by chess.js here, shown at once, saved as pend, then sent (FC-D13). No undo, no takebacks. */
   function friendMove(from, to) {
-    var g = frGame(); if (!g || !frCanMove()) return;
+    var g = frGame(); if (!g || !frCanMove() || frHeld()) return;
     var m = st.fg.move({ from: from, to: to, promotion: 'q' }); if (!m) return;
     st.fg.undo();
     var mv = { from: from, to: to }; if (m.flags.indexOf('p') > -1) mv.promo = 'q'; /* the app promotes to a queen, as in every game */
@@ -3716,7 +3717,7 @@
   }
   /* Sends a game's waiting move (one call at a time per game). Offline it waits: it goes on online, App resume, Play, every 60 s. */
   function frFlush(id) {
-    if (!frOn() || frSending[id]) return;
+    if (!frOn() || frSending[id] || frHeld()) return;
     var g = FR.store().games[id]; if (!Friends.sendable(g) || frOffline()) return;
     frSending[id] = true;
     FR.op('move', Friends.moveReq(g), { signUp: false }).then(function (r) { return FR.settleSend(id, r ? null : { code: 'offline' }); }, function (e) { return FR.settleSend(id, e); })
@@ -3764,7 +3765,7 @@
   function frMsgFor(id, text) { var g = FR.store().games[id]; frBarMsg = text && g ? { g: id, v: g.v, text: text } : null; }
   /* One call for one game at a time. after(err, here): store work always; here is true while that game is still on the board. */
   function frAct(act, op, data, after) {
-    var g = frGame(); if (!g || frActing[g.id]) return;
+    var g = frGame(); if (!g || frActing[g.id] || frHeld()) return;
     var id = g.id;
     if (frOffline()) { frConfirm = null; frMsgFor(id, Friends.COPY.offline); render(); return; } /* nothing is queued: the approved line */
     frActing[id] = act; frBarMsg = null; render();
@@ -3865,7 +3866,7 @@
      when the permission reads "prompt" (turned off after a grant, or the app killed while the dialog was open), so the next
      Challenge or Accept asks once more. Never at start. */
   function frPushFirst() {
-    if (!frPush || !frOn() || !FR.signedIn() || FR.store().ask) return;
+    if (!frPush || !frOn() || !FR.signedIn() || FR.store().ask || frHeld()) return;
     var re = FR.store().rechk === true;
     FR.setAsk(); frPushListen();
     function ask() { pcall(function () { return frPush.requestPermissions(); }).then(function (r) { if (r && r.receive === 'granted') frPushReg(); }).catch(rmNone); }
@@ -3901,6 +3902,7 @@
   function frTokSend(tok) {
     if (!frOn() || !Friends.tokenOk(tok)) return;
     frTokWait = tok;
+    if (frHeld()) return; /* FC6a fix round 2: waits; the commit drops it */
     if (frTokBusy) return;
     frTokBusy = true;
     FR.sendTok(tok).then(function () {
@@ -3917,7 +3919,7 @@
   /* A tap: that game's board, after the level check if it is open. A game this phone does not have yet as started (an invite
      the friend just accepted) opens once the sync has it; Play shows meanwhile. */
   function frPushOpen(id) {
-    if (!frOn() || !FR.signedIn()) return;
+    if (!frOn() || !FR.signedIn() || frHeld()) return;
     if (Placement.isOpen()) { frPushPend = id; return; }
     closeSettings(true); if (frSheetOpen()) frClose(true);
     function open() {
@@ -3985,10 +3987,9 @@
   }
   function frDelKeep() { if (!frDel.ask) return; frDel.ask = false; renderFriendSet(); frDelFocus('fdel'); }
   /* Delete, after the confirm step. Fix round 1, fix 3: first one last sync with the old ID (fresh, at most DEL_SYNC_MS; offline or
-     a failure goes on), so a game the server ended while the app was closed (the friend resigned) reaches the history. Then the
-     commit point: every finished game is recorded (fix 2, without the cloud gate; FC-D47: a game this delete forfeits is never
-     seen by this phone, so it is not recorded), unregister() only if push was set up here (fix 5), a link parked during the level
-     check goes (fix 6), the ID leaves the store, and deleteMe runs. */
+     a failure goes on), so a game the server ended while the app was closed (the friend resigned) reaches the history. Fix round
+     2: the tap saves the confirmed delete (delGo) and holds the ID (fclient.js): until the commit nothing else goes with it (fix 1;
+     the buttons and links below wait), and a start that finds delGo commits at once (fix 2). */
   var DEL_SYNC_MS = 10000;
   function frDelGo() {
     if (!FR || !frDel.ask || frDel.busy) return;
@@ -3996,25 +3997,40 @@
     if (frOffline()) { frDel.msg = Friends.COPY.offline; renderFriendSet(); frDelFocus('fdel'); return; }
     if (!FR.store().uid) { frDelRun(); return; }
     frDel.busy = true; frDel.msg = ''; renderFriendSet();
+    FR.markDelete();
     var done = false;
-    function commit() {
-      if (done) return; done = true;
-      var add = frRecordDone(true);
-      var s = FR.store(), pushed = !!(s.ask || s.tok); /* read before startDelete clears them */
-      if (frPush && pushed) pcall(function () { return frPush.unregister(); }).catch(rmNone); /* never awaited: plugin 8.1.3 never resolves it */
-      frTokWait = null; frPushPend = null; frPending = null; frLine = null; frBarMsg = null; frConfirm = null; frBusy = {}; frActing = {}; frSending = {};
-      FR.startDelete(); /* from here no request with that ID but deleteMe (fclient.js drops any answer still on its way) */
-      if (st.mode === 'friend') frLeave();
-      render();
-      if (add && st.tab === 'progress') renderProgress();
-      frDel.busy = false; frDelRun();
-    }
+    function commit() { if (done) return; done = true; frDelCommit(); }
     var p = null;
-    try { p = FR.sync({ fresh: true }); } catch (e) { p = null; }
+    try { p = FR.sync({ fresh: true, last: true }); } catch (e) { p = null; }
     if (!p) { commit(); return; }
     p.then(commit, commit);
     setTimeout(commit, DEL_SYNC_MS);
   }
+  /* The commit point: every finished game is recorded (fix round 1, fix 2, without the cloud gate; FC-D47: a game this delete
+     forfeits is never seen by this phone, so it is not recorded), unregister() only if push was set up here (fix 5), a link parked
+     during the level check or the window goes (fix 6), the ID leaves the store, then deleteMe runs. Fix round 2, fix 3: a failure
+     here never leaves the button busy: the approved line shows, the hold is let go, and the button works again. */
+  function frDelCommit() {
+    var ok = false, add = false;
+    try {
+      add = frRecordDone(true);
+      var s = FR.store(), pushed = !!(s.ask || s.tok); /* read before startDelete clears them */
+      if (frPush && pushed) pcall(function () { return frPush.unregister(); }).catch(rmNone); /* never awaited: plugin 8.1.3 never resolves it */
+      frTokWait = null; frPushPend = null; frPending = null; frLine = null; frBarMsg = null; frConfirm = null; frBusy = {}; frActing = {}; frSending = {};
+      if (!FR.startDelete()) throw new Error('no ID'); /* from here no request with that ID but deleteMe (fclient.js drops any answer still on its way) */
+      ok = true;
+    } catch (e) {
+      try { FR.unmark(); } catch (x) {}
+    }
+    frDel.busy = false;
+    if (!ok) { frDel.msg = frSetOpen() ? Friends.COPY.error : ''; renderFriendSet(); frDelFocus('fdel', true); return false; }
+    try { if (st.mode === 'friend') frLeave(); render(); if (add && st.tab === 'progress') renderProgress(); } catch (e) {}
+    frDelRun();
+    return true;
+  }
+  /* Fix round 2, fix 1: between the tap and the commit the old ID is held: Challenge, Accept, links, moves, draws, resign, cancel,
+     syncs (resume, online, the timer, a push) and the push token all wait (fclient.js refuses them too) */
+  function frHeld() { return !!FR && FR.held(); }
   /* deleteMe for every unfinished delete. Network errors: tried again after 1 s and 3 s, then at the next start, when Settings
      opens, on online, or on a tap. The line is shown only while Settings is open. */
   function frDelRun() {
@@ -4038,6 +4054,9 @@
   /* Start-up (friendsBoot), with or without the feature on: an unfinished delete from before is finished */
   function frDelBoot() {
     if (!FR) return;
+    /* fix round 2, fix 2: a confirmed delete the app was killed before committing: commit it now, then deleteMe as usual */
+    var s = FR.store();
+    if (s.delGo) { if (s.delGo === s.uid) frDelCommit(); else FR.unmark(); }
     if (!frDelOnline) { frDelOnline = true; window.addEventListener('online', function () { frDelRun(); }); }
     frDelRun();
   }

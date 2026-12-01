@@ -92,7 +92,7 @@ const height = (c, t) => boxOf(fig(SET, c, t)).max.y;
 test('Greek Myths has 3D figures, and the sets that had them still do', () => {
   assert.equal(R.has('greek'), true);
   for (const s of ['ramayana', 'royal', 'mahabharata', 'panchatantra']) assert.equal(R.has(s), true, s);
-  for (const s of ['classic', 'norse', 'chola', 'egypt', 'wizard', 'dragon', 'heroes', undefined]) assert.equal(R.has(s), false, String(s));
+  for (const s of ['classic', 'chola', 'egypt', 'wizard', 'dragon', 'heroes', undefined]) assert.equal(R.has(s), false, String(s)); // not Norse: Norse Sagas has figures since N3D
 });
 
 test('all 12 Greek Myths colour and role pairs build a figure, every part with real geometry and a colour', () => {
@@ -297,7 +297,7 @@ test('Ramayana, Royal Ivory, Mahabharata and Panchatantra build exactly what the
     const parts = R.build(T, c, t, set), want = BASE[set + c + t];
     assert.deepEqual([parts.map((p) => p.key).join(','), tris(parts), +boxOf(parts).max.y.toFixed(3)], want, set + c + t);
   }
-  assert.ok(R.build(T, 'w', 'k', 'norse') === null, 'no figure for a set without one');
+  assert.ok(R.build(T, 'w', 'k', 'egypt') === null, 'no figure for a set without one'); // Egypt, not Norse: Norse Sagas has figures since N3D
 });
 
 // Criterion 6 (3D-D15)

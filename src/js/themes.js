@@ -71,7 +71,7 @@
   X.camel = '<path d="M7.5 9 C8.5 5.5 12 5.5 13 9 z" fill="ACC"/><path d="M5 21 V14 C4 11 5.5 9 7.5 9 C8.5 5.5 12 5.5 13 9 C14.5 9 15 8 16 6 C16.5 4.5 18.5 4 19.5 5 L20.5 6.5 L18.5 7 C18 9.5 17.5 12 16 13.5 V21 M7 21 V15 M14 21 V15"/><circle cx="18.6" cy="5.6" r=".5"/>';
   /* palettes: [face light, face dark, rim light, rim dark, ink, accent] */
   var NEW = {
-    mahabharata: { name: 'Mahabharata', note: 'Pandavas against Kauravas at Kurukshetra.', group: 'Indian epics',
+    mahabharata: { name: 'Mahabharata', note: 'Pandavas against Kauravas at Kurukshetra. Full 3D characters in 3D view.', group: 'Indian epics',
       w: { k: ['chhatra', 'Yudhishthira'], q: ['diya', 'Draupadi'], r: ['chariot', 'Krishna’s chariot'], b: ['bowdrawn', 'Arjuna'], n: ['mace', 'Bhima'], p: ['shieldround', 'Pandava warrior'] },
       b: { k: ['crownspike', 'Duryodhana'], q: ['blindfold', 'Gandhari'], r: ['palace', 'Hastinapura'], b: ['sun', 'Karna'], n: ['gem', 'Ashwatthama'], p: ['spear', 'Kaurava warrior'] },
       pw: ['#fff6dc', '#f1cf7a', '#ffe9a8', '#a4660c', '#5a3204', '#e8a317'], pb: ['#3a2a66', '#160d33', '#d8c7ff', '#4b2e9a', '#f4ecff', '#8f6cf0'] },

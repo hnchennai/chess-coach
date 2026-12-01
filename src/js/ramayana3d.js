@@ -1,4 +1,5 @@
-/* ---------- Ramayana 3D figures: original stylised characters built from simple shapes ---------- */
+/* ---------- Ramayana 3D figures: original stylised characters built from simple shapes. Also the shared kit and the
+   register of character sets (Mahabharata adds its cast in mahabharata3d.js) ---------- */
 var Rama3D = (function () {
   'use strict';
   var T = null;
@@ -77,26 +78,39 @@ var Rama3D = (function () {
   }
 
   /* ---------- bodies ---------- */
+  /* o: low, top, skin (part keys); belly; thread, scarf, pallu; arms: per arm [pitch, roll] (a straight arm), or { e, h }
+     (elbow and hand points, a bent arm). Optional, for other builds (mahabharata3d.js): chest (the torso's lathe points),
+     waist (belt radius), shX, shY (shoulders), armR (arm thickness). Returns the two hand points. */
   function body(K, o) {
     var low = o.low, top = o.top || o.skin, belly = o.belly;
     K.lathe(low, [[0, 0], [0.24, 0], [0.25, 0.03], [0.21, 0.2], [0.17, 0.4], [0, 0.42]], 0);
     K.tor('gold', 0.245, 0.016, 0, 0.03, 0, Math.PI / 2);
     if (belly) { K.sph(top, 0.26, 0, 0.55, 0.02, 1, 1, 0.95); K.sph(top, 0.17, 0, 0.74, 0); }
-    else K.lathe(top, [[0, 0.4], [0.165, 0.4], [0.18, 0.5], [0.17, 0.58], [0.12, 0.64], [0.06, 0.67], [0, 0.67]], 0);
-    K.tor('gold', belly ? 0.25 : 0.168, 0.02, 0, 0.41, 0, Math.PI / 2);
+    else K.lathe(top, o.chest || [[0, 0.4], [0.165, 0.4], [0.18, 0.5], [0.17, 0.58], [0.12, 0.64], [0.06, 0.67], [0, 0.67]], 0);
+    K.tor('gold', belly ? 0.25 : o.waist || 0.168, 0.02, 0, 0.41, 0, Math.PI / 2);
     if (o.thread) K.tor('white', 0.17, 0.007, 0, 0.53, 0.0, 0.15, 0, 0.85);
     if (o.scarf) K.tor(o.scarf, 0.165, 0.026, 0, 0.61, 0, Math.PI / 2 - 0.25);
     if (o.pallu) K.box(o.low, 0.07, 0.36, 0.035, 0.03, 0.55, 0.15, 0, 0, -0.75);
     K.tor('gold', 0.085, 0.012, 0, 0.64, 0.035, Math.PI / 2 - 0.35); K.sph('gem', 0.018, 0, 0.6, 0.12);
     K.cyl(o.skin, 0.05, 0.055, 0.08, 0, 0.69, 0);
-    var shY = belly ? 0.66 : 0.6, shX = belly ? 0.25 : 0.17;
+    var shY = o.shY || (belly ? 0.66 : 0.6), shX = o.shX || (belly ? 0.25 : 0.17), aR = o.armR || 1;
     var ends = [];
     [-1, 1].forEach(function (s, i) {
-      var a = (o.arms && o.arms[i]) || [0, s * 0.25], sh = [s * shX, shY, 0], e = armEnd(sh, 0.3, a[0], a[1]);
-      K.sph(o.armTop || top, 0.055, sh[0], sh[1], sh[2]);
-      K.limb(o.arm || o.skin, sh, e, 0.045, 0.04);
-      K.tor('gold', 0.04, 0.01, e[0] * 0.92 + sh[0] * 0.08, e[1] * 0.92 + sh[1] * 0.08, e[2] * 0.92, Math.PI / 2 + a[0], 0, a[1]);
-      K.sph(o.hand || o.skin, 0.045, e[0], e[1], e[2]);
+      var a = (o.arms && o.arms[i]) || [0, s * 0.25], sh = [s * shX, shY, 0];
+      if (a.h) {
+        var el = a.e, hd = a.h, d = [hd[0] - el[0], hd[1] - el[1], hd[2] - el[2]], dl = Math.hypot(d[0], d[1], d[2]) || 1, b0 = [hd[0] - d[0] / dl * 0.05, hd[1] - d[1] / dl * 0.05, hd[2] - d[2] / dl * 0.05];
+        K.sph(o.armTop || top, 0.055 * aR, sh[0], sh[1], sh[2]);
+        K.limb(o.arm || o.skin, sh, el, 0.045 * aR, 0.042 * aR); K.sph(o.arm || o.skin, 0.042 * aR, el[0], el[1], el[2]);
+        K.limb(o.arm || o.skin, el, hd, 0.042 * aR, 0.04 * aR);
+        K.limb('gold', b0, [b0[0] + d[0] / dl * 0.02, b0[1] + d[1] / dl * 0.02, b0[2] + d[2] / dl * 0.02], 0.046 * aR, 0.046 * aR);
+        K.sph(o.hand || o.skin, 0.045 * aR, hd[0], hd[1], hd[2]);
+        ends.push(hd); return;
+      }
+      var e = armEnd(sh, 0.3, a[0], a[1]);
+      K.sph(o.armTop || top, 0.055 * aR, sh[0], sh[1], sh[2]);
+      K.limb(o.arm || o.skin, sh, e, 0.045 * aR, 0.04 * aR);
+      K.tor('gold', 0.04 * aR, 0.01, e[0] * 0.92 + sh[0] * 0.08, e[1] * 0.92 + sh[1] * 0.08, e[2] * 0.92, Math.PI / 2 + a[0], 0, a[1]);
+      K.sph(o.hand || o.skin, 0.045 * aR, e[0], e[1], e[2]);
       ends.push(e);
     });
     return ends;
@@ -254,15 +268,24 @@ var Rama3D = (function () {
     var o = new T.BufferGeometry(); o.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); o.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); o.computeBoundingBox(); return o;
   }
   /* returns [{ geo, color, rough, metal }] for a figure standing at y = 0, about 1 unit tall, facing +z */
+  /* the character sets: id -> { chars: { name: function (K, THREE) }, cast: { w|b: { role: [name, colours] } }, mat, def }.
+     Other files add theirs with Rama3D.register (mahabharata3d.js). */
+  var SETS = {};
+  function register(id, o) { SETS[id] = o; }
+  function hasSet(id) { return id === 'royal' || (typeof id === 'string' && Object.prototype.hasOwnProperty.call(SETS, id)); }
+  register('ramayana', { chars: C, cast: CAST });
   function build(THREE, color, type, set) {
     T = THREE;
-    var c = set === 'royal' ? (ROYAL[type] ? [ROYAL[type], ROYAL_PAL[color]] : null) : CAST[color] && CAST[color][type]; if (!c) return null;
+    if (!hasSet(set)) return null;
+    var c = set === 'royal' ? (ROYAL[type] ? [ROYAL[type], ROYAL_PAL[color]] : null) : SETS[set].cast[color] && SETS[set].cast[color][type]; if (!c) return null;
     if (set === 'royal') { var K0 = new Kit(); R6[c[0]](K0); return Object.keys(K0.p).map(function (k) { var m = MAT[k] || [0.6, 0], hex = c[1][k] || DEF[k] || '#888888'; return { geo: merge(K0.p[k]), color: hex, rough: m[0], metal: m[1], key: k }; }); }
-    var K = new Kit(); C[c[0]](K);
+    var S = SETS[set], K = new Kit(); K.T = T; S.chars[c[0]](K, T);
     return Object.keys(K.p).map(function (k) {
-      var m = MAT[k] || [0.6, 0], hex = c[1][k] || DEF[k] || '#888888';
+      var m = (S.mat && S.mat[k]) || MAT[k] || [0.6, 0], hex = c[1][k] || (S.def && S.def[k]) || DEF[k] || '#888888';
       return { geo: merge(K.p[k]), color: hex, rough: m[0], metal: m[1], key: k };
     });
   }
-  return { build: build, has: function (set) { return set === 'ramayana' || set === 'royal'; } };
+  /* kit: the shared builders, for the other character sets (they run inside build, so THREE is set) */
+  var kit = { Kit: Kit, armEnd: armEnd, face: face, head: head, kireedam: kireedam, body: body, tail: tail, bow: bow, quiver: quiver, mace: mace, spear: spear, sword: sword, lotus: lotus, turban: turban, legs: legs };
+  return { build: build, has: hasSet, register: register, kit: kit };
 })();

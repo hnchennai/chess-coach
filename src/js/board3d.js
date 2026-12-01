@@ -297,7 +297,7 @@ var Board3D = (function () {
     add(G.ped, pedM); add(G.trim, trimM); g.children[0].userData.base = g.children[1].userData.base = true;
     G.parts.forEach(function (pt) { add(pt.geo, mat('fig' + pt.key + pt.color + pt.rough, function () { return std(pt.color, pt.rough, pt.metal); })); });
     var pl = new T.Mesh(plaqueGeo || (plaqueGeo = new T.CircleGeometry(0.075, 24)), plaqueMat(set, color, type)); pl.scale.setScalar(0.85); pl.userData.plaque = true; pl.position.set(0, 0.06, G.R + 0.02); pl.rotation.x = -0.5; g.add(pl);
-    g.userData.bill = true;
+    g.userData.bill = true; g.userData.fig = true;
     return g;
   }
   function makePiece(set, color, type) {
@@ -722,6 +722,14 @@ var Board3D = (function () {
     /* G2a: the canvas and how often its WebGL context was lost and came back */
     tap: tapSq, /* a tap on a square, through the same gate as a finger's */
     context: function () { return { canvas: renderer ? renderer.domElement : null, lost: lost, lostN: lostN, restoredN: restoredN, lostMs: LOST_MS, has: !!renderer }; },
+    /* M3D: every piece in the scene: its square, whether it is a character figure, how many meshes, and its pedestal and plaque */
+    pieces: function () {
+      return pcGroup.children.filter(function (o) { return o.userData.sq; }).map(function (o) {
+        var n = 0, base = false, plaque = false;
+        o.traverse(function (m) { if (!m.isMesh || m === o.userData.tag) return; n++; if (m.userData.base) base = true; if (m.userData.plaque) plaque = true; });
+        return { sq: o.userData.sq, figure: !!o.userData.fig, gone: !!o.userData.gone, meshes: n, base: base, plaque: plaque };
+      });
+    },
     info: function () {
       var tags = 0, geos = {}, ms = {};
       pcGroup.children.forEach(function (o) { var t = o.userData.tag; if (t) { tags++; geos[t.geometry.uuid] = 1; ms[t.material.uuid] = 1; } });

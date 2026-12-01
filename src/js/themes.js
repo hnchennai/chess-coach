@@ -83,7 +83,7 @@
       w: { k: ['lion', 'Lion king'], q: ['peacock', 'Peacock'], r: ['banyan', 'Banyan tree'], b: ['owl', 'Wise owl'], n: ['monkey', 'Monkey'], p: ['hare', 'Hare'] },
       b: { k: ['jackal', 'Jackal'], q: ['snake', 'Snake'], r: ['cave', 'Dark cave'], b: ['crow', 'Crow'], n: ['croc', 'Crocodile'], p: ['mouse', 'Mouse'] },
       pw: ['#f6ffe6', '#bfe38a', '#e6ffbf', '#4f8f1f', '#24440a', '#8fd14f'], pb: ['#3b2a1c', '#1c120a', '#ffd9a8', '#9a5a22', '#fff0dc', '#e08a3a'] },
-    greek: { name: 'Greek Myths', note: 'Olympians against Titans and monsters.', group: 'World myths',
+    greek: { name: 'Greek Myths', note: 'Olympians against the underworld and its monsters. Full 3D characters in 3D view.', group: 'World myths',
       w: { k: ['bolt', 'Zeus'], q: ['helmet', 'Athena'], r: ['temple', 'Parthenon'], b: ['lyre', 'Apollo'], n: ['winghorse', 'Pegasus'], p: ['shieldround', 'Hoplite'] },
       b: { k: ['bident', 'Hades'], q: ['medusa', 'Medusa'], r: ['labyrinth', 'Labyrinth'], b: ['cerberus', 'Cerberus'], n: ['bullhorns', 'Minotaur'], p: ['skull', 'Shade'] },
       pw: ['#f8fbff', '#cfe0f5', '#ffffff', '#3d6fae', '#132a4d', '#e2b33c'], pb: ['#2b2233', '#100b14', '#e9c9ff', '#6b3c8c', '#f7ebff', '#b54fd8'] },

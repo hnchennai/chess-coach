@@ -72,6 +72,25 @@ Scenarios and acceptance criteria: as for M3D, with "Greek Myths" in place of "M
 - Acceptance criterion 5 also covers Mahabharata and Panchatantra: they render the same as before.
 - Suresh approves a screenshot sheet of all 12 figures before the PR opens (3D-D16).
 
+## Slice N3D: Norse Sagas
+Cast (from the set data in `src/js/themes.js`; names and 2D glyphs do not change). Painted statues as for Greek: skin tones and coloured clothes; Asgard in steel blue, grey and gold, the giants' side in icy blue, with fire orange for Surtr (3D-D18). No horned helmets on the Asgard side; horns only on the giants' side (3D-D19).
+
+| Piece | White (Asgard) | Black (Jotunheim) |
+|---|---|---|
+| King | Odin, grey beard, an eye patch, cloak, the spear Gungnir, a raven on his shoulder | Surtr, a fire giant: dark skin with glowing orange cracks, a flaming sword |
+| Queen | Freyja, long fair braids, a gold necklace, cloak | Hel, one half of her face and robe pale, the other half dark blue-grey, a calm face, no bones (3D-D20) |
+| Rook | Longship: dragon-head prow, round shields along the side, a striped square sail | Utgard: an ice fortress with pointed icy towers |
+| Bishop | Thor, red beard, winged helmet, hammer raised | Loki, slim with a sly smile, cloak, a snake round his shoulders; no horned helmet |
+| Knight | Sleipnir, a grey horse with eight legs, standing, legs in pairs so all eight read (3D-D21) | Fenrir, a huge wolf, seated upright, a broken chain on its collar |
+| Pawn | Viking, round iron helmet with a nose guard, round shield and axe | Frost giant, icy blue skin, horned helmet, an ice club |
+
+Scenarios and acceptance criteria: as for M3D, with "Norse Sagas" in place of "Mahabharata", and:
+- Scenario 5 and acceptance criterion 6 for Norse Sagas: the note says "Asgard against the giants of Jotunheim. Full 3D characters in 3D view." (3D-D22)
+- Acceptance criterion 2: each figure is about 1 unit tall (the Longship and Utgard may be lower and wider, but no lower than the pawns), and the white and black figures for the same role are clearly different at a glance.
+- Acceptance criterion 3, the triangle budget: the same limits as M3D.
+- Acceptance criterion 5 also covers Mahabharata, Panchatantra and Greek Myths: they render the same as before.
+- Suresh approves a screenshot sheet of all 12 figures before the PR opens (3D-D23).
+
 ## Out of scope
 Other sets (later slices, one per PR). Changes to the 2D glyphs, names or colours. Animations.
 
@@ -95,6 +114,13 @@ Other sets (later slices, one per PR). Changes to the 2D glyphs, names or colour
 | 3D-D15 | Greek Myths note: "Olympians against the underworld and its monsters. Full 3D characters in 3D view." (replaces the Titans wording, since no Titans are in the cast) | Confirmed by Suresh, 2026-12-01 |
 | 3D-D16 | Suresh approves a Greek Myths screenshot sheet of all 12 figures before the PR opens | Carried over from 3D-D4 |
 | 3D-D17 | Greek Myths screenshot sheet approved as shown, with its calls: Zeus with grey hair and a gold oak wreath; Athena with her helmet pushed up and a plain blue and gold shield at her side; the Hoplite with a cheek-guard helmet, a big white shield held in front and gold greaves; Pegasus three-quarter turned with white wings; Hades with pale skin and a violet gem on his crown; Medusa with an ordinary skin tone; the Labyrinth a round maze tower with bronze bull horns; Cerberus with orange eyes and spiked collars; the Minotaur with a nose ring, purple kilt and the axe at head height; the Shade with glowing eyes and wisp sleeves, no hands | Confirmed by Suresh, 2026-12-01 |
+| 3D-D18 | Norse Sagas: painted statues as for Greek; Asgard in steel blue, grey and gold, the giants' side in icy blue, fire orange for Surtr | Confirmed by Suresh, 2026-12-01 |
+| 3D-D19 | Norse helmets: no horns on the Asgard side (round iron helmet with nose guard for the Viking, winged helmet for Thor); horns only on the giants' side | Confirmed by Suresh, 2026-12-01 |
+| 3D-D20 | Norse Hel: half pale, half dark blue-grey face and robe, calm, no bones | Confirmed by Suresh, 2026-12-01 |
+| 3D-D21 | Norse Sleipnir: eight legs, standing, in pairs so all eight read | Confirmed by Suresh, 2026-12-01 |
+| 3D-D22 | Norse Sagas note: "Asgard against the giants of Jotunheim. Full 3D characters in 3D view." (today's note plus the 3D line, as for the other sets) | Confirmed by Suresh, 2026-12-01 |
+| 3D-D23 | Suresh approves a Norse Sagas screenshot sheet of all 12 figures before the PR opens | Carried over from 3D-D4 |
+| 3D-D24 | Norse Sagas screenshot sheet approved as shown, with its calls: Odin with a gold circlet, left eye patch and raven on the left shoulder; Freyja in a steel blue apron dress with gold brooches and a grey feather-collar cloak; the Longship with a blue and white sail, blue and yellow shields and a gold dragon head; Thor in a steel blue tunic with iron gloves, white helmet wings, no cloak; Sleipnir dark-maned with a blue band; Surtr with flame hair and beard and a dark iron crown; Hel pale on her right, dark on her left, with an icy gem; Loki with auburn hair, a pointed beard and a green snake; Fenrir dark grey with icy eyes and a burst chain; the Frost giant with a white beard, iron helmet with pale horns and an ice club; Utgard with five ice towers over a dark gate | Confirmed by Suresh, 2026-12-01 |
 
 ## Assumption register
 - Krishna (as charioteer) has blue skin and a peacock feather, as in traditional art. Covered by 3D-D3.

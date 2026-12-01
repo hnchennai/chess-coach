@@ -153,7 +153,7 @@ const cases = [
     assert.equal(await page.evaluate(() => window.Avatar.SETS.mahabharata.note), NOTE);
     await page.locator('#v3dBtn').click(); await wait3d(page);
     await allFigures(page, 'mahabharata', true);
-    for (const [set, want] of [['ramayana', true], ['royal', true], ['heroes', false], ['norse', false], ['mahabharata', true]]) { // Norse, not Greek: Greek Myths has figures since G3D
+    for (const [set, want] of [['ramayana', true], ['royal', true], ['heroes', false], ['egypt', false], ['mahabharata', true]]) { // Egypt, not Greek or Norse: Greek Myths has figures since G3D, Norse Sagas since N3D
       await pickSet(page, set);
       await page.waitForFunction(() => window.Board3D.debug.ready());
       await allFigures(page, set, want);

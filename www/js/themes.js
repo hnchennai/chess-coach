@@ -87,7 +87,7 @@
       w: { k: ['bolt', 'Zeus'], q: ['helmet', 'Athena'], r: ['temple', 'Parthenon'], b: ['lyre', 'Apollo'], n: ['winghorse', 'Pegasus'], p: ['shieldround', 'Hoplite'] },
       b: { k: ['bident', 'Hades'], q: ['medusa', 'Medusa'], r: ['labyrinth', 'Labyrinth'], b: ['cerberus', 'Cerberus'], n: ['bullhorns', 'Minotaur'], p: ['skull', 'Shade'] },
       pw: ['#f8fbff', '#cfe0f5', '#ffffff', '#3d6fae', '#132a4d', '#e2b33c'], pb: ['#2b2233', '#100b14', '#e9c9ff', '#6b3c8c', '#f7ebff', '#b54fd8'] },
-    norse: { name: 'Norse Sagas', note: 'Asgard against the giants of Jotunheim.', group: 'World myths',
+    norse: { name: 'Norse Sagas', note: 'Asgard against the giants of Jotunheim. Full 3D characters in 3D view.', group: 'World myths',
       w: { k: ['gungnir', 'Odin'], q: ['necklace', 'Freyja'], r: ['longship', 'Longship'], b: ['hammer', 'Thor'], n: ['sleipnir', 'Sleipnir'], p: ['axeshield', 'Viking'] },
       b: { k: ['firesword', 'Surtr'], q: ['helface', 'Hel'], r: ['icefort', 'Utgard'], b: ['serpent', 'Loki'], n: ['wolf', 'Fenrir'], p: ['snowflake', 'Frost giant'] },
       pw: ['#eef6ff', '#a9c6e3', '#f2f7fb', '#58708a', '#1d2b3a', '#d0a24a'], pb: ['#1d2a33', '#0a1116', '#c9f1ff', '#2c7f9e', '#e8fbff', '#5fd0f5'] },

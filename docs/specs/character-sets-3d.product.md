@@ -94,6 +94,7 @@ Other sets (later slices, one per PR). Changes to the 2D glyphs, names or colour
 | 3D-D14 | Greek Medusa (black queen): green snakes for hair, a calm stern face, human body in a dark robe; no snake tail | Confirmed by Suresh, 2026-12-01 |
 | 3D-D15 | Greek Myths note: "Olympians against the underworld and its monsters. Full 3D characters in 3D view." (replaces the Titans wording, since no Titans are in the cast) | Confirmed by Suresh, 2026-12-01 |
 | 3D-D16 | Suresh approves a Greek Myths screenshot sheet of all 12 figures before the PR opens | Carried over from 3D-D4 |
+| 3D-D17 | Greek Myths screenshot sheet approved as shown, with its calls: Zeus with grey hair and a gold oak wreath; Athena with her helmet pushed up and a plain blue and gold shield at her side; the Hoplite with a cheek-guard helmet, a big white shield held in front and gold greaves; Pegasus three-quarter turned with white wings; Hades with pale skin and a violet gem on his crown; Medusa with an ordinary skin tone; the Labyrinth a round maze tower with bronze bull horns; Cerberus with orange eyes and spiked collars; the Minotaur with a nose ring, purple kilt and the axe at head height; the Shade with glowing eyes and wisp sleeves, no hands | Confirmed by Suresh, 2026-12-01 |
 
 ## Assumption register
 - Krishna (as charioteer) has blue skin and a peacock feather, as in traditional art. Covered by 3D-D3.

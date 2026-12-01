@@ -34,6 +34,25 @@ Cast (from the set data in `src/js/themes.js`; names and 2D glyphs do not change
 6. The set note wording in scenario 5, letter for letter.
 7. No model files, no network requests, no new dependencies.
 
+## Slice P3D: Panchatantra
+Cast (from the set data in `src/js/themes.js`; names and 2D glyphs do not change). Real animal shapes in tall, natural poses that read well on a board (3D-D7). Natural animal colours, with a side trim: green for the forest side, brown-orange for the river side, as a collar or a band at the base (3D-D8).
+
+| Piece | White (Forest friends) | Black (River rascals) |
+|---|---|---|
+| King | Lion king, seated upright like a temple lion, full mane, small crown | Jackal, seated upright, pointed ears, bushy tail |
+| Queen | Peacock, fan tail raised and spread | Snake, a cobra coiled with its hood raised |
+| Rook | Banyan tree: thick trunk, hanging roots, wide canopy | Dark cave: a rock mound with a dark opening |
+| Bishop | Wise owl, perched, large round eyes | Crow, perched, black with a thick beak |
+| Knight | Monkey, sitting up, long curled tail | Crocodile, head and jaws raised, tail curled round the base |
+| Pawn | Hare, sitting up, long ears | Mouse, sitting up on its hind legs |
+
+Scenarios and acceptance criteria: as for M3D, with "Panchatantra" in place of "Mahabharata", and:
+- Scenario 5 and acceptance criterion 6 for Panchatantra: the note says "Forest friends against river rascals. Full 3D characters in 3D view." (3D-D9)
+- Acceptance criterion 2: each animal is about 1 unit tall in its pose (the cave and the crocodile may be lower and wider, but no lower than the pawns), and the white and black figures for the same role are clearly different at a glance.
+- Acceptance criterion 3, the triangle budget: the same limits as M3D (heaviest figure no more than Ravana + 20%; full set no more than the Ramayana set + 20%).
+- Acceptance criterion 5 also covers Mahabharata: it renders the same as before.
+- Suresh approves a screenshot sheet of all 12 figures before the PR opens (3D-D10).
+
 ## Out of scope
 Other sets (later slices, one per PR). Changes to the 2D glyphs, names or colours. Animations.
 
@@ -46,6 +65,10 @@ Other sets (later slices, one per PR). Changes to the 2D glyphs, names or colour
 | 3D-D4 | Suresh approves a screenshot sheet of all 12 figures before the PR opens | Confirmed by Suresh, 2026-11-30 |
 | 3D-D5 | Mahabharata note: "Pandavas against Kauravas at Kurukshetra. Full 3D characters in 3D view." | Confirmed by Suresh, 2026-11-30 |
 | 3D-D6 | Mahabharata screenshot sheet approved as shown, with three calls: Yudhishthira holds the chhatra himself; the Kaurava warrior's helmet shares its shape with Indrajit's; Bhima and Duryodhana both carry a mace, told apart by pose, build and crown | Confirmed by Suresh, 2026-12-01 |
+| 3D-D7 | Panchatantra: real animal shapes in tall, natural poses (lion seated like a temple statue, peacock fan raised, cobra hood up, owl perched); the lion king wears a small crown. Not upright storybook animals | Confirmed by Suresh, 2026-12-01 |
+| 3D-D8 | Panchatantra colours: natural animal colours, with a green trim for the forest side and a brown-orange trim for the river side | Confirmed by Suresh, 2026-12-01 |
+| 3D-D9 | Panchatantra note: "Forest friends against river rascals. Full 3D characters in 3D view." | Confirmed by Suresh, 2026-12-01 |
+| 3D-D10 | Suresh approves a Panchatantra screenshot sheet of all 12 figures before the PR opens | Carried over from 3D-D4 |
 
 ## Assumption register
 - Krishna (as charioteer) has blue skin and a peacock feather, as in traditional art. Covered by 3D-D3.

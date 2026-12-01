@@ -1,9 +1,9 @@
 /* ---------- Friend challenges (slice FC3): where the friend server is. Loaded only inside the Android app (scripts/build.sh).
    Public client config, not a secret (FC-D20, tech spec section 4): Firebase API keys are inside every APK; safety comes from
-   deny-all Firestore rules, the key's API allowlist, App Check (FC6) and the function's own checks.
+   deny-all Firestore rules, the key's API allowlist, App Check (FC6b) and the function's own checks.
    FC-D38 (Suresh, 2026-11-26): Suresh's Firebase project chess-coach-100 and its Web API key (the Browser key, limited to the six
    APIs in functions/README.md step 10, with no Android app restriction: the WebView's REST calls cannot carry a package
-   signature). This ends the FC-D24 placeholders for the app. The launch switch (Friends.CONFIG.live) stays off until FC6.
+   signature). This ends the FC-D24 placeholders for the app. The launch switch (Friends.CONFIG.live) stays off until FC6b.
    fclient.js still refuses any config that holds a placeholder (FClient.configured).
    Tests set window.FC_CONFIG before any script runs; in a test build only (window.CC_BUILD.test, scripts/build.sh) its values
    replace these (tests/e2e/fc3.spec.js points at a fake host). A release build ignores it (FC3 fix round 1, fix 8). ---------- */

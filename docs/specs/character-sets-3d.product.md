@@ -69,6 +69,7 @@ Other sets (later slices, one per PR). Changes to the 2D glyphs, names or colour
 | 3D-D8 | Panchatantra colours: natural animal colours, with a green trim for the forest side and a brown-orange trim for the river side | Confirmed by Suresh, 2026-12-01 |
 | 3D-D9 | Panchatantra note: "Forest friends against river rascals. Full 3D characters in 3D view." | Confirmed by Suresh, 2026-12-01 |
 | 3D-D10 | Suresh approves a Panchatantra screenshot sheet of all 12 figures before the PR opens | Carried over from 3D-D4 |
+| 3D-D11 | Panchatantra screenshot sheet approved as shown, with six calls: the side trim is a ring on each pedestal (forest #4f8f1f, river #e08a3a), no collars; the monkey is a grey langur holding a jamun; the crow is an Indian house crow on a river stone, the owl sits on a stump; the mouse holds a grain, tail round the base; the cave is about pawn height; the banyan has no front | Confirmed by Suresh, 2026-12-01 |
 
 ## Assumption register
 - Krishna (as charioteer) has blue skin and a peacock feather, as in traditional art. Covered by 3D-D3.

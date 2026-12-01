@@ -118,8 +118,9 @@ Other sets (later slices, one per PR). Changes to the 2D glyphs, names or colour
 | 3D-D19 | Norse helmets: no horns on the Asgard side (round iron helmet with nose guard for the Viking, winged helmet for Thor); horns only on the giants' side | Confirmed by Suresh, 2026-12-01 |
 | 3D-D20 | Norse Hel: half pale, half dark blue-grey face and robe, calm, no bones | Confirmed by Suresh, 2026-12-01 |
 | 3D-D21 | Norse Sleipnir: eight legs, standing, in pairs so all eight read | Confirmed by Suresh, 2026-12-01 |
-| 3D-D22 | Norse Sagas note: "Asgard against the giants of Jotunheim. Full 3D characters in 3D view." (today's note plus the 3D line, as for the other sets) | Proposed by Claude, shown on the sheet for Suresh to confirm |
+| 3D-D22 | Norse Sagas note: "Asgard against the giants of Jotunheim. Full 3D characters in 3D view." (today's note plus the 3D line, as for the other sets) | Confirmed by Suresh, 2026-12-01 |
 | 3D-D23 | Suresh approves a Norse Sagas screenshot sheet of all 12 figures before the PR opens | Carried over from 3D-D4 |
+| 3D-D24 | Norse Sagas screenshot sheet approved as shown, with its calls: Odin with a gold circlet, left eye patch and raven on the left shoulder; Freyja in a steel blue apron dress with gold brooches and a grey feather-collar cloak; the Longship with a blue and white sail, blue and yellow shields and a gold dragon head; Thor in a steel blue tunic with iron gloves, white helmet wings, no cloak; Sleipnir dark-maned with a blue band; Surtr with flame hair and beard and a dark iron crown; Hel pale on her right, dark on her left, with an icy gem; Loki with auburn hair, a pointed beard and a green snake; Fenrir dark grey with icy eyes and a burst chain; the Frost giant with a white beard, iron helmet with pale horns and an ice club; Utgard with five ice towers over a dark gate | Confirmed by Suresh, 2026-12-01 |
 
 ## Assumption register
 - Krishna (as charioteer) has blue skin and a peacock feather, as in traditional art. Covered by 3D-D3.

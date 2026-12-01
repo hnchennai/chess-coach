@@ -79,7 +79,7 @@
       w: { k: ['kireedam', 'Raja Raja Chola'], q: ['vilakku', 'Kundavai'], r: ['gopuram', 'Thanjavur temple'], b: ['palmleaf', 'Royal scholar'], n: ['elephant', 'War elephant'], p: ['tigershield', 'Chola soldier'] },
       b: { k: ['crown', 'Chalukya king'], q: ['jewel', 'Chalukya queen'], r: ['fort', 'Kalyani fort'], b: ['quill', 'Minister'], n: ['horse', 'Cavalry'], p: ['boar', 'Chalukya soldier'] },
       pw: ['#fff0dc', '#f4b86b', '#ffe0a3', '#b3480c', '#4d1d04', '#e0571b'], pb: ['#17363b', '#07181b', '#bfe9e3', '#1f6d66', '#e6fffb', '#36b3a2'] },
-    panchatantra: { name: 'Panchatantra', note: 'Forest friends against river rascals.', group: 'Fables',
+    panchatantra: { name: 'Panchatantra', note: 'Forest friends against river rascals. Full 3D characters in 3D view.', group: 'Fables',
       w: { k: ['lion', 'Lion king'], q: ['peacock', 'Peacock'], r: ['banyan', 'Banyan tree'], b: ['owl', 'Wise owl'], n: ['monkey', 'Monkey'], p: ['hare', 'Hare'] },
       b: { k: ['jackal', 'Jackal'], q: ['snake', 'Snake'], r: ['cave', 'Dark cave'], b: ['crow', 'Crow'], n: ['croc', 'Crocodile'], p: ['mouse', 'Mouse'] },
       pw: ['#f6ffe6', '#bfe38a', '#e6ffbf', '#4f8f1f', '#24440a', '#8fd14f'], pb: ['#3b2a1c', '#1c120a', '#ffd9a8', '#9a5a22', '#fff0dc', '#e08a3a'] },

@@ -45,6 +45,7 @@ Other sets (later slices, one per PR). Changes to the 2D glyphs, names or colour
 | 3D-D3 | Traditional look for every figure, as in the cast table. Original shapes only, no likeness to any film, TV or game character | Confirmed by Suresh, 2026-11-30 |
 | 3D-D4 | Suresh approves a screenshot sheet of all 12 figures before the PR opens | Confirmed by Suresh, 2026-11-30 |
 | 3D-D5 | Mahabharata note: "Pandavas against Kauravas at Kurukshetra. Full 3D characters in 3D view." | Confirmed by Suresh, 2026-11-30 |
+| 3D-D6 | Mahabharata screenshot sheet approved as shown, with three calls: Yudhishthira holds the chhatra himself; the Kaurava warrior's helmet shares its shape with Indrajit's; Bhima and Duryodhana both carry a mace, told apart by pose, build and crown | Confirmed by Suresh, 2026-12-01 |
 
 ## Assumption register
 - Krishna (as charioteer) has blue skin and a peacock feather, as in traditional art. Covered by 3D-D3.

@@ -53,6 +53,25 @@ Scenarios and acceptance criteria: as for M3D, with "Panchatantra" in place of "
 - Acceptance criterion 5 also covers Mahabharata: it renders the same as before.
 - Suresh approves a screenshot sheet of all 12 figures before the PR opens (3D-D10).
 
+## Slice G3D: Greek Myths
+Cast (from the set data in `src/js/themes.js`; names and 2D glyphs do not change). Painted statues: skin tones and coloured robes like the Indian sets; the Olympians in white, blue and gold, the underworld side in dark purple and bronze (3D-D12).
+
+| Piece | White (Olympians) | Black (Underworld) |
+|---|---|---|
+| King | Zeus, bearded, white and blue robe, gold thunderbolt raised | Hades, dark beard, dark robe, dark crown, bident |
+| Queen | Athena, crested helmet, round shield and spear | Medusa, green snakes for hair, calm stern face, dark robe (3D-D14) |
+| Rook | Parthenon: a temple on steps, columns, a triangular roof front | Labyrinth: a squat stone block or round tower with maze walls and a dark entrance |
+| Bishop | Apollo, young, laurel wreath, holding a gold lyre | Cerberus, a three-headed dog seated upright |
+| Knight | Pegasus, a white winged horse rearing, wings raised | Minotaur, a bull head with horns on a strong man's body, double axe |
+| Pawn | Hoplite, crested helmet, round shield and spear | Shade, a pale violet hooded ghost with a wispy base instead of feet (3D-D13) |
+
+Scenarios and acceptance criteria: as for M3D, with "Greek Myths" in place of "Mahabharata", and:
+- Scenario 5 and acceptance criterion 6 for Greek Myths: the note says "Olympians against the underworld and its monsters. Full 3D characters in 3D view." (3D-D15)
+- Acceptance criterion 2: each figure is about 1 unit tall (the Labyrinth may be lower and wider, but no lower than the pawns), and the white and black figures for the same role are clearly different at a glance.
+- Acceptance criterion 3, the triangle budget: the same limits as M3D.
+- Acceptance criterion 5 also covers Mahabharata and Panchatantra: they render the same as before.
+- Suresh approves a screenshot sheet of all 12 figures before the PR opens (3D-D16).
+
 ## Out of scope
 Other sets (later slices, one per PR). Changes to the 2D glyphs, names or colours. Animations.
 
@@ -70,6 +89,11 @@ Other sets (later slices, one per PR). Changes to the 2D glyphs, names or colour
 | 3D-D9 | Panchatantra note: "Forest friends against river rascals. Full 3D characters in 3D view." | Confirmed by Suresh, 2026-12-01 |
 | 3D-D10 | Suresh approves a Panchatantra screenshot sheet of all 12 figures before the PR opens | Carried over from 3D-D4 |
 | 3D-D11 | Panchatantra screenshot sheet approved as shown, with six calls: the side trim is a ring on each pedestal (forest #4f8f1f, river #e08a3a), no collars; the monkey is a grey langur holding a jamun; the crow is an Indian house crow on a river stone, the owl sits on a stump; the mouse holds a grain, tail round the base; the cave is about pawn height; the banyan has no front | Confirmed by Suresh, 2026-12-01 |
+| 3D-D12 | Greek Myths: painted statues, skin tones and coloured robes; Olympians in white, blue and gold, the underworld side in dark purple and bronze | Confirmed by Suresh, 2026-12-01 |
+| 3D-D13 | Greek Shade (black pawn): a pale violet hooded ghost, solid, with a wispy base instead of feet | Confirmed by Suresh, 2026-12-01 |
+| 3D-D14 | Greek Medusa (black queen): green snakes for hair, a calm stern face, human body in a dark robe; no snake tail | Confirmed by Suresh, 2026-12-01 |
+| 3D-D15 | Greek Myths note: "Olympians against the underworld and its monsters. Full 3D characters in 3D view." (replaces the Titans wording, since no Titans are in the cast) | Confirmed by Suresh, 2026-12-01 |
+| 3D-D16 | Suresh approves a Greek Myths screenshot sheet of all 12 figures before the PR opens | Carried over from 3D-D4 |
 
 ## Assumption register
 - Krishna (as charioteer) has blue skin and a peacock feather, as in traditional art. Covered by 3D-D3.

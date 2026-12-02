@@ -154,7 +154,7 @@ const SKIN = (h) => h.h >= 12 && h.h <= 42 && h.s >= 0.2 && h.l >= 0.22 && h.l <
 test('Chola Empire has 3D figures, and the sets that had them still do', () => {
   assert.equal(R.has('chola'), true);
   for (const s of ['ramayana', 'royal', 'mahabharata', 'panchatantra', 'greek', 'norse', 'egypt']) assert.equal(R.has(s), true, s);
-  for (const s of ['classic', 'wizard', 'dragon', 'heroes', undefined]) assert.equal(R.has(s), false, String(s));
+  for (const s of ['classic', 'dragon', 'heroes', undefined]) assert.equal(R.has(s), false, String(s)); // not Wizard: Wizard Academy has figures since W3D
 });
 
 test('all 12 Chola Empire colour and role pairs build a figure, every part with real geometry and a colour', () => {

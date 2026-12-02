@@ -129,6 +129,25 @@ Scenarios and acceptance criteria: as for M3D, with "Chola Empire" in place of "
 - Acceptance criterion 5 also covers every earlier figure set: they render the same as before.
 - Suresh approves a screenshot sheet of all 12 figures before the PR opens (3D-D37).
 
+## Slice W3D: Wizard Academy
+Cast (from the set data in `src/js/avatar.js` and `src/js/themes.js`; names and 2D glyphs do not change). An original set: no likeness to any book, film, TV or game wizard. Painted statues as for the other sets, with the set colours as accents (3D-D40). The sides differ by shape, not only colour: the Academy in light robes and tall pointed hats with gold stars, the Shadow side in dark hooded cloaks with a violet glow (3D-D41).
+
+| Piece | White (Academy) | Black (Shadow) |
+|---|---|---|
+| King | Archmage, long white beard, tall pointed hat with gold stars, staff topped with a glowing crystal | Shadow mage, tall dark hooded cloak, face in shadow with violet eyes, crooked staff with a violet orb |
+| Queen | Seer, flowing light robe, pointed hat, holding a glowing crystal orb in both hands | Dark seer, dark hooded cloak, holding a dark orb with a violet glow |
+| Rook | Spire: a tall round wizard tower with a pointed roof, small windows and a gold star on top | Black spire: a dark crooked tower with spikes and violet-lit windows |
+| Bishop | Alchemist, pointed hat, apron, holding up a bubbling potion flask | Hexer, hooded, holding a dark flask with violet smoke |
+| Knight | Griffin rider: a young mage riding a griffin (eagle head and wings, lion body), wings raised | Night flyer: a hooded rider on a giant bat, wings raised (3D-D42) |
+| Pawn | Apprentice, young student in a small pointed hat, a wand with a star spark | Acolyte, small hooded figure with a face and hands, a wand with a violet spark |
+
+Scenarios and acceptance criteria: as for M3D, with "Wizard Academy" in place of "Mahabharata", and:
+- Scenario 5 and acceptance criterion 6 for Wizard Academy: the note says "An original academy of spellcasters. Full 3D characters in 3D view." (3D-D43)
+- Acceptance criterion 2: each figure is about 1 unit tall (the knights may be lower and wider, but no lower than the pawns), and the white and black figures for the same role are clearly different at a glance by shape, not only colour.
+- Acceptance criterion 3, the triangle budget: the same limits as M3D.
+- Acceptance criterion 5 also covers every earlier figure set: they render the same as before.
+- Suresh approves a screenshot sheet of all 12 figures before the PR opens (3D-D44).
+
 ## Out of scope
 Other sets (later slices, one per PR). Changes to the 2D glyphs, names or colours. Animations.
 
@@ -173,6 +192,13 @@ Other sets (later slices, one per PR). Changes to the 2D glyphs, names or colour
 | 3D-D36 | Chola Empire note: "Raja Raja Chola’s Cholas against the Chalukyas. Full 3D characters in 3D view." (today's note plus the 3D line, as for the other sets) | Confirmed by Suresh, 2026-12-02 |
 | 3D-D37 | Suresh approves a Chola Empire screenshot sheet of all 12 figures before the PR opens | Carried over from 3D-D4 |
 | 3D-D38 | Chola Empire screenshot sheet approved as shown, with its calls: Raja Raja Chola with a tall gold kireedam, bare chest, saffron veshti and raised sword; Kundavai in a red saree with jasmine and a five-wick lamp standing at her side; a ten-tier sandstone vimana with a round dome and gold corner pots; the scholar with ash lines and a manuscript in both hands; a grey war elephant with red and saffron cloth and a mahout holding the tiger flag; the Chola soldier with a red turban and tiger shield; the Chalukya king with an emerald crown and boar banner; the queen with emerald strands and a braid; the Kalyani fort with square battlements as shown; the minister with a pale turban, scroll and stylus; the cavalry rider in teal with a pointed helmet and pennant lance; the Chalukya soldier with a pointed helmet and boar shield; riders turned to face the player | Confirmed by Suresh, 2026-12-02 |
+| 3D-D39 | Fantasy sets, one per PR, in list order: Wizard Academy, Dragon Kingdoms, Hero League | Confirmed by Suresh, 2026-12-02 |
+| 3D-D40 | Fantasy sets: painted statues like every other set, with the set colours as accents | Confirmed by Suresh, 2026-12-02 |
+| 3D-D41 | Wizard Academy sides differ by shape: light robes and tall pointed hats with gold stars against dark hooded cloaks with a violet glow | Confirmed by Suresh, 2026-12-02 |
+| 3D-D42 | Wizard Academy Night flyer: a hooded rider on a giant bat | Confirmed by Suresh, 2026-12-02 |
+| 3D-D43 | Wizard Academy note: "An original academy of spellcasters. Full 3D characters in 3D view." (today's note plus the 3D line, as for the other sets) | Confirmed by Suresh, 2026-12-02 |
+| 3D-D44 | Suresh approves a Wizard Academy screenshot sheet of all 12 figures before the PR opens | Carried over from 3D-D4 |
+| 3D-D45 | Wizard Academy screenshot sheet approved as shown, with its calls: violet hats with gold bands, gold stars and bent tips (most stars on the Archmage); ice-blue crystal and orb; the Alchemist with a leather apron and green potion; the Spire with a side turret; a white-headed griffin with pale gold wings; the Apprentice with a violet book; the Shadow mage with a dark hood and violet eye slits; the Dark seer, Hexer and Acolyte sharing one hooded shape, told apart by what they hold and the plaque; the Black spire leaning with spikes; the Night flyer bat on a rock with no fangs; friendly faces on both sides | Confirmed by Suresh, 2026-12-02 |
 
 ## Assumption register
 - Krishna (as charioteer) has blue skin and a peacock feather, as in traditional art. Covered by 3D-D3.

@@ -196,8 +196,9 @@ Other sets (later slices, one per PR). Changes to the 2D glyphs, names or colour
 | 3D-D40 | Fantasy sets: painted statues like every other set, with the set colours as accents | Confirmed by Suresh, 2026-12-02 |
 | 3D-D41 | Wizard Academy sides differ by shape: light robes and tall pointed hats with gold stars against dark hooded cloaks with a violet glow | Confirmed by Suresh, 2026-12-02 |
 | 3D-D42 | Wizard Academy Night flyer: a hooded rider on a giant bat | Confirmed by Suresh, 2026-12-02 |
-| 3D-D43 | Wizard Academy note: "An original academy of spellcasters. Full 3D characters in 3D view." (today's note plus the 3D line, as for the other sets) | Proposed by Claude, shown on the sheet for Suresh to confirm |
+| 3D-D43 | Wizard Academy note: "An original academy of spellcasters. Full 3D characters in 3D view." (today's note plus the 3D line, as for the other sets) | Confirmed by Suresh, 2026-12-02 |
 | 3D-D44 | Suresh approves a Wizard Academy screenshot sheet of all 12 figures before the PR opens | Carried over from 3D-D4 |
+| 3D-D45 | Wizard Academy screenshot sheet approved as shown, with its calls: violet hats with gold bands, gold stars and bent tips (most stars on the Archmage); ice-blue crystal and orb; the Alchemist with a leather apron and green potion; the Spire with a side turret; a white-headed griffin with pale gold wings; the Apprentice with a violet book; the Shadow mage with a dark hood and violet eye slits; the Dark seer, Hexer and Acolyte sharing one hooded shape, told apart by what they hold and the plaque; the Black spire leaning with spikes; the Night flyer bat on a rock with no fangs; friendly faces on both sides | Confirmed by Suresh, 2026-12-02 |
 
 ## Assumption register
 - Krishna (as charioteer) has blue skin and a peacock feather, as in traditional art. Covered by 3D-D3.

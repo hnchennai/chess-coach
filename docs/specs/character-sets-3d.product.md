@@ -148,6 +148,25 @@ Scenarios and acceptance criteria: as for M3D, with "Wizard Academy" in place of
 - Acceptance criterion 5 also covers every earlier figure set: they render the same as before.
 - Suresh approves a screenshot sheet of all 12 figures before the PR opens (3D-D44).
 
+## Slice D3D: Dragon Kingdoms
+Cast (from the set data in `src/js/avatar.js` and `src/js/themes.js`; names and 2D glyphs do not change). An original set: no likeness to any book, film, TV or game dragon or kingdom. Painted statues as for the other sets (3D-D40). The kingdoms differ by shape: the white kingdom in green and gold with bright steel, rounded armour and capes; the black kingdom in dark iron with ember orange and spiky, angular armour (3D-D48).
+
+| Piece | White (Green kingdom) | Black (Iron kingdom) |
+|---|---|---|
+| King | High King, rounded crown, green cape, bright steel armour, a sword held point down | Iron King, spiked iron crown, dark iron armour with ember-orange trim, a jagged sword |
+| Queen | Flame queen, long green gown and crown, a gold flame in her open palm (3D-D49) | Ember queen, dark gown and spiked crown, an orange ember in her open palm (3D-D49) |
+| Rook | Keep: a stone castle tower with round turrets, green banners | Dark keep: a dark iron-and-stone tower with spikes and ember-lit windows |
+| Bishop | Champion, a knight in rounded steel armour with a plumed helm and two crossed swords | Blackblade, a knight in spiky dark armour with a horned helm and two dark swords |
+| Knight | Dragon: four legs and wings, rearing with wings raised, green with a gold belly, proud, no rider (3D-D46, 3D-D47) | Wyvern: two legs with wings for arms, rearing, dark with ember-orange wing webs, proud, no rider (3D-D46, 3D-D47) |
+| Pawn | Shieldbearer, round steel helmet, a big green shield with a gold emblem, short spear | Raider, spiky dark helmet, a jagged dark shield, short axe |
+
+Scenarios and acceptance criteria: as for M3D, with "Dragon Kingdoms" in place of "Mahabharata", and:
+- Scenario 5 and acceptance criterion 6 for Dragon Kingdoms: the note says "An original medieval fantasy war. Full 3D characters in 3D view." (3D-D50)
+- Acceptance criterion 2: each figure is about 1 unit tall (the knights may be lower and wider, but no lower than the pawns), and the white and black figures for the same role are clearly different at a glance by shape, not only colour.
+- Acceptance criterion 3, the triangle budget: the same limits as M3D.
+- Acceptance criterion 5 also covers every earlier figure set: they render the same as before.
+- Suresh approves a screenshot sheet of all 12 figures before the PR opens (3D-D51).
+
 ## Out of scope
 Other sets (later slices, one per PR). Changes to the 2D glyphs, names or colours. Animations.
 
@@ -199,6 +218,12 @@ Other sets (later slices, one per PR). Changes to the 2D glyphs, names or colour
 | 3D-D43 | Wizard Academy note: "An original academy of spellcasters. Full 3D characters in 3D view." (today's note plus the 3D line, as for the other sets) | Confirmed by Suresh, 2026-12-02 |
 | 3D-D44 | Suresh approves a Wizard Academy screenshot sheet of all 12 figures before the PR opens | Carried over from 3D-D4 |
 | 3D-D45 | Wizard Academy screenshot sheet approved as shown, with its calls: violet hats with gold bands, gold stars and bent tips (most stars on the Archmage); ice-blue crystal and orb; the Alchemist with a leather apron and green potion; the Spire with a side turret; a white-headed griffin with pale gold wings; the Apprentice with a violet book; the Shadow mage with a dark hood and violet eye slits; the Dark seer, Hexer and Acolyte sharing one hooded shape, told apart by what they hold and the plaque; the Black spire leaning with spikes; the Night flyer bat on a rock with no fangs; friendly faces on both sides | Confirmed by Suresh, 2026-12-02 |
+| 3D-D46 | Dragon Kingdoms knights: the Dragon and the Wyvern on their own, no riders | Confirmed by Suresh, 2026-12-02 |
+| 3D-D47 | Dragon Kingdoms dragons look proud, not scary: noble heads, small horns, no teeth on show | Confirmed by Suresh, 2026-12-02 |
+| 3D-D48 | Dragon Kingdoms sides differ by shape: green and gold, bright steel, rounded armour and capes against dark iron with ember orange and spiky, angular armour | Confirmed by Suresh, 2026-12-02 |
+| 3D-D49 | Dragon Kingdoms queens are fire sorceresses in gowns and crowns, each with a flame in an open palm (gold for white, orange ember for black) | Confirmed by Suresh, 2026-12-02 |
+| 3D-D50 | Dragon Kingdoms note: "An original medieval fantasy war. Full 3D characters in 3D view." (today's note plus the 3D line, as for the other sets) | Proposed by Claude, shown on the sheet for Suresh to confirm |
+| 3D-D51 | Suresh approves a Dragon Kingdoms screenshot sheet of all 12 figures before the PR opens | Carried over from 3D-D4 |
 
 ## Assumption register
 - Krishna (as charioteer) has blue skin and a peacock feather, as in traditional art. Covered by 3D-D3.

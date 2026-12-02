@@ -17,7 +17,7 @@ printf '/* Written by scripts/build.sh. Do not edit: a test build is CC_TEST_BUI
   printf '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n<meta name="theme-color" content="#1f6b4a">\n'
   cat $S/head.html $S/body.html
   echo '<script src="vendor/chess.js"></script>'
-  for f in engine tactics brain course roadmap avatar themes board3d coach3d ramayana3d mahabharata3d panchatantra3d greek3d norse3d egypt3d chola3d wizard3d puzzles profile placement words home daily remind buildflags friends fconfig fclient flow tips ads app; do
+  for f in engine tactics brain course roadmap avatar themes board3d coach3d ramayana3d mahabharata3d panchatantra3d greek3d norse3d egypt3d chola3d wizard3d dragon3d puzzles profile placement words home daily remind buildflags friends fconfig fclient flow tips ads app; do
     if [ "$f" = fconfig ] || [ "$f" = fclient ]; then
       # FC-D4: friend challenges are Android only. The friend server's config and client are fetched only inside the app,
       # as ads.js below, so the web version has no code that could reach the friend server (scenario 11, criterion 10).

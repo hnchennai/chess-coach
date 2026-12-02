@@ -179,7 +179,7 @@ const eyesOf = (c, t) => boxOf([part(c, t, has(c, t, 'eye') ? 'eye' : 'eyeV')]);
 test('Wizard Academy has 3D figures, and the sets that had them still do', () => {
   assert.equal(R.has('wizard'), true);
   for (const s of ['ramayana', 'royal', 'mahabharata', 'panchatantra', 'greek', 'norse', 'egypt', 'chola']) assert.equal(R.has(s), true, s);
-  for (const s of ['classic', 'dragon', 'heroes', undefined]) assert.equal(R.has(s), false, String(s));
+  for (const s of ['classic', 'heroes', undefined]) assert.equal(R.has(s), false, String(s)); // not Dragon: Dragon Kingdoms has figures since D3D
 });
 
 test('all 12 Wizard Academy colour and role pairs build a figure, every part with real geometry and a colour', () => {
@@ -522,7 +522,7 @@ test('Ramayana, Royal Ivory, Mahabharata, Panchatantra, Greek Myths, Norse Sagas
     const parts = R.build(T, c, t, set), want = BASE[set + c + t];
     assert.deepEqual([parts.map((p) => p.key).join(','), tris(parts), +boxOf(parts).max.y.toFixed(3)], want, set + c + t);
   }
-  for (const s of ['classic', 'dragon', 'heroes']) for (const c of ['w', 'b']) assert.ok(R.build(T, c, 'k', s) === null, s + ': no figure, the standard pieces as before');
+  for (const s of ['classic', 'heroes']) for (const c of ['w', 'b']) assert.ok(R.build(T, c, 'k', s) === null, s + ': no figure, the standard pieces as before');
 });
 
 // Criterion 6 (3D-D43)
@@ -540,7 +540,7 @@ test('the Wizard Academy note, letter for letter, and the names unchanged', () =
   assert.equal(S.greek.note, 'Olympians against the underworld and its monsters. Full 3D characters in 3D view.', 'the Greek Myths note as before');
   assert.equal(S.norse.note, 'Asgard against the giants of Jotunheim. Full 3D characters in 3D view.', 'the Norse Sagas note as before');
   assert.equal(S.egypt.note, 'The Pharaoh’s court against the forces of chaos. Full 3D characters in 3D view.', 'the Ancient Egypt note as before');
-  assert.ok(!/Full 3D/.test(S.dragon.note) && !/Full 3D/.test(S.heroes.note), 'Dragon Kingdoms and Hero League notes as before');
+  assert.ok(!/Full 3D/.test(S.heroes.note), 'the Hero League note as before'); // not Dragon Kingdoms: its note has the 3D line since D3D (3D-D50)
 });
 
 // Criterion 7, and the file is shipped

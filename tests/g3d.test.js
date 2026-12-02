@@ -92,7 +92,7 @@ const height = (c, t) => boxOf(fig(SET, c, t)).max.y;
 test('Greek Myths has 3D figures, and the sets that had them still do', () => {
   assert.equal(R.has('greek'), true);
   for (const s of ['ramayana', 'royal', 'mahabharata', 'panchatantra']) assert.equal(R.has(s), true, s);
-  for (const s of ['classic', 'dragon', 'heroes', undefined]) assert.equal(R.has(s), false, String(s)); // not Norse, Egypt, Chola or Wizard: they have figures since N3D, E3D, C3D and W3D
+  for (const s of ['classic', 'heroes', undefined]) assert.equal(R.has(s), false, String(s)); // not Norse, Egypt, Chola, Wizard or Dragon: they have figures since N3D, E3D, C3D, W3D and D3D
 });
 
 test('all 12 Greek Myths colour and role pairs build a figure, every part with real geometry and a colour', () => {

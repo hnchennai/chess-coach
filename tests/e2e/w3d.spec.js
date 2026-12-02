@@ -182,7 +182,7 @@ const cases = [
     assert.equal(await page.evaluate(() => window.Avatar.SETS.mahabharata.note), NOTE_M);
     await page.locator('#v3dBtn').click(); await wait3d(page);
     await allFigures(page, 'wizard', true);
-    for (const [set, want] of [['ramayana', true], ['mahabharata', true], ['panchatantra', true], ['greek', true], ['norse', true], ['egypt', true], ['chola', true], ['royal', true], ['dragon', false], ['heroes', false], ['classic', false], ['wizard', true]]) { // Classic as the standard-piece set: it will never get figures
+    for (const [set, want] of [['ramayana', true], ['mahabharata', true], ['panchatantra', true], ['greek', true], ['norse', true], ['egypt', true], ['chola', true], ['royal', true], ['heroes', false], ['classic', false], ['wizard', true]]) { // Classic as the standard-piece set: it will never get figures. Not Dragon Kingdoms: it has figures since D3D
       await pickSet(page, set);
       await page.waitForFunction(() => window.Board3D.debug.ready());
       await allFigures(page, set, want);

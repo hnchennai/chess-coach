@@ -105,7 +105,7 @@
     ramayana: { group: 'Indian epics', note: 'Rama\u2019s army against Ravana\u2019s Lanka. Full 3D characters in 3D view.', pw: ['#fff4dc', '#f2c779', '#ffe6a3', '#a8660f', '#5a2f05', '#e19a1a'], pb: ['#5b1f2a', '#23070d', '#ffd59a', '#9a2e3f', '#fff0d6', '#e3a33c'] },
     wizard: { group: 'Fantasy', note: 'An original academy of spellcasters. Full 3D characters in 3D view.', pw: ['#f5f0ff', '#cdbcf5', '#efe6ff', '#6b4fb8', '#2f1f66', '#f0c64a'], pb: ['#271d45', '#0c0718', '#d8c9ff', '#5a3fb0', '#f0eaff', '#a68cf0'] },
     dragon: { group: 'Fantasy', note: 'An original medieval fantasy war. Full 3D characters in 3D view.', pw: ['#f3f7ec', '#bcd6a7', '#eef6e3', '#4d7a3a', '#20381a', '#d9a43a'], pb: ['#2e2622', '#100c0a', '#ffd0b0', '#9a4a24', '#fff0e4', '#ff7a3d'] },
-    heroes: { group: 'Fantasy', pw: ['#ecf6ff', '#a7d0f3', '#f0f8ff', '#1f6fb2', '#0c2f52', '#ffcc33'], pb: ['#1c2130', '#07090f', '#ffe9a8', '#b8891c', '#fff6dc', '#ff5a5a'] }
+    heroes: { group: 'Fantasy', note: 'An original team of superheroes. Full 3D characters in 3D view.', pw: ['#ecf6ff', '#a7d0f3', '#f0f8ff', '#1f6fb2', '#0c2f52', '#ffcc33'], pb: ['#1c2130', '#07090f', '#ffe9a8', '#b8891c', '#fff6dc', '#ff5a5a'] }
   };
   Object.keys(X).forEach(function (k) { A.ICONS[k] = X[k]; });
   Object.keys(NEW).forEach(function (k) { A.SETS[k] = NEW[k]; });

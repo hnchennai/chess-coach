@@ -164,8 +164,8 @@ const cases = [
     return page;
   }],
   // ---------- scenario 2 and 4, criterion 5: 2D unchanged, other sets unchanged ----------
-  ['S2 S4 switching sets and views: Greek Myths figures, Ramayana, Mahabharata, Panchatantra and Royal Ivory figures, Hero League and Classic standard pieces, 2D tokens', async (vp) => {
-    const page = await newPage(vp, { set: 'heroes' });
+  ['S2 S4 switching sets and views: Greek Myths figures, Ramayana, Mahabharata, Panchatantra and Royal Ivory figures and Classic standard pieces, 2D tokens', async (vp) => {
+    const page = await newPage(vp, { set: 'classic' }); // not Hero League: it has figures since H3D
     const flat = () => page.evaluate(() => [...document.querySelectorAll('#grid .sq .pc svg.tok')].length);
     await pickSet(page, 'greek');
     assert.equal(await flat(), 32, '2D: the Greek Myths tokens, as before');
@@ -174,7 +174,7 @@ const cases = [
     assert.equal(await page.evaluate(() => window.Avatar.SETS.mahabharata.note), NOTE_M);
     await page.locator('#v3dBtn').click(); await wait3d(page);
     await allFigures(page, 'greek', true);
-    for (const [set, want] of [['ramayana', true], ['mahabharata', true], ['panchatantra', true], ['royal', true], ['heroes', false], ['classic', false], ['greek', true]]) { // Classic as the standard-piece set: it will never get figures (Norse and Egypt have them since N3D and E3D)
+    for (const [set, want] of [['ramayana', true], ['mahabharata', true], ['panchatantra', true], ['royal', true], ['classic', false], ['greek', true]]) { // Classic as the standard-piece set: it will never get figures (Norse and Egypt have them since N3D and E3D; Hero League since H3D)
       await pickSet(page, set);
       await page.waitForFunction(() => window.Board3D.debug.ready());
       await allFigures(page, set, want);

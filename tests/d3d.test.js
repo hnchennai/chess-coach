@@ -235,7 +235,7 @@ const lightness = (parts) => { let s = 0, a = 0; parts.filter((p) => !FACE.has(p
 test('Dragon Kingdoms has 3D figures, and the sets that had them still do', () => {
   assert.equal(R.has('dragon'), true);
   for (const s of ['ramayana', 'royal', 'mahabharata', 'panchatantra', 'greek', 'norse', 'egypt', 'chola', 'wizard']) assert.equal(R.has(s), true, s);
-  for (const s of ['classic', 'heroes', undefined]) assert.equal(R.has(s), false, String(s));
+  for (const s of ['classic', undefined]) assert.equal(R.has(s), false, String(s)); // not Heroes: Hero League has figures since H3D
 });
 
 test('all 12 Dragon Kingdoms colour and role pairs build a figure, every part with real geometry and a colour', () => {
@@ -623,7 +623,7 @@ test('Ramayana, Royal Ivory, Mahabharata, Panchatantra, Greek Myths, Norse Sagas
     const parts = R.build(T, c, t, set), want = BASE[set + c + t];
     assert.deepEqual([parts.map((p) => p.key).join(','), tris(parts), +boxOf(parts).max.y.toFixed(3)], want, set + c + t);
   }
-  for (const s of ['classic', 'heroes']) for (const c of ['w', 'b']) assert.ok(R.build(T, c, 'k', s) === null, s + ': no figure, the standard pieces as before');
+  for (const s of ['classic']) for (const c of ['w', 'b']) assert.ok(R.build(T, c, 'k', s) === null, s + ': no figure, the standard pieces as before'); // not Hero League: it has figures since H3D
 });
 
 // Criterion 6 (3D-D50)
@@ -642,7 +642,7 @@ test('the Dragon Kingdoms note, letter for letter, and the names unchanged', () 
   assert.equal(S.greek.note, 'Olympians against the underworld and its monsters. Full 3D characters in 3D view.', 'the Greek Myths note as before');
   assert.equal(S.norse.note, 'Asgard against the giants of Jotunheim. Full 3D characters in 3D view.', 'the Norse Sagas note as before');
   assert.equal(S.egypt.note, 'The Pharaoh’s court against the forces of chaos. Full 3D characters in 3D view.', 'the Ancient Egypt note as before');
-  assert.ok(!/Full 3D/.test(S.heroes.note), 'the Hero League note as before');
+  assert.equal(S.classic.note, 'Standard Staunton pieces. In 3D view: a marble set on a marble board.', 'the Classic note as before'); // not Hero League: its note has the 3D line since H3D (3D-D57)
 });
 
 // Criterion 7, and the file is shipped

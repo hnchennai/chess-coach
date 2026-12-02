@@ -170,8 +170,9 @@ Other sets (later slices, one per PR). Changes to the 2D glyphs, names or colour
 | 3D-D33 | Chola rook: the Thanjavur vimana (the main tower with its round dome), not a gopuram | Confirmed by Suresh, 2026-12-02 |
 | 3D-D34 | Chola knights with riders: a mahout on the war elephant, a horseman on the Chalukya horse | Confirmed by Suresh, 2026-12-02 |
 | 3D-D35 | Chola emblems: a tiger on Chola shields and flags, a boar (varaha) on Chalukya ones | Confirmed by Suresh, 2026-12-02 |
-| 3D-D36 | Chola Empire note: "Raja Raja Chola’s Cholas against the Chalukyas. Full 3D characters in 3D view." (today's note plus the 3D line, as for the other sets) | Proposed by Claude, shown on the sheet for Suresh to confirm |
+| 3D-D36 | Chola Empire note: "Raja Raja Chola’s Cholas against the Chalukyas. Full 3D characters in 3D view." (today's note plus the 3D line, as for the other sets) | Confirmed by Suresh, 2026-12-02 |
 | 3D-D37 | Suresh approves a Chola Empire screenshot sheet of all 12 figures before the PR opens | Carried over from 3D-D4 |
+| 3D-D38 | Chola Empire screenshot sheet approved as shown, with its calls: Raja Raja Chola with a tall gold kireedam, bare chest, saffron veshti and raised sword; Kundavai in a red saree with jasmine and a five-wick lamp standing at her side; a ten-tier sandstone vimana with a round dome and gold corner pots; the scholar with ash lines and a manuscript in both hands; a grey war elephant with red and saffron cloth and a mahout holding the tiger flag; the Chola soldier with a red turban and tiger shield; the Chalukya king with an emerald crown and boar banner; the queen with emerald strands and a braid; the Kalyani fort with square battlements as shown; the minister with a pale turban, scroll and stylus; the cavalry rider in teal with a pointed helmet and pennant lance; the Chalukya soldier with a pointed helmet and boar shield; riders turned to face the player | Confirmed by Suresh, 2026-12-02 |
 
 ## Assumption register
 - Krishna (as charioteer) has blue skin and a peacock feather, as in traditional art. Covered by 3D-D3.

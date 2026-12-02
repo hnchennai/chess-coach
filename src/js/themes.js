@@ -75,7 +75,7 @@
       w: { k: ['chhatra', 'Yudhishthira'], q: ['diya', 'Draupadi'], r: ['chariot', 'Krishna’s chariot'], b: ['bowdrawn', 'Arjuna'], n: ['mace', 'Bhima'], p: ['shieldround', 'Pandava warrior'] },
       b: { k: ['crownspike', 'Duryodhana'], q: ['blindfold', 'Gandhari'], r: ['palace', 'Hastinapura'], b: ['sun', 'Karna'], n: ['gem', 'Ashwatthama'], p: ['spear', 'Kaurava warrior'] },
       pw: ['#fff6dc', '#f1cf7a', '#ffe9a8', '#a4660c', '#5a3204', '#e8a317'], pb: ['#3a2a66', '#160d33', '#d8c7ff', '#4b2e9a', '#f4ecff', '#8f6cf0'] },
-    chola: { name: 'Chola Empire', note: 'Raja Raja Chola’s Cholas against the Chalukyas.', group: 'Indian history',
+    chola: { name: 'Chola Empire', note: 'Raja Raja Chola’s Cholas against the Chalukyas. Full 3D characters in 3D view.', group: 'Indian history',
       w: { k: ['kireedam', 'Raja Raja Chola'], q: ['vilakku', 'Kundavai'], r: ['gopuram', 'Thanjavur temple'], b: ['palmleaf', 'Royal scholar'], n: ['elephant', 'War elephant'], p: ['tigershield', 'Chola soldier'] },
       b: { k: ['crown', 'Chalukya king'], q: ['jewel', 'Chalukya queen'], r: ['fort', 'Kalyani fort'], b: ['quill', 'Minister'], n: ['horse', 'Cavalry'], p: ['boar', 'Chalukya soldier'] },
       pw: ['#fff0dc', '#f4b86b', '#ffe0a3', '#b3480c', '#4d1d04', '#e0571b'], pb: ['#17363b', '#07181b', '#bfe9e3', '#1f6d66', '#e6fffb', '#36b3a2'] },

@@ -110,6 +110,25 @@ Scenarios and acceptance criteria: as for M3D, with "Ancient Egypt" in place of 
 - Acceptance criterion 5 also covers Mahabharata, Panchatantra, Greek Myths and Norse Sagas: they render the same as before.
 - Suresh approves a screenshot sheet of all 12 figures before the PR opens (3D-D30).
 
+## Slice C3D: Chola Empire
+Cast (from the set data in `src/js/themes.js`; names and 2D glyphs do not change). Painted like the Mahabharata set: skin tones, silk and gold; the Cholas in saffron, red and gold, the Chalukyas in teal and silver-green (3D-D32). The Chola tiger is on Chola shields and flags, the Chalukya boar (varaha) on Chalukya ones (3D-D35).
+
+| Piece | White (Cholas) | Black (Chalukyas) |
+|---|---|---|
+| King | Raja Raja Chola, tall kireedam crown, gold jewellery, silk veshti, a sword | Chalukya king, crown, teal silk, a sword, a boar banner |
+| Queen | Kundavai, silk saree, jasmine in her hair, holding a lit brass kuthu vilakku (standing lamp) | Chalukya queen, teal saree, a large jewelled necklace and crown |
+| Rook | Thanjavur temple: the vimana, a tall stepped pyramid tower with a round dome on top (3D-D33) | Kalyani fort: stone walls with round bastions, a gate and a boar flag |
+| Bishop | Royal scholar, white veshti and shoulder cloth, sacred ash marks, holding a palm-leaf manuscript | Minister, turban and teal robe, holding a scroll and a writing stylus |
+| Knight | War elephant with a mahout riding it, decorated cloth, a tiger flag (3D-D34) | Cavalry: a horse with a Chalukya horseman holding a lance (3D-D34) |
+| Pawn | Chola soldier, turban, tiger shield, spear | Chalukya soldier, helmet, boar shield, sword |
+
+Scenarios and acceptance criteria: as for M3D, with "Chola Empire" in place of "Mahabharata", and:
+- Scenario 5 and acceptance criterion 6 for Chola Empire: the note says "Raja Raja Chola’s Cholas against the Chalukyas. Full 3D characters in 3D view." (3D-D36)
+- Acceptance criterion 2: each figure is about 1 unit tall (the knights and the fort may be lower and wider, but no lower than the pawns), and the white and black figures for the same role are clearly different at a glance.
+- Acceptance criterion 3, the triangle budget: the same limits as M3D.
+- Acceptance criterion 5 also covers every earlier figure set: they render the same as before.
+- Suresh approves a screenshot sheet of all 12 figures before the PR opens (3D-D37).
+
 ## Out of scope
 Other sets (later slices, one per PR). Changes to the 2D glyphs, names or colours. Animations.
 
@@ -147,6 +166,13 @@ Other sets (later slices, one per PR). Changes to the 2D glyphs, names or colour
 | 3D-D29 | Ancient Egypt note: "The Pharaoh’s court against the forces of chaos. Full 3D characters in 3D view." (today's note plus the 3D line, as for the other sets) | Confirmed by Suresh, 2026-12-02 |
 | 3D-D30 | Suresh approves an Ancient Egypt screenshot sheet of all 12 figures before the PR opens | Carried over from 3D-D4 |
 | 3D-D31 | Ancient Egypt screenshot sheet approved as shown, with its calls: a steep Pyramid with a dark doorway and a turquoise band; Thoth with a white ibis head and blue wig; Horus with a brown falcon head, gold sceptre and ankh; Set with a red head and flat-topped red ears, his curved snout shaped like Thoth's beak; Anubis with a black head and gold-lined ears; Isis with spread feathered wings and a blue and gold throne headdress; the Pharaoh with crook and flail crossed; the Scarab guard with a striped headcloth and tall pale scarab shield; Serket in teal with an ankh and a gold scorpion; a dark stone Sphinx with a gold and teal headcloth; Apep black with gold and teal rings, no hood; the Mummy with closed eyes and a gold scarab charm; deep brown skin on the chaos side, reddish-brown men and a lighter Isis at court | Confirmed by Suresh, 2026-12-02 |
+| 3D-D32 | Chola Empire: painted like the Mahabharata set; Cholas in saffron, red and gold, Chalukyas in teal and silver-green | Confirmed by Suresh, 2026-12-02 |
+| 3D-D33 | Chola rook: the Thanjavur vimana (the main tower with its round dome), not a gopuram | Confirmed by Suresh, 2026-12-02 |
+| 3D-D34 | Chola knights with riders: a mahout on the war elephant, a horseman on the Chalukya horse | Confirmed by Suresh, 2026-12-02 |
+| 3D-D35 | Chola emblems: a tiger on Chola shields and flags, a boar (varaha) on Chalukya ones | Confirmed by Suresh, 2026-12-02 |
+| 3D-D36 | Chola Empire note: "Raja Raja Chola’s Cholas against the Chalukyas. Full 3D characters in 3D view." (today's note plus the 3D line, as for the other sets) | Confirmed by Suresh, 2026-12-02 |
+| 3D-D37 | Suresh approves a Chola Empire screenshot sheet of all 12 figures before the PR opens | Carried over from 3D-D4 |
+| 3D-D38 | Chola Empire screenshot sheet approved as shown, with its calls: Raja Raja Chola with a tall gold kireedam, bare chest, saffron veshti and raised sword; Kundavai in a red saree with jasmine and a five-wick lamp standing at her side; a ten-tier sandstone vimana with a round dome and gold corner pots; the scholar with ash lines and a manuscript in both hands; a grey war elephant with red and saffron cloth and a mahout holding the tiger flag; the Chola soldier with a red turban and tiger shield; the Chalukya king with an emerald crown and boar banner; the queen with emerald strands and a braid; the Kalyani fort with square battlements as shown; the minister with a pale turban, scroll and stylus; the cavalry rider in teal with a pointed helmet and pennant lance; the Chalukya soldier with a pointed helmet and boar shield; riders turned to face the player | Confirmed by Suresh, 2026-12-02 |
 
 ## Assumption register
 - Krishna (as charioteer) has blue skin and a peacock feather, as in traditional art. Covered by 3D-D3.

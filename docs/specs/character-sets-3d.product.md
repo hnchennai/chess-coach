@@ -91,6 +91,25 @@ Scenarios and acceptance criteria: as for M3D, with "Norse Sagas" in place of "M
 - Acceptance criterion 5 also covers Mahabharata, Panchatantra and Greek Myths: they render the same as before.
 - Suresh approves a screenshot sheet of all 12 figures before the PR opens (3D-D23).
 
+## Slice E3D: Ancient Egypt
+Cast (from the set data in `src/js/themes.js`; names and 2D glyphs do not change). Painted statues as for Greek and Norse: skin tones, white linen, gold and turquoise for the Pharaoh's court; dark teal, black and gold for the chaos side (3D-D25). The gods have human bodies with animal heads, as in temple art (3D-D26).
+
+| Piece | White (Pharaoh's court) | Black (Forces of chaos) |
+|---|---|---|
+| King | Pharaoh, striped gold and blue headcloth (nemes), false beard, crook and flail crossed on the chest | Set, a human body with the Set-animal head (long curved snout, tall square-topped ears), dark kilt, a was sceptre |
+| Queen | Isis, white dress, throne-shaped headdress, coloured wings spread at her sides | Serket, a woman in a dress with a scorpion on top of her head (3D-D27) |
+| Rook | Pyramid: a smooth pyramid with a gold cap on a low base | Sphinx: a lying lion body with a pharaoh's head in a headcloth |
+| Bishop | Thoth, ibis head, white kilt, holding an ankh and a reed pen | Apep, a great serpent coiled with its head raised, dark with gold markings |
+| Knight | Horus, falcon head, the double crown, a was sceptre | Anubis, black jackal head, gold collar, a was sceptre |
+| Pawn | Scarab guard, striped headcloth, a shield with a scarab on it, spear | Mummy, upright in pale bandages, arms crossed over the chest, calm (3D-D28) |
+
+Scenarios and acceptance criteria: as for M3D, with "Ancient Egypt" in place of "Mahabharata", and:
+- Scenario 5 and acceptance criterion 6 for Ancient Egypt: the note says "The Pharaoh’s court against the forces of chaos. Full 3D characters in 3D view." (3D-D29)
+- Acceptance criterion 2: each figure is about 1 unit tall (the Sphinx may be lower and wider, but no lower than the pawns), and the white and black figures for the same role are clearly different at a glance.
+- Acceptance criterion 3, the triangle budget: the same limits as M3D.
+- Acceptance criterion 5 also covers Mahabharata, Panchatantra, Greek Myths and Norse Sagas: they render the same as before.
+- Suresh approves a screenshot sheet of all 12 figures before the PR opens (3D-D30).
+
 ## Out of scope
 Other sets (later slices, one per PR). Changes to the 2D glyphs, names or colours. Animations.
 
@@ -121,6 +140,13 @@ Other sets (later slices, one per PR). Changes to the 2D glyphs, names or colour
 | 3D-D22 | Norse Sagas note: "Asgard against the giants of Jotunheim. Full 3D characters in 3D view." (today's note plus the 3D line, as for the other sets) | Confirmed by Suresh, 2026-12-01 |
 | 3D-D23 | Suresh approves a Norse Sagas screenshot sheet of all 12 figures before the PR opens | Carried over from 3D-D4 |
 | 3D-D24 | Norse Sagas screenshot sheet approved as shown, with its calls: Odin with a gold circlet, left eye patch and raven on the left shoulder; Freyja in a steel blue apron dress with gold brooches and a grey feather-collar cloak; the Longship with a blue and white sail, blue and yellow shields and a gold dragon head; Thor in a steel blue tunic with iron gloves, white helmet wings, no cloak; Sleipnir dark-maned with a blue band; Surtr with flame hair and beard and a dark iron crown; Hel pale on her right, dark on her left, with an icy gem; Loki with auburn hair, a pointed beard and a green snake; Fenrir dark grey with icy eyes and a burst chain; the Frost giant with a white beard, iron helmet with pale horns and an ice club; Utgard with five ice towers over a dark gate | Confirmed by Suresh, 2026-12-01 |
+| 3D-D25 | Ancient Egypt: painted statues as for Greek and Norse; the Pharaoh's court in skin tones, white linen, gold and turquoise; the chaos side in dark teal, black and gold | Confirmed by Suresh, 2026-12-01 |
+| 3D-D26 | Egypt gods (Thoth, Horus, Set, Anubis): human bodies with animal heads, as in temple art | Confirmed by Suresh, 2026-12-01 |
+| 3D-D27 | Egypt Serket: a woman in a dress with a scorpion on top of her head; no scorpion body | Confirmed by Suresh, 2026-12-01 |
+| 3D-D28 | Egypt Mummy: upright, arms crossed over the chest, calm; not the arms-forward pose | Confirmed by Suresh, 2026-12-01 |
+| 3D-D29 | Ancient Egypt note: "The Pharaoh’s court against the forces of chaos. Full 3D characters in 3D view." (today's note plus the 3D line, as for the other sets) | Confirmed by Suresh, 2026-12-02 |
+| 3D-D30 | Suresh approves an Ancient Egypt screenshot sheet of all 12 figures before the PR opens | Carried over from 3D-D4 |
+| 3D-D31 | Ancient Egypt screenshot sheet approved as shown, with its calls: a steep Pyramid with a dark doorway and a turquoise band; Thoth with a white ibis head and blue wig; Horus with a brown falcon head, gold sceptre and ankh; Set with a red head and flat-topped red ears, his curved snout shaped like Thoth's beak; Anubis with a black head and gold-lined ears; Isis with spread feathered wings and a blue and gold throne headdress; the Pharaoh with crook and flail crossed; the Scarab guard with a striped headcloth and tall pale scarab shield; Serket in teal with an ankh and a gold scorpion; a dark stone Sphinx with a gold and teal headcloth; Apep black with gold and teal rings, no hood; the Mummy with closed eyes and a gold scarab charm; deep brown skin on the chaos side, reddish-brown men and a lighter Isis at court | Confirmed by Suresh, 2026-12-02 |
 
 ## Assumption register
 - Krishna (as charioteer) has blue skin and a peacock feather, as in traditional art. Covered by 3D-D3.

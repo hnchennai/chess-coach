@@ -95,7 +95,7 @@
       w: { k: ['chhatra', 'Raja'], q: ['lotus', 'Rani'], r: ['elephant', 'War elephant'], b: ['camel', 'Camel rider'], n: ['horse', 'Horse rider'], p: ['shieldround', 'Sipahi'] },
       b: { k: ['chhatra', 'Raja (red army)'], q: ['lotus', 'Rani (red army)'], r: ['elephant', 'War elephant (red army)'], b: ['camel', 'Camel rider (red army)'], n: ['horse', 'Horse rider (red army)'], p: ['shieldround', 'Sipahi (red army)'] },
       pw: ['#fff8e8', '#eadbb6', '#fff1cc', '#a8781f', '#6a1d16', '#b5302c'], pb: ['#c4574a', '#7d1f18', '#ffe4ad', '#a8781f', '#fff3dc', '#e9c46a'] },
-    egypt: { name: 'Ancient Egypt', note: 'The Pharaoh’s court against the forces of chaos.', group: 'World myths',
+    egypt: { name: 'Ancient Egypt', note: 'The Pharaoh’s court against the forces of chaos. Full 3D characters in 3D view.', group: 'World myths',
       w: { k: ['nemes', 'Pharaoh'], q: ['isis', 'Isis'], r: ['pyramid', 'Pyramid'], b: ['ankh', 'Thoth'], n: ['horus', 'Horus'], p: ['scarab', 'Scarab guard'] },
       b: { k: ['setbeast', 'Set'], q: ['scorpion', 'Serket'], r: ['sphinx', 'Sphinx'], b: ['cobra', 'Apep'], n: ['jackal', 'Anubis'], p: ['mummy', 'Mummy'] },
       pw: ['#fff7dd', '#f0cf6f', '#fff0b3', '#a87a12', '#3f2a03', '#2b8a9e'], pb: ['#132a2e', '#05110f', '#bff3e6', '#1b7f6c', '#e3fff7', '#e0b23c'] }

@@ -144,8 +144,9 @@ Other sets (later slices, one per PR). Changes to the 2D glyphs, names or colour
 | 3D-D26 | Egypt gods (Thoth, Horus, Set, Anubis): human bodies with animal heads, as in temple art | Confirmed by Suresh, 2026-12-01 |
 | 3D-D27 | Egypt Serket: a woman in a dress with a scorpion on top of her head; no scorpion body | Confirmed by Suresh, 2026-12-01 |
 | 3D-D28 | Egypt Mummy: upright, arms crossed over the chest, calm; not the arms-forward pose | Confirmed by Suresh, 2026-12-01 |
-| 3D-D29 | Ancient Egypt note: "The Pharaoh’s court against the forces of chaos. Full 3D characters in 3D view." (today's note plus the 3D line, as for the other sets) | Proposed by Claude, shown on the sheet for Suresh to confirm |
+| 3D-D29 | Ancient Egypt note: "The Pharaoh’s court against the forces of chaos. Full 3D characters in 3D view." (today's note plus the 3D line, as for the other sets) | Confirmed by Suresh, 2026-12-02 |
 | 3D-D30 | Suresh approves an Ancient Egypt screenshot sheet of all 12 figures before the PR opens | Carried over from 3D-D4 |
+| 3D-D31 | Ancient Egypt screenshot sheet approved as shown, with its calls: a steep Pyramid with a dark doorway and a turquoise band; Thoth with a white ibis head and blue wig; Horus with a brown falcon head, gold sceptre and ankh; Set with a red head and flat-topped red ears, his curved snout shaped like Thoth's beak; Anubis with a black head and gold-lined ears; Isis with spread feathered wings and a blue and gold throne headdress; the Pharaoh with crook and flail crossed; the Scarab guard with a striped headcloth and tall pale scarab shield; Serket in teal with an ankh and a gold scorpion; a dark stone Sphinx with a gold and teal headcloth; Apep black with gold and teal rings, no hood; the Mummy with closed eyes and a gold scarab charm; deep brown skin on the chaos side, reddish-brown men and a lighter Isis at court | Confirmed by Suresh, 2026-12-02 |
 
 ## Assumption register
 - Krishna (as charioteer) has blue skin and a peacock feather, as in traditional art. Covered by 3D-D3.

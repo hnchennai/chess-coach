@@ -314,12 +314,15 @@
      s: { settings (the Settings sheet is open), check (the level check is open), note (a note from Rani is up), wide, scr
      ('tabs' | 'act'), tab }. Only true counts as open. 'settings' | 'check' | 'note': do what that one's Esc does ('check'
      consumes the press even when Esc does nothing there). 'close': the board screen's Close (phones only, so wide screens
-     never end or park what is on the board, G-D39). 'home': Home, as a tab tap. 'leave': the app goes to the background. */
+     never end or park what is on the board, G-D39). 'home': Home, as a tab tap. 'leave': the app goes to the background.
+     FS1 (FS-D9, FS-D13): s.fs (the full screen board is on). 'fs': leave full screen and keep the activity, at every width;
+     after a sheet, the level check or a note that lies over it, before Close, Home and leaving. */
   function backStep(s) {
     if (!s || typeof s !== 'object') return 'leave';
     if (s.settings === true) return 'settings';
     if (s.check === true) return 'check';
     if (s.note === true) return 'note';
+    if (s.fs === true) return 'fs';
     if (actOpen(s)) return 'close';
     return s.tab !== 'coach' ? 'home' : 'leave';
   }

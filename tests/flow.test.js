@@ -637,6 +637,22 @@ test('G-D40: the facts are read strictly; a missing width never opens Close, and
   assert.equal(F.backStep({ tab: 'coach', wide: false, scr: 'act' }), 'close');
 });
 
+/* ---------- FS1 (FS-D9): back leaves the full screen board first and keeps the activity; a sheet, the level check or a note
+   on top of it closes before it (FS-D13). At every width. ---------- */
+test('FS-D9: back leaves full screen before Close, Home or leaving the app, and after a sheet, the level check or a note', () => {
+  const base = { settings: false, check: false, note: false, fs: true, wide: false, scr: 'act', tab: 'play' };
+  const S = (o) => F.backStep(Object.assign({}, base, o));
+  assert.equal(S({}), 'fs', 'a phone board screen in full screen: leave full screen, not Close');
+  assert.equal(S({ wide: true }), 'fs', 'wide: leave full screen, not Home');
+  assert.equal(S({ wide: true, tab: 'coach' }), 'fs', 'wide on Home: leave full screen, not the app');
+  assert.equal(S({ settings: true }), 'settings');
+  assert.equal(S({ check: true }), 'check');
+  assert.equal(S({ note: true }), 'note');
+  assert.equal(S({ fs: false }), 'close', 'not in full screen: as before');
+  assert.equal(S({ fs: 1 }), 'close', 'only true counts');
+  assert.equal(S({ fs: undefined, wide: true, tab: 'coach' }), 'leave', 'a missing fact changes nothing');
+});
+
 // Daily puzzle (D1, DP-D5, DP-D6): a 1-puzzle set on Train that waits and comes back like any set, and is known as the
 // daily puzzle when it does (so its result still counts as today's daily puzzle after a Resume or a restart).
 test('D1: the daily puzzle is a 1-puzzle set on Train; its entry keeps the daily mark', () => {

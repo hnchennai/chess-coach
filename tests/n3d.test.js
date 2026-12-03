@@ -117,7 +117,7 @@ const FIRE = (h) => h.h >= 15 && h.h <= 40 && h.s >= 0.8 && h.l >= 0.45;
 test('Norse Sagas has 3D figures, and the sets that had them still do', () => {
   assert.equal(R.has('norse'), true);
   for (const s of ['ramayana', 'royal', 'mahabharata', 'panchatantra', 'greek']) assert.equal(R.has(s), true, s);
-  for (const s of ['classic', 'heroes', undefined]) assert.equal(R.has(s), false, String(s)); // not Egypt, Chola, Wizard or Dragon: they have figures since E3D, C3D, W3D and D3D
+  for (const s of ['classic', undefined]) assert.equal(R.has(s), false, String(s)); // not Egypt, Chola, Wizard, Dragon or Heroes: they have figures since E3D, C3D, W3D, D3D and H3D
 });
 
 test('all 12 Norse Sagas colour and role pairs build a figure, every part with real geometry and a colour', () => {

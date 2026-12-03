@@ -167,6 +167,25 @@ Scenarios and acceptance criteria: as for M3D, with "Dragon Kingdoms" in place o
 - Acceptance criterion 5 also covers every earlier figure set: they render the same as before.
 - Suresh approves a screenshot sheet of all 12 figures before the PR opens (3D-D51).
 
+## Slice H3D: Hero League
+Cast (from the set data in `src/js/avatar.js` and `src/js/themes.js`; names and 2D glyphs do not change). An original set: no likeness to any Marvel, DC or other comic, film, TV or game character, emblem or costume (3D-D53). Painted statues as for the other sets (3D-D40), in the caped comic-hero look: bold capes, masks and chest emblems in bright painted colours, with simple original emblems such as stars and bolts (3D-D53). The sides differ by shape: the League in blue, red and gold with rounded shapes and open poses; the villains in purple, green and black with pointed collars, spikes and hunched poses (3D-D54).
+
+| Piece | White (the League) | Black (the villains) |
+|---|---|---|
+| King | Captain Core, blue suit, red cape, a gold star in a ring on the chest, fists on hips | Overlord, purple armour with a high pointed collar and long black cape, a green emblem, a spiked helm, arms folded |
+| Queen | Comet, a heroine in a flowing cape with a comet emblem, one arm raised holding a gold comet | Eclipse, a dark caped villainess with a crescent emblem, holding a dark orb ringed in green |
+| Rook | Headquarters: a rounded tower with a big star emblem and an antenna on top, blue and white | Lair: a dark angular fortress with spikes and green-lit windows, purple and black |
+| Bishop | Volt, a hero in blue and gold with a zigzag bolt across the chest, raising a gold bolt | Static, a villain in black and green with spiky hair and a jagged green bolt |
+| Knight | Rocket: a hero mid-launch on a jet pack, fist forward, with flame trails (3D-D55) | Blaster: a villain mid-launch on rocket boots, a glowing green gauntlet, with flame trails (3D-D55) |
+| Pawn | Rookie, a young sidekick with an eye mask and a short cape (3D-D56) | Henchman, a goon in a plain jumpsuit and a visor helmet (3D-D56) |
+
+Scenarios and acceptance criteria: as for M3D, with "Hero League" in place of "Mahabharata", and:
+- Scenario 5 and acceptance criterion 6 for Hero League: the note says "An original team of superheroes. Full 3D characters in 3D view." (3D-D57)
+- Acceptance criterion 2: each figure is about 1 unit tall (the knights may be lower and wider, but no lower than the pawns), and the white and black figures for the same role are clearly different at a glance by shape, not only colour.
+- Acceptance criterion 3, the triangle budget: the same limits as M3D.
+- Acceptance criterion 5 also covers every earlier figure set: they render the same as before.
+- Suresh approves a screenshot sheet of all 12 figures before the PR opens (3D-D58).
+
 ## Out of scope
 Other sets (later slices, one per PR). Changes to the 2D glyphs, names or colours. Animations.
 
@@ -225,6 +244,13 @@ Other sets (later slices, one per PR). Changes to the 2D glyphs, names or colour
 | 3D-D50 | Dragon Kingdoms note: "An original medieval fantasy war. Full 3D characters in 3D view." (today's note plus the 3D line, as for the other sets) | Confirmed by Suresh, 2026-12-02 |
 | 3D-D51 | Suresh approves a Dragon Kingdoms screenshot sheet of all 12 figures before the PR opens | Carried over from 3D-D4 |
 | 3D-D52 | Dragon Kingdoms screenshot sheet approved as shown, with its calls: the High King with a gold crown over a green cap, short beard and sword planted point down; the Flame queen with auburn hair and the flame on her left palm; a pale round Keep with green cone turrets and banners; the Champion with a plumed silver helm and swords crossed points up; a light green Dragon with a gold belly and ivory horns; the Shieldbearer with a brimmed helmet and green kite shield with a gold crown; the Iron King with a spiked crown and raised jagged sword; the Ember queen with a spiked collar and a stone-shaped ember; a square spiked Dark keep with orange slit windows; Blackblade with pale horns and two swords in a V; a dark Wyvern with orange wings and a spiked tail; the Raider with a small-spiked helmet, jagged shield and axe; friendly faces on both sides | Confirmed by Suresh, 2026-12-02 |
+| 3D-D53 | Hero League look: caped comic heroes with bold capes, masks and chest emblems in bright painted colours; original costumes and simple emblems such as stars and bolts; no likeness to any Marvel, DC or other comic character | Confirmed by Suresh, 2026-12-02 |
+| 3D-D54 | Hero League sides differ by shape: blue, red and gold with rounded shapes and open poses against purple, green and black with pointed collars, spikes and hunched poses | Confirmed by Suresh, 2026-12-02 |
+| 3D-D55 | Hero League knights: Rocket and Blaster are people mid-launch on a jet pack or rocket boots with flame trails, not vehicles | Confirmed by Suresh, 2026-12-02 |
+| 3D-D56 | Hero League pawns: Rookie is a young sidekick with an eye mask and a short cape; Henchman is a goon in a plain jumpsuit and a visor helmet | Confirmed by Suresh, 2026-12-02 |
+| 3D-D57 | Hero League note: "An original team of superheroes. Full 3D characters in 3D view." (today's note plus the 3D line, as for the other sets) | Confirmed by Suresh, 2026-12-03 |
+| 3D-D58 | Suresh approves a Hero League screenshot sheet of all 12 figures before the PR opens | Carried over from 3D-D4 |
+| 3D-D59 | Hero League screenshot sheet approved as shown, with its calls: Captain Core in a blue suit with a red cape, gold boots and gloves, no belt, and a gold star in a gold ring; Comet in red with a gold cape and blue mask, a gold comet held up; Headquarters a white round tower with blue bands and dome, a gold star and a short antenna; Volt in blue and gold with a zigzag chest stripe and a raised gold bolt; Rocket with a red flight cap and goggles, one round gold jet pack and flame trails to a cloud; Rookie in sky blue with a short red cape and gold eye mask, cheering; Overlord in purple armour with a tall pointed collar, black cape, green emblem, spiked helm and folded arms; Eclipse in dark purple with a green crescent and a dark orb ringed in green; the Lair a black and purple fortress with spikes, green slit windows and a pointed roof; Static in black and green with spiky green hair and a jagged green bolt; Blaster flying hunched and side-on with a spiky crest, rocket boots and a green gauntlet, no gun shapes; Henchman in a plain purple-grey jumpsuit with a round helmet and its green visor raised; friendly faces on both sides | Confirmed by Suresh, 2026-12-03 |
 
 ## Assumption register
 - Krishna (as charioteer) has blue skin and a peacock feather, as in traditional art. Covered by 3D-D3.

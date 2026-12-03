@@ -168,8 +168,8 @@ const cases = [
     return page;
   }],
   // ---------- scenario 2 and 4, criterion 5: 2D unchanged, other sets unchanged ----------
-  ['S2 S4 switching sets and views: Wizard Academy figures, Ramayana, Mahabharata, Panchatantra, Greek Myths, Norse Sagas, Ancient Egypt, Chola Empire and Royal Ivory figures, Dragon Kingdoms, Hero League and Classic standard pieces, 2D tokens', async (vp) => {
-    const page = await newPage(vp, { set: 'heroes' });
+  ['S2 S4 switching sets and views: Wizard Academy figures, Ramayana, Mahabharata, Panchatantra, Greek Myths, Norse Sagas, Ancient Egypt, Chola Empire and Royal Ivory figures, Classic standard pieces, 2D tokens', async (vp) => {
+    const page = await newPage(vp, { set: 'classic' }); // not Hero League: it has figures since H3D
     const flat = () => page.evaluate(() => [...document.querySelectorAll('#grid .sq .pc svg.tok')].length);
     await pickSet(page, 'wizard');
     assert.equal(await flat(), 32, '2D: the Wizard Academy tokens, as before');
@@ -182,7 +182,7 @@ const cases = [
     assert.equal(await page.evaluate(() => window.Avatar.SETS.mahabharata.note), NOTE_M);
     await page.locator('#v3dBtn').click(); await wait3d(page);
     await allFigures(page, 'wizard', true);
-    for (const [set, want] of [['ramayana', true], ['mahabharata', true], ['panchatantra', true], ['greek', true], ['norse', true], ['egypt', true], ['chola', true], ['royal', true], ['heroes', false], ['classic', false], ['wizard', true]]) { // Classic as the standard-piece set: it will never get figures. Not Dragon Kingdoms: it has figures since D3D
+    for (const [set, want] of [['ramayana', true], ['mahabharata', true], ['panchatantra', true], ['greek', true], ['norse', true], ['egypt', true], ['chola', true], ['royal', true], ['classic', false], ['wizard', true]]) { // Classic as the standard-piece set: it will never get figures. Not Dragon Kingdoms: it has figures since D3D. Not Hero League: it has figures since H3D
       await pickSet(page, set);
       await page.waitForFunction(() => window.Board3D.debug.ready());
       await allFigures(page, set, want);

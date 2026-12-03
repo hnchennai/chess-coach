@@ -1,6 +1,6 @@
 # Full screen board, FS (product spec)
 
-Size: L, two slices. Status: approved by Suresh (2026-12-03): decisions, scenarios and wording.
+Size: L, two slices. Status: approved by Suresh, 2026-12-03.
 Builds on: `board-screens.product.md` (G-D3 the Close bar, G-D24 the gear, G-D13 tags, G-D33 the default view), `flow-rework.product.md` (F1: nothing sits over the board, end cards under it), `ads.product.md` (A-D3: no banner during an activity).
 
 ## Problem
@@ -33,16 +33,22 @@ Every player, on phone, tablet and desktop. Most of all children playing a theme
 | FS-D6 | The choice is remembered on the device, like the 3D view choice: the next board opens the same way | Suresh, 2026-12-03 |
 | FS-D7 | When a game ends, full screen closes by itself and the result card shows as today | Suresh, 2026-12-03 |
 | FS-D8 | The top line shows Exit full screen at the left, the activity's name and place (the Close bar's text, with "thinking" when the engine thinks) in the middle, and the 2D or 3D switch at the right. The Settings gear and the captured pieces are not shown in full screen | Suresh, 2026-12-03 |
-| FS-D9 | The Android back button, the Esc key and Exit full screen all leave full screen and keep the activity open. Close is one more tap | Proposed by Claude, confirmed by Suresh, 2026-12-03 |
-| FS-D10 | The bottom row carries the same buttons the activity has under the board today (review: Prev and Next; quiz: Safe and Blunder; friend game: Offer draw and Resign; a solved puzzle or a lesson step: Next) | Proposed by Claude, confirmed by Suresh, 2026-12-03 |
-| FS-D11 | The bubble shows Rani's whole message (not cut to two lines). Tapping it hides it; it comes back with the next new message. The name line for a tapped themed piece shows in the same place | Proposed by Claude, confirmed by Suresh, 2026-12-03 |
-| FS-D12 | Sideways phones and wide screens: the board takes the full height under the top line; the buttons and the bubble sit beside the board | Proposed by Claude, confirmed by Suresh, 2026-12-03 |
-| FS-D13 | Sheets and dialogs (Settings from elsewhere, promotion, Resign, level offers) open over full screen as today | Proposed by Claude, confirmed by Suresh, 2026-12-03 |
-| FS-D14 | 3D in full screen uses its own camera fit: the board fills the width and the camera looks from higher up, so the far rows are taller. Suresh approves screenshots at 360, 412, sideways and 1280 before the PR opens. The normal 3D box keeps today's camera | Proposed by Claude, confirmed by Suresh, 2026-12-03 |
-| FS-D15 | Reset view: a small button in the corner of the 3D picture, shown only after the player has turned or zoomed. It puts the camera back. Normal and full screen | Proposed by Claude, confirmed by Suresh, 2026-12-03 |
-| FS-D16 | Touch taps in 3D: a finger may slide up to 14 px and still count as a tap (7 px today). The mouse keeps 7 px | Proposed by Claude, confirmed by Suresh, 2026-12-03 |
-| FS-D17 | The first time a player opens the 3D board, one line shows on it: "Drag to turn. Pinch to zoom." It goes after the first drag or 5 seconds and never shows again | Proposed by Claude, confirmed by Suresh, 2026-12-03 |
-| FS-D18 | With reduce motion on, 3D pieces move at once: no hop, grow, drop or flip sweep | Proposed by Claude, confirmed by Suresh, 2026-12-03 |
+| FS-D9 | The Android back button, the Esc key and Exit full screen all leave full screen and keep the activity open. Close is one more tap | Suresh, 2026-12-03 |
+| FS-D10 | The bottom row carries the same buttons the activity has under the board today (review: Prev and Next; quiz: Safe and Blunder; friend game: Offer draw and Resign; a solved puzzle or a lesson step: Next) | Suresh, 2026-12-03 |
+| FS-D11 | The bubble shows Rani's whole message (not cut to two lines). Tapping it hides it; it comes back with the next new message. Rani's picture stays on screen; tapping it shows the message again. The name line for a tapped themed piece shows in the same place | Suresh, 2026-12-03 |
+| FS-D12 | Sideways phones and wide screens: the board takes the full height under the top line; the buttons and the bubble sit beside the board | Suresh, 2026-12-03 |
+| FS-D13 | Sheets and dialogs (Settings from elsewhere, promotion, Resign, level offers) open over full screen as today | Suresh, 2026-12-03 |
+| FS-D14 | 3D in full screen uses its own camera fit: the board fills the width and the camera looks from higher up, so the far rows are taller. Suresh approves screenshots at 360, 412, sideways and 1280 before the PR opens. The normal 3D box keeps today's camera | Suresh, 2026-12-03 |
+| FS-D15 | Reset view: a small button in the corner of the 3D picture, shown only after the player has turned or zoomed. It puts the camera back. Normal and full screen | Suresh, 2026-12-03 |
+| FS-D16 | Touch taps in 3D: a finger may slide up to 14 px and still count as a tap (7 px today). The mouse keeps 7 px | Suresh, 2026-12-03 |
+| FS-D17 | The first time a player opens the 3D board, one line shows on it: "Drag to turn. Pinch to zoom." It goes after the first drag or 5 seconds and never shows again | Suresh, 2026-12-03 |
+| FS-D18 | With reduce motion on, 3D pieces move at once: no hop, grow, drop or flip sweep | Suresh, 2026-12-03 |
+| FS-D19 | The Full screen button is an icon at every screen size, with the spoken label and tooltip "Full screen" | Suresh, 2026-12-03 |
+| FS-D20 | The "who is better" bar is not shown in full screen | Suresh, 2026-12-03 |
+| FS-D21 | Exit full screen, Esc and the back button all turn the saved choice off: the next board opens normally | Suresh, 2026-12-03 |
+| FS-D22 | Full screen also closes when a set, a drill, a lesson or a friend game ends, and when a lesson game's goal is decided. It stays open on the last move of a finished game's review; that card waits until the player exits | Decided by Claude from FS-D4, FS-D6 and FS-D7; told to Suresh |
+| FS-D23 | After a puzzle the bottom row shows Try again beside Next when the card under the board would | Decided by Claude from FS-D10; told to Suresh |
+| FS-D24 | In 3D on an upright phone the bubble sits under the 3D picture, never over it | Decided by Claude (review finding); told to Suresh |
 
 ## New wording (all of it)
 | Where | Text |
@@ -52,6 +58,7 @@ Every player, on phone, tablet and desktop. Most of all children playing a theme
 | 3D picture, after turning | Reset view |
 | 3D picture, first time | Drag to turn. Pinch to zoom. |
 | Spoken on entering | Full screen board |
+| Rani's picture, spoken | Show message / Hide message |
 
 ## Scenarios
 1. Given Meena plays the engine in 3D with the Ramayana set on a 360 wide phone, when she taps Full screen, then the board fills the app window, the top line says "Your game, Move 3, your turn", the bottom row has Hint, Take back and Flip, and the board is clearly bigger than before.
@@ -96,3 +103,4 @@ Hiding the phone's own bars. Dragging pieces in 3D. Panning a zoomed 3D board. C
 - The flat board gains little from full screen on an upright phone (it is already edge to edge): the gain is no scrolling and a calmer screen. Told to Suresh; he chose both views (FS-D1).
 - A taller 3D box alone does not enlarge the board: verified by a page experiment in the UX review.
 - No ad banner shows during an activity today (A-D3), so full screen changes nothing for ads. Verified in the ads spec.
+- The line above the board has less room with the new button: the level tag shortens with an ellipsis and hides while thinking shows. Told to Suresh.

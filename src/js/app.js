@@ -504,12 +504,14 @@
     var fsN = !!(st.fs && st.ses && st.ses.canNext && !sesEnded()), nx = $('fullNext'), rt = $('fullRetry'), fa = document.activeElement, had = fa === nx || fa === rt;
     nx.hidden = !fsN; rt.hidden = !(fsN && st.ses.canRetry);
     $('playControls').hidden = !canHint && !fsN;
+    $('flipBtn').hidden = !canHint; /* fix 8: an activity with no row of its own (a quiz) gets Next only, not Flip */
     if (had && st.fs && fa.hidden) try { $('fullText').focus({ preventScroll: true }); } catch (e) {}
     $('navControls').hidden = st.mode !== 'review' && st.mode !== 'lesson';
     $('quizControls').hidden = !(st.mode === 'quiz' && st.qz && !st.qz.answered);
     renderFriendBar(); /* FC4: Resign, Offer draw, a draw offer to answer */
     if (st.mode === 'lesson') { $('navFirst').hidden = $('navLast').hidden = true; $('navPrev').disabled = st.ls.i === 0; $('navNext').textContent = st.ls.i === st.ls.unit.lesson.length - 1 ? 'Finish ✓' : 'Next ›'; $('navPos').textContent = (st.ls.i + 1) + ' / ' + st.ls.unit.lesson.length; }
     else { $('navFirst').hidden = $('navLast').hidden = false; $('navPrev').disabled = false; $('navNext').textContent = 'Next ›'; }
+    if (st.fs || $('coachStrip').classList.contains('more')) fsFade(); /* FS1 fix 6: after the rows above are set, so the bubble's room is final */
   }
   /* F-D28: Hint is the filled (main) button only while a game, puzzle or drill is in progress on its own tab. On Home, and
      when an end card or a decided lesson goal holds the screen's main button, it is a plain button. */
@@ -857,26 +859,41 @@
       if (booted && (opened || fa)) try { (kept ? fa : $('actText')).focus({ preventScroll: true }); } catch (e) {}
     } else window.scrollTo(0, st.tab === scrTab ? scrY : 0);
   }
-  /* ---------- FS1: FULL SCREEN (docs/specs/full-screen-board.product.md, FS-D1 to FS-D13). One state, st.fs, and one root
-     attribute, html[data-fs], which the CSS reads: the board column becomes a fixed layer over the page (top line, board,
-     bubble, bottom row) and everything else is hidden. Nothing moves in the DOM, and the 3D picture is only resized.
-     The saved choice (KFS, on the device as the 3D choice, FS-D6) is written only by the player's own tap, Esc or back.
+  /* ---------- FS1: FULL SCREEN (docs/specs/full-screen-board.product.md, FS-D1 to FS-D13, FS-D19 to FS-D24). One state,
+     st.fs, and one root attribute, html[data-fs], which the CSS reads: the board column becomes a fixed layer over the page
+     (top line, board, bubble, bottom row) and everything else is hidden. Nothing moves in the DOM, and the 3D picture is only
+     resized. The saved choice (KFS, on the device as the 3D choice, FS-D6) is written only by the player's own tap, Esc or
+     back (FS-D21).
      - openAct() (every start and every Resume) asks for the saved choice (fsWant); the next render() opens in full screen.
-     - An end card (a finished game, set, lesson or review) closes full screen without touching the saved choice (FS-D7), in
-       fsRule() before the card is drawn. A player who taps Full screen while an end card is up may look at the board (fsOver).
+     - A NEW end closes full screen without touching the saved choice (FS-D7, FS-D22): a finished game, friend game, set, drill
+       or lesson, or a lesson game's goal that is decided. fsRule() does it before the card is drawn, so the card is laid out,
+       brought into view and read as today. Each end has an identity (fsEnds), so an end the player has already seen (they
+       tapped Full screen over its card to look at the board) does not hide the next one.
+     - The last move of a finished game's review is not such an end: its card waits under full screen until the player exits.
      - A phone's board screen that closes takes full screen with it. Wide screens always show the board. ---------- */
-  var KFS = 'suresh-chess-coach.fullscreen', FS_SAY = 'Full screen board', fsWant = false, fsOver = false, fsUser = false, fsY = 0;
+  var KFS = 'suresh-chess-coach.fullscreen', fsWant = false, fsSeen = [], fsUser = false, fsY = 0, fsIds = window.WeakMap ? new WeakMap() : null, fsIdN = 0;
+  /* All of FS1's spoken-only words, in one place (the visible ones are in body.html: "Full screen", "Exit full screen") */
+  var FS_COPY = { say: 'Full screen board', show: 'Show message', hide: 'Hide message' };
   function fsPref() { return lsGet(KFS) === true; }
   function boardShown() { return !phone() || actOpen(); }
-  /* an end card is up, or will be drawn by this render() */
-  function fsEnd() { var g; return !!(reviewDone() || sesEnded() || st.end || (st.mode === 'play' && G.game_over()) || (st.mode === 'friend' && (g = frGame()) && Friends.endCopy(g))); }
+  function fsId(o) { if (!fsIds) return ''; var n = fsIds.get(o); if (!n) { n = ++fsIdN; fsIds.set(o, n); } return n; }
+  /* The ends that are up, or will be drawn by this render(), each with its own identity */
+  function fsEnds() {
+    var a = [], g;
+    if (sesEnded()) a.push('set' + fsId(st.ses));
+    if (st.end) a.push('learn' + fsId(st.end));
+    if (st.mode === 'play' && G.game_over()) a.push('game' + (st.gid || 0) + '|' + G.history().length);
+    if (goalChoice()) a.push('goal' + (st.gid || 0) + '|' + st.goal.unit + '|' + st.goal.status); /* FS-D22: its card has the next step */
+    if (st.mode === 'friend' && (g = frGame()) && Friends.endCopy(g)) a.push('friend' + g.id);
+    return a;
+  }
   /* FS-D13: a sheet, the level check or a note lies over the full screen board: Esc and back close that first */
   function fsCovered() { var sh = $('settingsSheet'); return !!((sh && !sh.hidden) || frSheetOpen() || Placement.isOpen() || noteCur); }
   function fsRule() {
-    var end = fsEnd(), opened = false;
-    if (fsWant) { fsWant = false; if (!st.fs && !end && boardShown() && fsPref()) st.fs = opened = true; }
-    if (st.fs && end && !fsOver) st.fs = false;
-    if (!end) fsOver = false;
+    var ends = fsEnds(), opened = false;
+    if (fsWant) { fsWant = false; if (!st.fs && !ends.length && boardShown() && fsPref()) st.fs = opened = true; }
+    if (st.fs && ends.some(function (k) { return fsSeen.indexOf(k) < 0; })) st.fs = false; /* a new end */
+    fsSeen = ends;
     if (st.fs && !boardShown()) st.fs = false;
     fsDraw();
     if (opened && phone()) fsY = 0; /* a phone's board screen opened with it: that screen starts at its top (the scroll was the tab page's) */
@@ -893,10 +910,10 @@
     if (on) fsWords();
   }
   /* Criterion 6: focus goes to Exit full screen on entering and, when the player left, back to the Full screen button (an end
-     card that closed it takes the focus itself, as today). Entering is read out. */
+     card that closed it takes the focus itself, as today). Entering is read out: "Full screen board", then the activity's name. */
   function fsMoved(on) {
     var live = $('fullLive'), user = fsUser; fsUser = false;
-    if (live) { live.textContent = ''; if (on) setTimeout(function () { if (document.documentElement.dataset.fs === '1') live.textContent = FS_SAY; }, 60); }
+    if (live) { live.textContent = ''; if (on) setTimeout(function () { if (document.documentElement.dataset.fs === '1') { var n = $('fullName').textContent; live.textContent = FS_COPY.say + (n ? '. ' + n : ''); } }, 60); }
     if (!booted) return;
     var to = on ? $('fullExit') : user ? $('fullBtn') : null;
     if (to) try { to.focus({ preventScroll: true }); } catch (e) {}
@@ -912,13 +929,15 @@
   function fsEnter() {
     if (st.fs || !boardShown()) return;
     hideTip(); if (st.pv) endPreview();
-    st.fs = true; fsOver = fsEnd(); fsUser = true; lsSet(KFS, true); render();
+    st.fs = true; fsSeen = fsEnds(); /* an end that is up now has been seen */ lsSet(KFS, true);
+    fsUser = true; try { render(); } finally { fsUser = false; } /* fix round 1: never left true by a render that changed nothing */
   }
   /* FS-D9: Exit full screen, Esc and the back button. The activity stays open. Returns false when there was nothing to leave. */
   function fsLeave() {
     if (!st.fs) return false;
     hideTip(); if (st.pv) endPreview();
-    st.fs = false; fsUser = true; lsSet(KFS, false); render();
+    st.fs = false; lsSet(KFS, false);
+    fsUser = true; try { render(); } finally { fsUser = false; }
     return true;
   }
   /* The Close bar's two lines: the activity's name, and where the player is in it. Words the app already uses. */
@@ -1513,7 +1532,7 @@
     save(); /* saved at once, before the move is graded: an app closed in that moment keeps the move */
     st.sel = null; resetHints(); st.gb = true; st.opp = null; st.think = null; st.confirmNew = false;
     var words = Words.say(mv, true);
-    st.fb = { cls: 'info', sym: '♙', title: 'Checking your move…', mv: 'You played ' + mv.san, words: words };
+    st.fb = { cls: 'info', sym: '♙', title: 'Checking your move…', mv: 'You played ' + mv.san, words: words, tmp: true }; /* tmp: a passing line (FS1 fix 7) */
     render();
     var ply = G.history().length - 1;
     /* gid: every step of this chain belongs to the game the move was made in. A new game started meanwhile gets nothing from it. */
@@ -1609,8 +1628,8 @@
     G.reset(); st.ann = {}; st.notes = {}; st.tags = {}; st.sel = null; resetHints(); st.evalW = 20; st.flipped = false; st.over = false; st.recorded = false; st.opp = null; st.think = null;
     st.unseen = false; st.fbPre = null; /* G-D36: a new game ends the old game's result card */
     st.fb = st.user === 'w'
-      ? { cls: 'info', sym: '♙', title: 'Your move', mv: 'You play White', noSan: true, text: 'Grab the center. ' + mvcSan(START_FEN, 'e4') + ' or ' + mvcSan(START_FEN, 'd4') + ' are the classic first moves. Tap a piece to see where it can go.', tip: '<b>First 10 moves:</b> center pawns, knights and bishops out, then castle.' }
-      : { cls: 'info', sym: '♙', title: 'Engine to move', mv: 'You play Black', noSan: true };
+      ? { cls: 'info', sym: '♙', title: 'Your move', mv: 'You play White', noSan: true, start: true, text: 'Grab the center. ' + mvcSan(START_FEN, 'e4') + ' or ' + mvcSan(START_FEN, 'd4') + ' are the classic first moves. Tap a piece to see where it can go.', tip: '<b>First 10 moves:</b> center pawns, knights and bishops out, then castle.' }
+      : { cls: 'info', sym: '♙', title: 'Engine to move', mv: 'You play Black', noSan: true, start: true }; /* start: the game's opening line, before any move is talked about (FS1 fix 2b) */
     checkGoal(); save(); openAct(); switchTab('play'); render();
     if (st.user === 'b') engineTurn(); else analyseForUser().then(render);
   }
@@ -2297,7 +2316,11 @@
     if (st.mode === 'play') {
       var f = st.fb || {}; t = f.title || ''; x = f.text || (pl ? f.words || (f.noSan ? f.mv : '') : f.mv) || '';
       mood = f.mood || (f.cls && f.cls !== 'info' ? Avatar.moodFor(f.cls) : /Hint/.test(t) ? 'think' : 'neutral');
-      if (pl) {
+      /* FS1 fix 2b: in full screen the goal card is hidden, so until Rani says something about a move the bubble is a lesson
+         game's goal, in the card's own words (renderGoal). Her next message replaces it as usual. */
+      var gl0 = st.fs && st.goal && st.goal.status === 'active' && (!st.fb || st.fb.start) && !st.opp ? st.goal : null;
+      if (gl0) { t = 'Course goal \u00B7 ' + (UNIT[gl0.unit] ? UNIT[gl0.unit].title : ''); x = gl0.text; mood = 'think'; } /* the goal stands alone */
+      else if (pl) {
         /* D34: a Beginner's strip reads in order of play: your grade, your feedback, then Rani's partner's move.
            The partner's "why" stays in the coach card, so check is never said twice. */
         if (f.cls && CLS[f.cls]) t = CLS[f.cls].title + '.';
@@ -2318,12 +2341,33 @@
     if (st.busy) mood = 'think';
     t = speak(t); x = speak(x);
     el.classList.toggle('full', pl && st.mode === 'play'); /* D34: nothing clamped */
-    /* FS1 (FS-D11): a bubble the player tapped away comes back with the next new message (new words; a new mood alone is not one) */
-    el._msg = t + '\n' + x; if (el._away != null && el._away !== el._msg) { el._away = null; el.classList.remove('away'); }
-    var key = mood + t + x + Coach3D.get();
-    if (el.dataset.k === key) return; el.dataset.k = key;
-    el.innerHTML = t || x ? Avatar.coach(mood, 46) + '<div class="bub"><b>' + esc(stripText(t)) + '</b><span>' + chipText(x) + '</span></div>' : '';
+    /* FS1 (FS-D11): a bubble the player tapped away comes back with the next new message: new words (a new mood alone is not
+       one), and not the passing "Checking your move" line (fix round 1). In full screen Rani's picture is a real button that
+       hides and shows the message (fix 13); outside full screen the strip is as before. */
+    var fs = !!st.fs, tmp = st.mode === 'play' && !!(st.fb && st.fb.tmp);
+    el._msg = t + '\n' + x; if (el._away != null && el._away !== el._msg && !tmp) el._away = null;
+    var away = fs && el._away != null;
+    el.classList.toggle('away', away);
+    var key = mood + t + x + Coach3D.get() + (fs ? '|fs' : '');
+    if (el.dataset.k === key) { fsBub(el, away); return; } el.dataset.k = key;
+    var av = Avatar.coach(mood, 46), had = fs && document.activeElement && document.activeElement.id === 'fullRani';
+    if (fs) av = '<button type="button" class="ranib" id="fullRani" aria-controls="fullBub">' + av + '</button>';
+    el.innerHTML = t || x ? av + '<div class="bub"' + (fs ? ' id="fullBub"' : '') + '><b>' + esc(stripText(t)) + '</b><span>' + chipText(x) + '</span></div>' : '';
+    fsBub(el, away);
+    if (had) { var nb = $('fullRani'); if (nb) try { nb.focus({ preventScroll: true }); } catch (e) {} }
     if (pl && pw) revealStrip(el);
+  }
+  /* FS1 fix 13: Rani's picture in full screen says what a tap does, and whether the message is showing */
+  function fsBub(el, away) {
+    var b = el.querySelector('.ranib'); if (!b) return;
+    var lab = away ? FS_COPY.show : FS_COPY.hide, ex = String(!away);
+    if (b.getAttribute('aria-expanded') !== ex) b.setAttribute('aria-expanded', ex);
+    if (b.getAttribute('aria-label') !== lab) { b.setAttribute('aria-label', lab); b.title = lab; }
+  }
+  /* FS1 fix 6: a message taller than its room scrolls inside the bubble: a fade at its lower edge says there is more below */
+  function fsFade() {
+    var el = $('coachStrip'), b = st.fs ? el.querySelector('.bub') : null;
+    el.classList.toggle('more', !!b && b.getClientRects().length > 0 && b.scrollHeight - b.scrollTop - b.clientHeight > 2);
   }
   /* N-1: on phones, once the partner's move shows in a Beginner's strip, keep the strip above the fixed nav. Only when the
      board's top stays on screen (or is already off it), never during a drag or while focus is in a panel or sheet. */
@@ -3128,7 +3172,14 @@
   }, true);
   $('v3dBtn').addEventListener('click', function () { set3d(!st.v3d); });
   /* FS1 (FS-D11): a tap on the bubble hides it (a move chip in it still shows its move: that click never gets here) */
-  $('coachStrip').addEventListener('click', function () { if (!st.fs) return; this._away = this._msg; this.classList.add('away'); });
+  /* Fix 13: Rani's picture stays and is a button: it shows the message again, or hides it (keyboard and screen reader too). */
+  $('coachStrip').addEventListener('click', function (e) {
+    if (!st.fs) return;
+    var pic = e.target.closest && e.target.closest('.ranib'), away = pic ? this._away == null : true;
+    this._away = away ? this._msg : null; this.classList.toggle('away', away); fsBub(this, away); fsFade();
+  });
+  $('coachStrip').addEventListener('scroll', fsFade, true); /* the fade goes at the end of the message */
+  window.addEventListener('resize', function () { if (st.fs) fsFade(); });
   $('flipBtn').addEventListener('click', function () { st.flipped = !st.flipped; render(); if (st.mode === 'play') save(); });
   $('newBtn').addEventListener('click', function () { newGame(false); });
   $('reviewBtn').addEventListener('click', function () { if (G.history().length) enterReview(null); });
@@ -3906,7 +3957,7 @@
   function renderFriendBar() {
     var bar = $('friendBar'); if (!bar) return;
     var g = st.mode === 'friend' ? frGame() : null;
-    if (!g) { if (!bar.hidden) bar.hidden = true; return; }
+    if (!g) { if (!bar.hidden) bar.hidden = true; bar.parentNode.classList.remove('frb'); return; }
     var C = Friends.COPY, open = g.st === 'active', from = Friends.offerFrom(g), s = FR.store(), h = '', A = frActing[g.id] || null;
     if (!bar._built) { bar._built = true; bar.innerHTML = '<p class="fg-msg" id="fbMsg" role="status"></p><div class="controls fg-ctl" id="fbBtns"></div><p class="sr" id="fbLive" role="status"></p>'; }
     if (frBarMsg && (frBarMsg.g !== g.id || frBarMsg.v !== g.v)) frBarMsg = null; /* fix 2: a line about an older state of the game goes */
@@ -3926,6 +3977,7 @@
     if (frSay) { var say = frSay, lv = $('fbLive'); frSay = ''; lv.textContent = ''; setTimeout(function () { if (lv.isConnected) lv.textContent = say; }, 60); } /* fix 3 */
     if (keep != null && !bar.contains(document.activeElement)) { var b = bar.querySelector('[data-act="' + keep + '"]:not([disabled])') || bar.querySelector('button:not([disabled])'); if (b) try { b.focus({ preventScroll: true }); } catch (e) {} }
     bar.hidden = !h && !msg;
+    bar.parentNode.classList.toggle('frb', !bar.hidden); /* FS1 fix 9: in full screen the bar stands in the bubble's zone, so its lines never move the board (CSS) */
   }
   /* ---------- FC5: push (tech spec section 4; product spec FC-D14, scenario 4, criterion 4). @capacitor/push-notifications on
      Firebase Cloud Messaging. Nothing here runs before the player's first Challenge or Accept: until then the plugin gets no

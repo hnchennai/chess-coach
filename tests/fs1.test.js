@@ -9,10 +9,12 @@ const read = (f) => fs.readFileSync(path.join(__dirname, '..', 'src', f), 'utf8'
 const body = read('body.html'), app = read('js/app.js'), css = read('head.html');
 const ids = (s) => (s.match(/\bid=\\?["']([A-Za-z][\w-]*)\\?["']/g) || []).map((m) => m.replace(/^id=\\?["']|\\?["']$/g, ''));
 
-test('FS1 wording: "Full screen", "Exit full screen" and the spoken "Full screen board", letter for letter', () => {
+test('FS1 wording: "Full screen", "Exit full screen", the spoken "Full screen board" and Rani\u2019s picture\u2019s "Show message" / "Hide message", letter for letter', () => {
   assert.match(body, /<button[^>]*id="fullBtn"[^>]*aria-label="Full screen"[^>]*title="Full screen"/);
   assert.match(body, /<button[^>]*id="fullExit"[^>]*aria-label="Exit full screen"[^>]*title="Exit full screen"/);
-  assert.match(app, /FS_SAY = 'Full screen board'/);
+  assert.match(app, /FS_COPY = \{ say: 'Full screen board', show: 'Show message', hide: 'Hide message' \}/, 'the spoken-only words, in one place');
+  assert.equal((app.match(/'(Show message|Hide message|Full screen board)'/g) || []).length, 3, 'and as text nowhere else in app.js');
+  assert.match(body, /<b id="fullName" role="heading" aria-level="1">/, 'the activity\u2019s name is the screen\u2019s heading');
   assert.match(body, /id="fullLive" aria-live="polite"/, 'entering is read out politely');
   const mine = (body.match(/<!-- FS1[\s\S]*?-->|<[^>]*id="full[^>]*>[^<]*/g) || []).join('\n');
   assert.ok(mine.length > 200 && !/\u2014/.test(mine), 'no em dash in the new markup');

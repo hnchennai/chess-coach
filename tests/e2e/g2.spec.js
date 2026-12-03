@@ -83,10 +83,11 @@ function fakeAds(cfg) {
   A.release = () => { const p = A.pending; A.pending = null; if (p) p(); };
   window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: { AdMob: P } };
 }
-// o: { game, tab, set, v3d, ads (true: the fake ads plugin), size (another viewport), ls (other local storage keys, raw strings), clock }
+// o: { game, tab, set, v3d, ads (true: the fake ads plugin), size (another viewport), ls (other local storage keys, raw strings), clock,
+//      touch (a touch screen, pointer coarse, as g3.spec.js; fs1.spec.js) }
 async function newPage(vp, p, o) {
   o = o || {};
-  const ctx = await browser.newContext({ viewport: o.size || vp, deviceScaleFactor: 1 });
+  const ctx = await browser.newContext(Object.assign({ viewport: o.size || vp, deviceScaleFactor: 1 }, o.touch ? { hasTouch: true, isMobile: true } : {}));
   await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
   await ctx.addInitScript(seedFn, [PKEY, p, GKEY, o.game || null, TKEY, o.tab || null, SKEY, o.set || null, K3D, !!o.v3d, o.ls || null]);
   if (o.ads) await ctx.addInitScript(fakeAds, o.ads === true ? {} : o.ads);

@@ -861,38 +861,53 @@ header h1 { margin-right: auto; } /* the gear stays right when the engine pill i
   html[data-scr] .tabs { left: calc(var(--bs) + 12px + max(16px, env(safe-area-inset-left))); border-left-width: 1px; border-top-left-radius: 10px; }
 }
 .adpad { height: 0; }
-/* ---------- FS1: the full screen board (docs/specs/full-screen-board.product.md, FS-D1 to FS-D13). ----------
-   The Full screen button sits in the line above the board, beside the 3D view button (FS-D5): an icon with a spoken label and
-   a 44px tap target at every width. Its box reaches into the row's gap and the page's side padding, so the line gives up only
-   the icon's own 22px and keeps its height. Up to 400px wide the opponent's level tag makes room for "thinking" (the line was
-   full already), so the row never grows and the board never moves while the engine thinks. */
+/* ---------- FS1: the full screen board (docs/specs/full-screen-board.product.md, FS-D1 to FS-D13, FS-D19 to FS-D24). ----------
+   The Full screen button sits in the line above the board, beside the 3D view button (FS-D5, FS-D19): an icon with a spoken
+   label and a 44px tap target at every width. Its box reaches into the row's gap and the page's side padding, so the line
+   gives up only the icon's own 22px and keeps its height.
+   The line itself (fix round 1): it is one line at every width and with every pointer, so its height and the board's place
+   never change, with or without "thinking". The opponent's name and level never wrap: captured pieces clip first, as
+   before (they never wrap); then the level tag shortens with an ellipsis (then, on very narrow screens, the name); and in
+   the one-column layout the tag makes room for "thinking" while the engine thinks. */
 .fsb { appearance: none; border: 0; background: none; color: var(--ink); width: 44px; height: 44px; margin: -6px -12px -6px -10px; padding: 0; border-radius: 10px; display: grid; place-items: center; cursor: pointer; flex: none; }
 .fsb:hover { color: var(--accent); }
 .fsb:focus-visible { outline: 3px solid var(--accent); outline-offset: -4px; }
 #fullExit, .fstext { display: none; }
 html:not([data-fs]) #fullNext, html:not([data-fs]) #fullRetry { display: none; }
-@media (max-width: 400px) { .who .tag.thk { display: none; } }
+.who { min-width: 0; white-space: nowrap; }
+.who > * { flex: none; }
+.who > #oppName { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.who > .tag { flex: 0 1000000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* As before, the captured pieces give way first; then the tag, then the name. The factors are that large on purpose: the
+   next one in line must lose nothing at all (not a tenth of a pixel, which would already draw an ellipsis) until the one
+   before it is gone. */
+.player > .caps { flex-shrink: 1000000; }
+@media (max-width: 860px), (max-height: 499.98px) { .who > .tag.thk { display: none; } }
 /* Full screen: html[data-fs] (app.js FULL SCREEN). The board column is a fixed layer over the page, under the sheets, the
    level check, Rani's notes, a dragged piece and a move tip. Only four things are in it (criterion 2): the top line, the
-   board, the bubble (Rani's whole message, or the name line in its place) and the bottom row (the activity's own buttons, the
-   same elements as outside full screen). Everything else is hidden and the page cannot scroll. Nothing moves in the DOM, and
-   the 3D canvas is only resized.
-   Upright (FS-D8 to FS-D11): a column. The flat board is as wide as the screen (--fsb; on a very short upright window it gives
-   way so the bubble and the buttons keep their room), one third of the free height above it and two thirds below, where the
-   bubble stands on the bottom row. The bubble lies in that free space only (its height is capped to it and it scrolls inside
-   if a message is longer), so it never covers a square and the board never moves when a message comes or goes. The 3D picture
-   takes the whole space between the top line and the bottom row; the bubble lies over its lower edge.
+   board, the bubble (Rani's picture and her whole message, or the name line in the message's place) and the bottom row (the
+   activity's own buttons, the same elements as outside full screen). Everything else is hidden and the page cannot scroll.
+   Nothing moves in the DOM, and the 3D canvas is only resized.
+   Upright (FS-D8 to FS-D11): a column of five rows: the top line, a band, the board's square (--fsb: as wide as the screen;
+   on a very short window it gives way so the bubble and the buttons keep their room), the bubble's zone, the bottom row.
+   The band is one third of the free height and the zone two thirds; under 700px tall the board sits right under the top
+   line and the zone gets all of it. The bubble stands on the bottom row inside its zone only (capped to it; a longer message
+   scrolls inside the bubble, with a fade at its lower edge), so it never covers a square and the board never moves when a
+   message comes, goes or is hidden. The 3D picture takes the band and the square (FS-D24): it ends where the zone begins, so
+   the bubble is never over it and its size never depends on the message.
    Sideways and wide (FS-D12, landscape): the board's side is the height under the top line; the bubble and the buttons are a
    column beside it (up to 560px wide; wider screens centre the pair). */
 html[data-fs], html[data-fs] body { overflow: hidden; }
 html[data-fs] header, html[data-fs] .actbar, html[data-fs] .side, html[data-fs] #slotStrip, html[data-fs] .modebar, html[data-fs] #evalbar, html[data-fs] #gameEnd, html[data-fs] #reviewEnd, html[data-fs] .sync, html[data-fs] #adPad,
 html[data-fs] #fullBtn, html[data-fs] .boardcol > .player > .who, html[data-fs] .boardcol > .player > .caps { display: none; }
 html[data-fs] .boardcol { position: fixed; inset: 0; z-index: 46; background: var(--bg); display: grid; gap: 0; box-sizing: border-box; padding: 0 0 calc(4px + env(safe-area-inset-bottom));
-  grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto minmax(0, 2fr) auto;
-  --fsb: min(100vw - env(safe-area-inset-left) - env(safe-area-inset-right), 100dvh - 204px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+  --fsb: min(100vw - env(safe-area-inset-left) - env(safe-area-inset-right), 100dvh - 204px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) var(--fsb) minmax(0, 2fr) auto; }
+@media (orientation: portrait) and (max-height: 699.98px) { html[data-fs] .boardcol { grid-template-rows: auto 0px var(--fsb) minmax(0, 1fr) auto; } }
 /* the top line (FS-D8): 48px under the safe area */
 html[data-fs] #fullTop { grid-row: 1; grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; box-sizing: border-box; height: calc(48px + env(safe-area-inset-top)); min-height: 0; padding: env(safe-area-inset-top) max(8px, env(safe-area-inset-right)) 0 max(8px, env(safe-area-inset-left)); border-bottom: 1px solid var(--line); }
 html[data-fs] #fullExit { display: grid; grid-column: 1; grid-row: 1; }
+html[data-fs] #fullExit:focus-visible { outline-offset: -3px; } /* inside the button: the top of the screen never clips it */
 html[data-fs] .fstext { display: flex; grid-column: 2; grid-row: 1; flex-direction: column; justify-content: center; min-width: 0; line-height: 1.25; border-radius: 6px; }
 .fstext .fsl { display: flex; align-items: baseline; gap: 8px; min-width: 0; white-space: nowrap; }
 .fstext b { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 15px; font-weight: 600; }
@@ -901,20 +916,29 @@ html[data-fs] .fstext { display: flex; grid-column: 2; grid-row: 1; flex-directi
 .fstext:focus { outline: none; }
 .fstext:focus-visible { outline: 3px solid var(--accent); outline-offset: -1px; }
 html[data-fs] #v3dBtn { grid-column: 3; grid-row: 1; }
-html[data-fs] #pvTag { position: static; grid-column: 2; grid-row: 1; align-self: stretch; margin: 4px 0; } /* a move preview's label lies over the place text only */
+/* a move preview's label lies over the place text only: two lines at most, inside the top line (the coloured block borders keep a third line out of sight) */
+html[data-fs] #pvTag { position: static; grid-column: 2; grid-row: 1; align-self: center; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; box-sizing: border-box; max-height: 40px; margin: 0; padding: 0 10px; border: solid #1c4a78; border-width: 4px 0; font-size: 12px; line-height: 1.25; }
 /* the board */
 html[data-fs] .boardrow { display: contents; }
 html[data-fs] .boardrow > .board { grid-row: 3; grid-column: 1; position: relative; inset: auto; z-index: auto; flex: none; justify-self: center; width: var(--fsb); height: var(--fsb); max-width: none; aspect-ratio: auto; margin: 0; border-radius: 0; box-shadow: none; }
-html[data-fs] .boardrow > .board.is3d { grid-row: 2 / 5; justify-self: stretch; align-self: stretch; width: auto; height: auto; }
-/* the bubble (FS-D11): the coach strip, whole; a tap hides it until the next new message (.away); the name line stands in its place (.named) */
+html[data-fs] .boardrow > .board.is3d { grid-row: 2 / 4; justify-self: stretch; align-self: stretch; width: auto; height: auto; }
+/* the bubble (FS-D11): the coach strip. Rani's picture is a button (app.js fsBub): it stays in its place at the bottom left
+   and shows or hides the message; a tap on the words hides them (.away); the name line stands in the words' place (.named) */
 html[data-fs] .coachstrip { display: none; }
-html[data-fs] .coachstrip:not(:empty) { grid-row: 4; grid-column: 1; align-self: end; position: relative; z-index: 4; box-sizing: border-box; display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 10px; align-items: center; max-height: 100%; overflow-y: auto; margin: 0; padding: 8px max(10px, env(safe-area-inset-right)) 4px max(10px, env(safe-area-inset-left)); cursor: pointer; }
-html[data-fs] .coachstrip.away, html[data-fs] .coachstrip.named { display: none; }
-html[data-fs] .coachstrip .bub { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; font-size: 14px; line-height: 1.4; }
-html[data-fs] .coachstrip .bub::before { content: ""; position: absolute; left: -7px; top: 50%; margin-top: -6px; border: 6px solid transparent; border-right-color: var(--line); border-left: 0; }
-html[data-fs] .coachstrip .bub b { display: block; font-size: 14px; }
-html[data-fs] .coachstrip .bub > span { color: var(--muted); display: block; -webkit-line-clamp: unset; overflow: visible; }
+html[data-fs] .coachstrip:not(:empty) { grid-row: 4; grid-column: 1; align-self: end; position: relative; z-index: 4; box-sizing: border-box; display: flex; align-items: flex-end; gap: 10px; max-height: 100%; margin: 0; padding: 8px max(10px, env(safe-area-inset-right)) 4px max(10px, env(safe-area-inset-left)); }
+html[data-fs] .ranib { appearance: none; position: relative; flex: none; width: 46px; height: 46px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; display: grid; place-items: center; }
+html[data-fs] .ranib:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+html[data-fs] .ranib::after { content: ""; position: absolute; left: calc(100% + 4px); top: 50%; margin-top: -6px; border: 6px solid transparent; border-right-color: var(--line); border-left: 0; }
+html[data-fs] .coachstrip.away .ranib::after, html[data-fs] .coachstrip.named .ranib::after { display: none; }
+html[data-fs] .coachstrip .bub { position: relative; flex: 1 1 auto; align-self: stretch; min-width: 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; font-size: 14px; line-height: 1.4; cursor: pointer; }
+html[data-fs] .coachstrip .bub::before { content: none; }
+html[data-fs] .coachstrip .bub > b { display: block; flex: none; font-size: 14px; margin-top: auto; }
+html[data-fs] .coachstrip .bub > span { display: block; flex: none; color: var(--muted); -webkit-line-clamp: unset; overflow: visible; margin-bottom: auto; }
+html[data-fs] .coachstrip.away .bub { display: none; }
+html[data-fs] .coachstrip.named .bub { visibility: hidden; }
+html[data-fs] .coachstrip.more .bub { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 30px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 30px), transparent); }
 html[data-fs] .pbot { grid-row: 4; grid-column: 1; align-self: end; position: relative; z-index: 5; display: block; min-height: 0; padding: 0 max(10px, env(safe-area-inset-right)) 4px max(10px, env(safe-area-inset-left)); pointer-events: none; }
+html[data-fs] .coachstrip:not(:empty) + .pbot { padding-left: calc(56px + max(10px, env(safe-area-inset-left))); padding-bottom: 7px; } /* beside Rani's picture */
 html[data-fs] .pbot .pname { position: static; min-height: 40px; padding: 6px 12px; font-size: 13.5px; }
 /* the bottom row (FS-D10): one row, no wrap at 360px (criterion 4); every button 44px high */
 html[data-fs] #playControls, html[data-fs] #navControls, html[data-fs] #quizControls, html[data-fs] #friendBar { grid-row: 5; grid-column: 1; margin: 0; padding: 4px max(8px, env(safe-area-inset-right)) 4px max(8px, env(safe-area-inset-left)); }
@@ -923,16 +947,22 @@ html[data-fs] .boardcol .controls .btn { flex: 1 1 auto; min-width: 0; min-heigh
 html[data-fs] .boardcol .controls .btn.big { padding: 10px 12px; }
 html[data-fs] #navFirst, html[data-fs] #navLast { flex: 0 1 48px; min-width: 44px; }
 html[data-fs] #navPos { display: none; } /* the top line says the same place */
+/* A friend game's bar (its buttons, and above them the draw offer or the Resign question) stands at the foot of the bubble's
+   zone, not in a row of its own: a line that comes or goes never moves the board (fix round 1). A friend game has no bubble;
+   the name line shows at the top of the zone. The bar wraps only for the Resign question's own line. */
+html[data-fs] #friendBar { grid-row: 4 / 6; align-self: end; position: relative; z-index: 4; }
 html[data-fs] #friendBar .fg-msg { margin: 0 0 4px; }
-html[data-fs] #friendBar .controls { gap: 6px; } /* it wraps only for the Resign question's own line */
+html[data-fs] #friendBar .controls { gap: 6px; }
+html[data-fs] .boardcol.frb .pbot { align-self: start; padding-top: 6px; }
 @media (orientation: landscape) {
   html[data-fs] .boardcol { padding-bottom: env(safe-area-inset-bottom); grid-template-columns: minmax(0, 1fr) auto minmax(0, 560px) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto;
     --fsb: min(100dvh - 48px - env(safe-area-inset-top) - env(safe-area-inset-bottom), 100vw - 260px - env(safe-area-inset-left) - env(safe-area-inset-right)); }
   html[data-fs] .boardrow > .board, html[data-fs] .boardrow > .board.is3d { grid-column: 2; grid-row: 2 / 4; justify-self: start; align-self: start; width: var(--fsb); height: var(--fsb); margin-left: env(safe-area-inset-left); }
-  html[data-fs] .coachstrip:not(:empty), html[data-fs] .pbot { grid-column: 3; grid-row: 2; }
+  html[data-fs] .coachstrip:not(:empty), html[data-fs] .pbot { grid-column: 3; grid-row: 2; padding-left: 10px; padding-bottom: 8px; }
+  html[data-fs] .coachstrip:not(:empty) + .pbot { padding-left: 66px; padding-bottom: 11px; }
   html[data-fs] #playControls, html[data-fs] #navControls, html[data-fs] #quizControls, html[data-fs] #friendBar { grid-column: 3; grid-row: 3; padding-left: 10px; padding-bottom: 8px; }
+  html[data-fs] #friendBar { grid-row: 2 / 4; }
   html[data-fs] .boardcol > .controls { flex-wrap: wrap; }
-  html[data-fs] .coachstrip:not(:empty), html[data-fs] .pbot { padding-left: 10px; padding-bottom: 8px; }
 }
 /* ---------- G3 (G-D43, G-D44): on a touch screen every button, chip, row, picker, switch and tab is at least 44px high, and an
    icon-only button 44px wide too. Mouse screens (pointer: fine) keep today's sizes: nothing here applies to them. Last in the

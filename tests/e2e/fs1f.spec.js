@@ -1,6 +1,7 @@
 // E2E for slice FS1, the friend board in full screen (docs/specs/full-screen-board.product.md FS-D10, FS-D13, scenario 13,
 // criteria 4 and 7): a friend's draw offer and its buttons show in the bottom row, they work, the Resign question fits, and a
-// friend game that ends closes full screen for its end card.
+// friend game that ends closes full screen for its end card. Fix round 1: the offer's line and the question never move the
+// board (fix 9), and the friend sheet opens over full screen (fix 12).
 // Two players in two browser contexts on the friend harness (tests/e2e/fc3.spec.js): a fake window.Capacitor and a fake
 // Firebase that runs the REAL server ops in memory (functions/src/ops.js; needs functions/node_modules). Nothing reaches the
 // internet and no emulator is used.
@@ -74,6 +75,7 @@ const cases = [
     await B.locator('#fullBtn').click(); await B.waitForFunction(() => document.documentElement.dataset.fs === '1');
     let g = await geo(B);
     barOk(g, vp, 'her move', [W.offerDraw, W.resign, W.name]);
+    const bd = g.board, same = (x, what) => { for (const k of ['x', 'y', 'w', 'h']) assert.equal(x.board[k], bd[k], 'fix 9: the board does not move ' + what + ' (' + k + ')'); };
     assert.match(g.name, /^Friend game/, 'the top line names the friend game: ' + g.name); assert.match(g.place, /^Your move/, 'and whose move it is: ' + g.place);
     // the friend offers a draw
     await A.waitForFunction(() => { const b = document.querySelector('#friendBar [data-act="foffer"]'); return !!b && !b.disabled; }, null, { timeout: 15000 });
@@ -84,18 +86,26 @@ const cases = [
     assert.equal(g.msgText, W.drawOffered, 'S13: the offer shows in the bottom row');
     assert.ok(g.msg && g.msg.y >= g.bar.y - 0.5 && g.msg.b <= g.btns[0].y + 0.5 && g.msg.r <= g.vw + 0.5, 'above its buttons, as under the board today');
     assert.equal(overlap(g.msg, g.board), 0, 'the offer covers no square');
+    same(g, 'when the draw offer’s line comes');
     if (process.env.FS_SHOTS) await B.screenshot({ path: require('path').join(process.env.FS_SHOTS, vp.width + 'x' + vp.height + '_8_friend_draw_offer.png') });
     await fbClick(B, 'fdecline');
     await B.waitForFunction(() => document.getElementById('fbMsg').textContent === '' && !!document.querySelector('#friendBar [data-act="foffer"]'), null, { timeout: 10000 });
     assert.equal(fb.store.get('games', gid).draw, null, 'Decline works as outside full screen');
-    barOk(await geo(B), vp, 'declined', [W.offerDraw, W.resign, W.name]);
+    g = await geo(B); barOk(g, vp, 'declined', [W.offerDraw, W.resign, W.name]); same(g, 'when the line goes');
     // Resign asks first, in the same row (FS-D13)
     await fbClick(B, 'fresign');
     g = await geo(B);
     assert.equal(g.askText, W.resignAsk); assert.ok(g.ask && g.ask.r <= g.vw + 0.5 && g.ask.b <= g.btns[0].y + 0.5, 'the question is above its two buttons');
-    barOk(g, vp, 'the Resign question', [W.resign, W.keep, W.name]);
+    barOk(g, vp, 'the Resign question', [W.resign, W.keep, W.name]); same(g, 'for the Resign question');
+    assert.equal(overlap(g.ask, g.board), 0, 'the question covers no square');
     await fbClick(B, 'fresignno');
-    barOk(await geo(B), vp, 'kept playing', [W.offerDraw, W.resign, W.name]);
+    g = await geo(B); barOk(g, vp, 'kept playing', [W.offerDraw, W.resign, W.name]); same(g, 'after Keep playing');
+    // fix 12 (FS-D13): the friend sheet (Name your friend) opens over full screen; Esc closes it and keeps full screen
+    await fbClick(B, 'fname');
+    await B.waitForFunction(() => !document.getElementById('friendSheet').hidden);
+    assert.equal(await B.evaluate(() => { const sh = document.getElementById('friendSheet'), p = sh.firstElementChild.getBoundingClientRect(), t = document.elementFromPoint(p.left + p.width / 2, p.top + Math.min(p.height / 2, 40)); return !!t && sh.contains(t); }), true, 'the friend sheet is on top of the full screen board');
+    await B.keyboard.press('Escape');
+    assert.deepEqual(await B.evaluate(() => [document.getElementById('friendSheet').hidden, document.documentElement.dataset.fs]), [true, '1'], 'Esc closes the sheet and keeps full screen');
     // FS-D7: the friend resigns: full screen closes by itself and the end card shows
     await fbClick(A, 'fresign'); await fbClick(A, 'fresignyes');
     await tickFor(B, () => !document.documentElement.dataset.fs);

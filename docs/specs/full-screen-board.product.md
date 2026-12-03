@@ -57,7 +57,7 @@ Every player, on phone, tablet and desktop. Most of all children playing a theme
 | Top line, left | Exit full screen |
 | 3D picture, after turning | Reset view |
 | 3D picture, first time | Drag to turn. Pinch to zoom. |
-| Spoken on entering | Full screen board |
+| Spoken on entering | Full screen board, followed by the activity's name |
 | Rani's picture, spoken | Show message / Hide message |
 
 ## Scenarios
@@ -83,7 +83,7 @@ FS1
 4. The bottom row shows the current activity's buttons (FS-D10) and they work as outside full screen. No button wraps to a second row at 360 wide.
 5. The bubble shows the whole message, hides on a tap and returns with the next new message. It never covers a square of the flat board.
 6. Back, Esc and Exit full screen leave full screen and keep the activity. Focus goes to Exit full screen on entering and back to the Full screen button on leaving. Entering is announced.
-7. The choice is saved on the device and used for the next board (FS-D6). A game end closes full screen (FS-D7) without changing the saved choice.
+7. The choice is saved on the device and used for the next board (FS-D6). A game end closes full screen (FS-D7, FS-D22) without changing the saved choice.
 8. Switching 2D and 3D in full screen keeps full screen. The 3D picture is not rebuilt from scratch on entering or leaving (no "Loading 3D board" flash after the first load).
 9. Sheets and dialogs open over full screen. No ad banner shows in full screen.
 10. Everything outside full screen looks and works as before. No console errors.

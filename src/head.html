@@ -890,8 +890,8 @@ html:not([data-fs]) #fullNext, html:not([data-fs]) #fullRetry { display: none; }
    Nothing moves in the DOM, and the 3D canvas is only resized.
    Upright (FS-D8 to FS-D11): a column of five rows: the top line, a band, the board's square (--fsb: as wide as the screen;
    on a very short window it gives way so the bubble and the buttons keep their room), the bubble's zone, the bottom row.
-   The band is one third of the free height and the zone two thirds; under 700px tall the board sits right under the top
-   line and the zone gets all of it. The bubble stands on the bottom row inside its zone only (capped to it; a longer message
+   The band is one third of the free height and the zone two thirds, as long as the zone keeps 190px; on shorter windows
+   the band gives way, down to nothing (the board then sits right under the top line and the zone gets all of it). The bubble stands on the bottom row inside its zone only (capped to it; a longer message
    scrolls inside the bubble, with a fade at its lower edge), so it never covers a square and the board never moves when a
    message comes, goes or is hidden. The 3D picture takes the band and the square (FS-D24): it ends where the zone begins, so
    the bubble is never over it and its size never depends on the message.
@@ -902,8 +902,12 @@ html[data-fs] header, html[data-fs] .actbar, html[data-fs] .side, html[data-fs] 
 html[data-fs] #fullBtn, html[data-fs] .boardcol > .player > .who, html[data-fs] .boardcol > .player > .caps { display: none; }
 html[data-fs] .boardcol { position: fixed; inset: 0; z-index: 46; background: var(--bg); display: grid; gap: 0; box-sizing: border-box; padding: 0 0 calc(4px + env(safe-area-inset-bottom));
   --fsb: min(100vw - env(safe-area-inset-left) - env(safe-area-inset-right), 100dvh - 204px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-  grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) var(--fsb) minmax(0, 2fr) auto; }
-@media (orientation: portrait) and (max-height: 699.98px) { html[data-fs] .boardcol { grid-template-rows: auto 0px var(--fsb) minmax(0, 1fr) auto; } }
+  /* --fsfree: the height left over by the top line (48px), the board and the bottom row (56px). --fsband: the band above
+     the board: a third of it, but only what is left once the bubble's zone has 190px (fix round 2). From the window alone,
+     never from the message, so the board never moves when the words change. */
+  --fsfree: calc(100dvh - 104px - env(safe-area-inset-top) - env(safe-area-inset-bottom) - var(--fsb));
+  --fsband: max(0px, min(var(--fsfree) / 3, var(--fsfree) - 190px));
+  grid-template-columns: minmax(0, 1fr); grid-template-rows: auto var(--fsband) var(--fsb) minmax(0, 1fr) auto; }
 /* the top line (FS-D8): 48px under the safe area */
 html[data-fs] #fullTop { grid-row: 1; grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; box-sizing: border-box; height: calc(48px + env(safe-area-inset-top)); min-height: 0; padding: env(safe-area-inset-top) max(8px, env(safe-area-inset-right)) 0 max(8px, env(safe-area-inset-left)); border-bottom: 1px solid var(--line); }
 html[data-fs] #fullExit { display: grid; grid-column: 1; grid-row: 1; }
@@ -929,7 +933,9 @@ html[data-fs] .coachstrip:not(:empty) { grid-row: 4; grid-column: 1; align-self:
 html[data-fs] .ranib { appearance: none; position: relative; flex: none; width: 46px; height: 46px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; display: grid; place-items: center; }
 html[data-fs] .ranib:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 html[data-fs] .ranib::after { content: ""; position: absolute; left: calc(100% + 4px); top: 50%; margin-top: -6px; border: 6px solid transparent; border-right-color: var(--line); border-left: 0; }
-html[data-fs] .coachstrip.away .ranib::after, html[data-fs] .coachstrip.named .ranib::after { display: none; }
+html[data-fs] .coachstrip.named .ranib::after { display: none; }
+/* hidden by the player: a dot on Rani's picture says a message is waiting (no motion) */
+html[data-fs] .coachstrip.away .ranib::after { left: auto; right: -1px; top: -1px; margin: 0; width: 9px; height: 9px; border: 2px solid var(--bg); border-radius: 50%; background: var(--accent); }
 html[data-fs] .coachstrip .bub { position: relative; flex: 1 1 auto; align-self: stretch; min-width: 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; font-size: 14px; line-height: 1.4; cursor: pointer; }
 html[data-fs] .coachstrip .bub::before { content: none; }
 html[data-fs] .coachstrip .bub > b { display: block; flex: none; font-size: 14px; margin-top: auto; }

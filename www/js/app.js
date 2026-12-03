@@ -547,7 +547,8 @@
     if (!t && n) { clearTimeout(nameTimer); nameTimer = 0; st.nm = null; } /* a move was played, or the set or the activity changed */
     if (el.textContent !== t) el.textContent = t;
     el.hidden = !t;
-    $('coachStrip').classList.toggle('named', !!t); /* FS1 (FS-D11): in full screen the name line shows in the bubble's place */
+    var cs = $('coachStrip'); cs.classList.toggle('named', !!t); /* FS1 (FS-D11): in full screen the name line shows in the bubble's place */
+    fsBub(cs, cs._away != null || !!t); /* fix round 2: while it does, Rani's picture offers to show the message again */
   }
   /* ---------- 3D view ---------- */
   var b3host = null, K3D = 'suresh-chess-coach.view3d';
@@ -915,8 +916,16 @@
     var live = $('fullLive'), user = fsUser; fsUser = false;
     if (live) { live.textContent = ''; if (on) setTimeout(function () { if (document.documentElement.dataset.fs === '1') { var n = $('fullName').textContent; live.textContent = FS_COPY.say + (n ? '. ' + n : ''); } }, 60); }
     if (!booted) return;
-    var to = on ? $('fullExit') : user ? $('fullBtn') : null;
+    var to = on ? $('fullExit') : user && !fsCard() ? $('fullBtn') : null; /* fix round 2: an end card that waited takes the focus (fsLeave) */
     if (to) try { to.focus({ preventScroll: true }); } catch (e) {}
+  }
+  /* The end card that waited under full screen and is on screen now: the review's, a game's, a set's or drill's, the Learn
+     end card, or a lesson game's goal with its choice */
+  var fsShown = null;
+  function fsCard() {
+    var c = [$('reviewEnd'), $('gameEnd'), $('sessionCard'), $('learnEnd'), $('goalCard')], i, e;
+    for (i = 0; i < c.length; i++) { e = c[i]; if (e && !e.hidden && e.getClientRects().length && (e.querySelector('.ec-title') || (e.id === 'goalCard' && goalChoice()))) return e; }
+    return null;
   }
   /* FS-D8: the top line's middle: the Close bar's words, and "thinking" while the engine thinks */
   function fsWords() {
@@ -936,8 +945,13 @@
   function fsLeave() {
     if (!st.fs) return false;
     hideTip(); if (st.pv) endPreview();
-    st.fs = false; lsSet(KFS, false);
+    st.fs = false; lsSet(KFS, false); fsShown = null;
     fsUser = true; try { render(); } finally { fsUser = false; }
+    /* Fix round 2: an end card that waited under full screen is shown as an end card is: brought into view, its title
+       focused (the review's card is also read out now, by renderEnd: it was never on screen before). */
+    var c = fsCard(), h = c && c.querySelector('.ec-title'), a = document.activeElement;
+    if (c && c !== fsShown) revealEnd(c);
+    if (h && (!a || a === document.body || !a.isConnected || a.offsetParent === null)) try { h.focus({ preventScroll: true }); } catch (e) {}
     return true;
   }
   /* The Close bar's two lines: the activity's name, and where the player is in it. Words the app already uses. */
@@ -1449,7 +1463,8 @@
     }
     if (rv._h !== rh) { rv._h = rh; rv.innerHTML = rh; }
     rv.hidden = !rh;
-    if (!rh) rv._k = ''; else if (!rv._k) { rv._k = 'r'; if (booted) { revealEnd(rv); cardShown(rv); } }
+    /* FS1 fix round 2: under full screen the card is not on screen: its one reveal and read-out wait until the player exits */
+    if (!rh) rv._k = ''; else if (!rv._k && !st.fs) { rv._k = 'r'; if (booted) { fsShown = rv; revealEnd(rv); cardShown(rv); } }
   }
   var booted = false, revealN = 0;
   /* Fix round 1: after "Next" on a phone's board screen (the button is under the fold) the new item starts with the board
@@ -1569,7 +1584,7 @@
       var gBefore = new Chess(fen);
       G.move({ from: m.from, to: m.to, promotion: m.promotion || 'q' });
       if (st.mode === 'play') st.arrows = [{ from: m.from, to: m.to, color: 'var(--c-blund)' }];
-      if (G.history().length === 1) st.fb = { cls: 'info', sym: '♙', title: 'Your move', mv: 'You play Black', noSan: true, text: 'Answer in the center and get a knight out.', tip: '<b>First 10 moves:</b> center pawns, knights and bishops out, then castle.' };
+      if (G.history().length === 1) st.fb = { cls: 'info', sym: '♙', title: 'Your move', mv: 'You play Black', noSan: true, start: true, text: 'Answer in the center and get a knight out.', tip: '<b>First 10 moves:</b> center pawns, knights and bishops out, then castle.' };
       render();
       if (G.game_over()) { finishGame(); st.gb = false; save(); render(); return; }
       return analyseForUser().then(function (res) {
@@ -2316,9 +2331,10 @@
     if (st.mode === 'play') {
       var f = st.fb || {}; t = f.title || ''; x = f.text || (pl ? f.words || (f.noSan ? f.mv : '') : f.mv) || '';
       mood = f.mood || (f.cls && f.cls !== 'info' ? Avatar.moodFor(f.cls) : /Hint/.test(t) ? 'think' : 'neutral');
-      /* FS1 fix 2b: in full screen the goal card is hidden, so until Rani says something about a move the bubble is a lesson
-         game's goal, in the card's own words (renderGoal). Her next message replaces it as usual. */
-      var gl0 = st.fs && st.goal && st.goal.status === 'active' && (!st.fb || st.fb.start) && !st.opp ? st.goal : null;
+      /* FS1 fix 2b: in full screen the goal card is hidden, so the bubble is a lesson game's goal, in the card's own words
+         (renderGoal), until the player's own first move has been graded (fix round 2: with either colour; the engine's
+         first move does not replace it). Rani's verdict on that move replaces it as usual. */
+      var gl0 = st.fs && st.goal && st.goal.status === 'active' && (!st.fb || st.fb.start || (st.fb.tmp && G.history().length <= 2)) ? st.goal : null;
       if (gl0) { t = 'Course goal \u00B7 ' + (UNIT[gl0.unit] ? UNIT[gl0.unit].title : ''); x = gl0.text; mood = 'think'; } /* the goal stands alone */
       else if (pl) {
         /* D34: a Beginner's strip reads in order of play: your grade, your feedback, then Rani's partner's move.
@@ -2349,12 +2365,12 @@
     var away = fs && el._away != null;
     el.classList.toggle('away', away);
     var key = mood + t + x + Coach3D.get() + (fs ? '|fs' : '');
-    if (el.dataset.k === key) { fsBub(el, away); return; } el.dataset.k = key;
+    if (el.dataset.k === key) { fsBub(el, away || el.classList.contains('named')); return; } el.dataset.k = key;
     var av = Avatar.coach(mood, 46), had = fs && document.activeElement && document.activeElement.id === 'fullRani';
     if (fs) av = '<button type="button" class="ranib" id="fullRani" aria-controls="fullBub">' + av + '</button>';
     el.innerHTML = t || x ? av + '<div class="bub"' + (fs ? ' id="fullBub"' : '') + '><b>' + esc(stripText(t)) + '</b><span>' + chipText(x) + '</span></div>' : '';
-    fsBub(el, away);
-    if (had) { var nb = $('fullRani'); if (nb) try { nb.focus({ preventScroll: true }); } catch (e) {} }
+    fsBub(el, away || el.classList.contains('named'));
+    if (had) { var nb = $('fullRani') || $('fullExit'); /* no message left: focus goes to Exit full screen, not to the page */ if (nb) try { nb.focus({ preventScroll: true }); } catch (e) {} }
     if (pl && pw) revealStrip(el);
   }
   /* FS1 fix 13: Rani's picture in full screen says what a tap does, and whether the message is showing */
@@ -2362,7 +2378,7 @@
     var b = el.querySelector('.ranib'); if (!b) return;
     var lab = away ? FS_COPY.show : FS_COPY.hide, ex = String(!away);
     if (b.getAttribute('aria-expanded') !== ex) b.setAttribute('aria-expanded', ex);
-    if (b.getAttribute('aria-label') !== lab) { b.setAttribute('aria-label', lab); b.title = lab; }
+    if (b.getAttribute('aria-label') !== lab) b.setAttribute('aria-label', lab); /* spoken only: no tooltip (the spec's wording table) */
   }
   /* FS1 fix 6: a message taller than its room scrolls inside the bubble: a fade at its lower edge says there is more below */
   function fsFade() {
@@ -3175,7 +3191,9 @@
   /* Fix 13: Rani's picture stays and is a button: it shows the message again, or hides it (keyboard and screen reader too). */
   $('coachStrip').addEventListener('click', function (e) {
     if (!st.fs) return;
-    var pic = e.target.closest && e.target.closest('.ranib'), away = pic ? this._away == null : true;
+    var pic = e.target.closest && e.target.closest('.ranib');
+    if (pic && this.classList.contains('named')) { this._away = null; this.classList.remove('away'); clearName(); fsFade(); return; } /* the name line makes way: the message shows again */
+    var away = pic ? this._away == null : true;
     this._away = away ? this._msg : null; this.classList.toggle('away', away); fsBub(this, away); fsFade();
   });
   $('coachStrip').addEventListener('scroll', fsFade, true); /* the fade goes at the end of the message */

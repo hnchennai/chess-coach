@@ -1,6 +1,6 @@
 // E2E for slice FS1: the full screen board (docs/specs/full-screen-board.product.md, FS-D1 to FS-D13, FS-D19 to FS-D24;
 // scenarios 1 to 7, 11 and 12; acceptance criteria 1 to 10). Scenario 13 (a friend's draw offer) needs the friend harness:
-// fs1f.spec.js. The cases marked "Fix" are fix round 1 (each was red on 032bd31).
+// fs1f.spec.js. The cases marked "Fix" are fix round 1 (each was red on 032bd31); "Round 2" marks fix round 2 (red on 7018dbc).
 // Not here (FS2): the 3D camera fit, Reset view, tap slop, the gesture line, reduce motion.
 // Built on the helpers of g2.spec.js. Geometry is measured (bounding boxes), not read from class names.
 // Run: FS_VP=412 node tests/e2e/fs1.spec.js   (serves www/ itself; needs Playwright with Chromium). One viewport per process.
@@ -15,6 +15,9 @@ const ONLY = process.env.FS_ONLY ? new RegExp(process.env.FS_ONLY) : null;
 // FS_PRE13=1: for red runs against a build from before fix 13 (032bd31): the shared layout check does not ask for Rani's
 // picture button, so every other case fails for its own reason. Never set for a real run.
 const PRE13 = process.env.FS_PRE13 === '1';
+// FS_PRER2=1: the same for red runs against the build before fix round 2 (7018dbc): the shared check does not ask that Rani's
+// button has no tooltip. Never set for a real run.
+const PRER2 = process.env.FS_PRER2 === '1';
 const KFS = 'suresh-chess-coach.fullscreen';
 // The spec's "New wording", letter for letter (FS1's three lines).
 const WORDS = { enter: 'Full screen', exit: 'Exit full screen', say: 'Full screen board', show: 'Show message', hide: 'Hide message' };
@@ -48,7 +51,7 @@ const geo = (page) => page.evaluate(() => {
     top: r('#fullTop'), exit: r('#fullExit'), text: r('#fullText'), name: tx('#fullName'), place: tx('#fullPlace'), think: on($('#fullThink')), label: $('#fullText') ? $('#fullText').getAttribute('aria-label') : null,
     v3d: r('#v3dBtn'), v3dText: tx('#v3dBtn'), fullBtn: r('#fullBtn'), board: r('#board'), is3d: $('#board').classList.contains('is3d'), host: r('.b3d'), canvas: r('.b3dcanvas'),
     // strip: the bubble's words; rani: her picture, a button in full screen; zone: the two together
-    strip: r('#coachStrip .bub'), zone: r('#coachStrip'), rani: r('#fullRani'), raniLabel: $('#fullRani') ? $('#fullRani').getAttribute('aria-label') : null, raniOpen: $('#fullRani') ? $('#fullRani').getAttribute('aria-expanded') : null,
+    strip: r('#coachStrip .bub'), zone: r('#coachStrip'), rani: r('#fullRani'), raniLabel: $('#fullRani') ? $('#fullRani').getAttribute('aria-label') : null, raniOpen: $('#fullRani') ? $('#fullRani').getAttribute('aria-expanded') : null, raniTitle: $('#fullRani') ? $('#fullRani').getAttribute('title') : null,
     stripText: tx('#coachStrip .bub'), clamp: sp && on(sp) ? { cut: sp.scrollHeight > sp.clientHeight + 1, lines: getComputedStyle(sp).webkitLineClamp } : null,
     stripCut: on($('#coachStrip .bub')) ? $('#coachStrip .bub').scrollHeight > $('#coachStrip .bub').clientHeight + 1 : null, fade: $('#coachStrip').classList.contains('more') && on($('#coachStrip .bub')) && getComputedStyle($('#coachStrip .bub')).webkitMaskImage !== 'none',
     pname: r('#pieceLine'), pnameText: tx('#pieceLine'), rows, row: rows.length ? r(rows[0]) : null, btns, focus: a ? a.id || a.className || a.tagName : null,
@@ -96,7 +99,7 @@ function layoutOk(g, vp, what) {
     // fix 13: Rani's picture is always there with a message, a button of at least 44px, clear of the board in both views
     assert.ok(g.rani && g.rani.w >= 44 && g.rani.h >= 44, what + ': Rani’s picture is a button of at least 44px: ' + JSON.stringify(g.rani));
     inside(g.rani, g, what + ': Rani’s picture'); assert.equal(overlap(g.rani, g.board), 0, what + ': Rani’s picture covers no square and no part of the 3D picture');
-    assert.deepEqual([g.raniOpen, g.raniLabel], g.strip || g.pname ? ['true', 'Hide message'] : ['false', 'Show message'], what + ': it says what a tap does');
+    assert.deepEqual([g.raniOpen, g.raniLabel, PRER2 ? null : g.raniTitle], g.strip || (PRER2 && g.pname) ? ['true', 'Hide message', null] : ['false', 'Show message', null], what + ': it says what a tap does');
     if (g.row) assert.ok(g.rani.b <= g.row.y + 0.5, what + ': Rani’s picture is above the buttons');
   }
   if (g.strip) {
@@ -404,6 +407,16 @@ const cases = [
     assert.ok(overlap(g.pname, g0.strip) > 0 || Math.abs(g.pname.b - g0.strip.b) <= 12, 'in the bubble’s place: ' + JSON.stringify([g.pname, g0.strip]));
     if (UP(vp)) assert.ok(g.pname.y >= g.board.b - 0.5 && g.pname.b <= g.row.y + 0.5, 'upright: between the board and the buttons'); else assert.ok(g.pname.x >= g.board.r - 0.5, 'sideways and wide: beside the board');
     assert.equal(g.strip, null, 'the bubble’s words make room for it'); assert.ok(g.rani && overlap(g.rani, g.pname) === 0, 'Rani’s picture stays beside it');
+    // Round 2, fix 3: while the name line stands there Rani’s picture offers the message again, and a tap on it shows it
+    assert.deepEqual([g.raniOpen, g.raniLabel, g.raniTitle], ['false', WORDS.show, null], 'with the name line up the button does not say "Hide message"; it has no tooltip (spoken only)');
+    await page.locator('#fullRani').click();
+    let g2 = await geo(page);
+    assert.equal(g2.pname, null, 'a tap on Rani’s picture: the name line makes way'); assert.ok(g2.strip && g2.stripText === g0.stripText, 'and the message shows again'); assert.deepEqual([g2.raniOpen, g2.raniLabel], ['true', WORDS.hide]);
+    // focus on the picture, then no message is left: focus goes to Exit full screen, not to the page
+    await page.locator('#fullRani').focus();
+    await page.evaluate(() => { const c = window.__coach.st; c.fb = null; c.opp = null; document.getElementById('flipBtn').click(); });
+    g2 = await geo(page);
+    assert.deepEqual([g2.zone, g2.focus], [null, 'fullExit'], 'the strip is empty and focus is on Exit full screen');
     for (const k of ['x', 'y', 'w', 'h']) assert.equal(g.board[k], g0.board[k], 'the board does not move (' + k + ')');
     assert.deepEqual(await strays(page), []);
     return page;
@@ -607,7 +620,21 @@ const cases = [
     await enter(page);
     await page.locator('#flipBtn').click();
     assert.equal(await fsOn(page), '1', 'after Keep playing the player may be in full screen again');
-    return page;
+    // Round 2, fix 1: as Black the engine's first move does not replace the goal; the player's own first graded move does
+    await page.context().close();
+    const B = await newPage(vp, club(), { ls: { [KFS]: 'true' }, init: [() => { Math.random = () => 0.75; }, null] }); // the lesson game deals Black
+    await B.evaluate(() => window.__coach.startPart('opening', 'apply'));
+    await B.waitForFunction(() => { const c = window.__coach.st; return document.documentElement.dataset.fs === '1' && !!c.goal && c.user === 'b' && window.__coach.hist().length === 1 && !c.busy; }, null, { timeout: 20000 });
+    await B.waitForTimeout(300);
+    const want = await B.evaluate(() => document.querySelector('#goalCard .eyebrow').textContent + window.__coach.st.goal.text);
+    g = await geo(B);
+    assert.equal(g.stripText, want, 'after the engine’s first move the bubble is still the goal: ' + g.stripText); layoutOk(g, vp, 'lesson game as Black');
+    const [chk] = await Promise.all([B.waitForFunction(() => { const c = window.__coach.st; return c.fb && /^Checking your move/.test(c.fb.title || '') ? { text: document.querySelector('#coachStrip .bub').textContent } : false; }, null, { polling: 'raf', timeout: 10000 }), move(B, 'e7', 'e5')]);
+    assert.equal((await chk.jsonValue()).text, want, 'and while her first move is being checked');
+    await idle(B);
+    await B.waitForFunction((t) => { const b = document.querySelector('#coachStrip .bub'); return !!b && b.textContent !== t && !/^Course goal/.test(b.textContent); }, want, { timeout: 20000 });
+    assert.equal(await fsOn(B), '1', 'Rani’s verdict on the player’s first move replaces it');
+    return B;
   }],
   // ---------- fix 3: a finished game's review ----------
   ['Fix 3: a finished game’s review opens in full screen with the choice saved; its last move stays in full screen; Exit shows the review’s end card', async (vp) => {
@@ -618,6 +645,8 @@ const cases = [
     await page.locator('#gameEnd [data-act="review"]').click(); await page.waitForFunction(() => window.__coach.st.mode === 'review');
     await page.waitForFunction(() => document.documentElement.dataset.fs === '1', null, { timeout: 5000 }); // FS-D4, FS-D6: reviews too
     let g = await geo(page); layoutOk(g, vp, 'finished game review'); oneRow(g, 'finished game review');
+    await page.waitForTimeout(200); // the game's own end card has been read by now
+    await page.evaluate(() => { window.__said = []; new MutationObserver(() => { const t = document.getElementById('endLive').textContent; if (t) window.__said.push(t); }).observe(document.getElementById('endLive'), { childList: true, characterData: true, subtree: true }); });
     await page.locator('#navFirst').click();
     const n = await page.evaluate(() => window.__coach.st.rv.sans.length);
     for (let i = 0; i < n; i++) await page.locator('#navNext').click();
@@ -625,8 +654,19 @@ const cases = [
     g = await geo(page);
     assert.equal(g.fs, '1', 'the last move does not close full screen'); layoutOk(g, vp, 'review, last move');
     assert.equal(await page.locator('#reviewEnd').isVisible(), false, 'its card waits underneath');
+    await page.waitForTimeout(300);
+    assert.deepEqual(await page.evaluate(() => window.__said), [], 'Round 2, fix 2: nothing is read out for a card that is not on screen');
+    const shownBefore = await page.evaluate(() => window.__coach.reveals());
     await leave(page);
     await page.waitForFunction(() => { const e = document.getElementById('reviewEnd'); return !e.hidden && e.getClientRects().length > 0 && !!e.querySelector('.ec-title'); });
+    // Round 2, fix 2: on Exit the card is shown as an end card is: in view above the tab bar, its title focused, read once
+    await page.waitForFunction(() => window.__said.length > 0, null, { timeout: 3000 }); await page.waitForTimeout(400);
+    const card = await page.evaluate(() => { const e = document.getElementById('reviewEnd'), b = e.getBoundingClientRect(), nav = document.querySelector('.tabs'), fixed = nav.getClientRects().length > 0 && getComputedStyle(nav).position === 'fixed', a = document.activeElement;
+      return { top: b.top, bottom: b.bottom, limit: fixed ? nav.getBoundingClientRect().top : innerHeight, title: e.querySelector('.ec-title').textContent, said: window.__said.slice(), focus: !!a && a.classList.contains('ec-title') && e.contains(a) }; });
+    assert.ok(card.top >= 0 && card.top < card.limit, 'the card’s top is on screen above the tab bar: ' + JSON.stringify(card));
+    assert.equal(await page.evaluate(() => window.__coach.reveals()) - shownBefore, 1, 'it was brought into view once, as an end card is (as far as the board can stay on screen)');
+    assert.equal(card.said.length, 1, 'read once'); assert.ok(card.said[0].startsWith(card.title), 'its words: ' + card.said[0]);
+    assert.equal(card.focus, true, 'its title has the focus');
     return page;
   }],
   // ---------- fix 4: the normal line above the board ----------
@@ -693,7 +733,18 @@ const cases = [
       await enter(page); await page.waitForTimeout(150);
       return page;
     };
-    let page = await open({ width: 360, height: 640 });
+    // Round 2, fix 4a: the band above the board is decided from the window alone: a third of the free height while the bubble's
+    // zone keeps 190px (360x800: as before), nothing on an upright tablet whose zone is short (768x1024)
+    let page = await newPage(vp, club(), { ls: { [KFS]: 'true' }, size: { width: 768, height: 1024 } });
+    await page.evaluate(() => window.__coach.startPart('rules', 'learn')); await page.waitForFunction(() => document.documentElement.dataset.fs === '1');
+    let t = await geo(page);
+    layoutOk(t, { width: 768, height: 1024 }, '768x1024'); near(t.board.y, t.top.b, 0.5, '768x1024: no band above the board, the bubble gets the room'); near(t.board.w, 768, 0.5, 'the board is as wide as the screen');
+    assert.deepEqual([t.stripCut, t.fade], [false, false], '768x1024: the lesson step shows whole, no fade');
+    const by = t.board.y; await page.locator('#navNext').click(); assert.equal((await geo(page)).board.y, by, 'the board does not move when the words change');
+    await page.context().close();
+    page = await newPage(vp, club(), { game: GAME12, tab: 'play' }); await openGame(page, vp); await enter(page);
+    near((await geo(page)).board.y, 160, 0.5, '360x800: the band is a third of the free height, as before'); await page.context().close();
+    page = await open({ width: 360, height: 640 });
     let g = await geo(page);
     layoutOk(g, { width: 360, height: 640 }, '360x640'); flatOk(g, { width: 360, height: 640 }, '360x640');
     assert.match(g.stripText, /replied/); assert.equal(g.stripCut, false, '360x640: the whole message is visible, nothing to scroll'); assert.equal(g.fade, false, 'and no fade');
@@ -762,6 +813,8 @@ const cases = [
     await page.locator('#coachStrip .bub b').click(); // a tap on the words hides them
     g = await geo(page);
     assert.equal(g.strip, null, 'hidden'); assert.deepEqual([g.raniOpen, g.raniLabel], ['false', WORDS.show]); layoutOk(g, vp, 'board drill, message hidden');
+    // Round 2, fix 4b: a dot in the accent colour on the picture says a message is waiting
+    assert.deepEqual(await page.evaluate(() => { const d = getComputedStyle(document.getElementById('fullRani'), '::after'), x = document.createElement('i'); x.style.color = 'var(--accent)'; document.body.appendChild(x); const acc = getComputedStyle(x).color; x.remove(); return [d.display !== 'none', d.backgroundColor === acc, parseFloat(d.width) >= 8, d.animationName, d.transitionDuration]; }), [true, true, true, 'none', '0s'], 'the waiting dot: shown, accent, no motion');
     for (const k of ['x', 'y', 'w', 'h']) { near(g.rani[k], pic[k], 0.5, 'Rani’s picture stays where it is (' + k + ')'); assert.equal(g.board[k], bd[k], 'and the board (' + k + ')'); }
     await page.locator('#fullRani').click(); // a tap on the picture shows it again
     g = await geo(page);

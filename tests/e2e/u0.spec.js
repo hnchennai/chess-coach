@@ -1,6 +1,7 @@
 // E2E for slice U0 (bug fix): Hint 3's move chip shows the piece. Before the fix the hint's move had no piece and no colour,
 // so the chip's icon was the word "undefined" and its spoken label read "White undefined to b1", also for Black.
 // Covers every place the hint's move is built: a puzzle (daily and a rated set), an opening drill, an endgame drill and a game.
+// The chip reads as every other move chip does: "×" and "takes on" for a capture, "=Q" for a promotion, "castles" and "castles long".
 // Run: U0_VP=412 node tests/e2e/u0.spec.js   (serves www/ itself; needs Playwright with Chromium). One viewport per process.
 // U0_VP: 360 | 412 | 1280. U0_ONLY=<regex> runs matching cases. G2_SHOTS=<dir> saves a screenshot. Built on the helpers of g2.spec.js.
 const assert = require('assert/strict');
@@ -12,8 +13,10 @@ const ONLY = process.env.U0_ONLY ? new RegExp(process.env.U0_ONLY) : null;
 const dkey = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
 const NAME = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
 const GLYPH = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
-// m19: Black to move, the answer is Qa5+ (not a capture). m15: Black to move, the answer is Qxb1+.
-const QA5 = 'm19', QXB1 = 'm15';
+// m19: Black to move, the answer is Qa5+ (not a capture). m15: Black to move, the answer is Qxb1+. m206: White promotes, g8=Q.
+const QA5 = 'm19', QXB1 = 'm15', G8Q = 'm206';
+// A line built for this spec (no book line castles long): White's fifth move is O-O-O.
+const LONG = ['d4', 'd5', 'Nc3', 'Nc6', 'Bf4', 'Bf5', 'Qd2', 'Qd7', 'O-O-O', 'O-O-O'];
 // 11 full moves and White's 12th: Black (the player) is to move.
 const SANS23 = ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'c3', 'Nf6', 'd3', 'd6', 'O-O', 'O-O', 'Re1', 'a6', 'Bb3', 'Ba7', 'h3', 'h6', 'Nbd2', 'Re8', 'Nf1', 'Be6', 'Ng3'];
 
@@ -47,7 +50,11 @@ function checkChip(S, who, want) {
     assert.deepEqual([c.from, c.to], [S.from, S.to], who + ': the chip is the move the arrow shows');
     assert.equal(c.p, want.p, who + ': the chip’s piece');
     assert.equal(c.c, want.c, who + ': the chip’s colour is the side to move');
-    assert.match(c.lab, new RegExp('^' + side + ' ' + NAME[want.p] + ' (to|takes on) ' + S.to + '$'), who + ': the spoken label names the colour and the piece');
+    // as every other move chip, read off the move's own notation: a capture, a promotion, castling, check or mate
+    const cap = /x/.test(c.san), promo = (c.san.match(/=([QRBN])/) || [])[1], sfx = (c.san.match(/[+#]$/) || [''])[0];
+    const dest = /^O-O-O/.test(c.san) ? 'castles long' : /^O-O/.test(c.san) ? 'castles' : (cap ? '\u00D7' : '') + S.to + (promo ? '=' + promo : '');
+    assert.equal(c.lab, side + ' ' + NAME[want.p] + (cap ? ' takes on ' : ' to ') + S.to, who + ': the spoken label names the colour, the piece and a capture');
+    assert.equal(c.text, dest + sfx, who + ': the chip’s text, for ' + c.san);
     assert.equal(c.aria, c.lab + ' (' + c.san + ')', who + ': the spoken label, with the move');
     assert.equal(c.title, c.san + ': ' + c.lab + '. Tap to see it on the board.', who + ': the title');
     // the icon: the piece set's own figure, or the plain glyph in the mover's colour
@@ -87,6 +94,17 @@ const answer = async (page) => {
     return { p: m.piece, c: m.color, san: m.san, from: m.from, to: m.to, id: z.p.id, step: z.step };
   });
 };
+// An opening drill: play the book's moves until the player is to move at this ply.
+async function bookTo(page, ply) {
+  for (let i = 0; i < 20; i++) {
+    await page.waitForFunction(() => { const b = window.__coach.st.bk; return b && !b.wait && !b.done && b.g.turn() === b.side && !window.__coach.st.busy; }, null, { timeout: 30000 });
+    const n = await page.evaluate(() => { const b = window.__coach.st.bk, m = new window.Chess(b.g.fen()).move(b.line.moves[b.ply]); return { ply: b.ply, from: m.from, to: m.to }; });
+    if (n.ply >= ply) { assert.equal(n.ply, ply); return; }
+    await page.locator('#board .sq[data-sq="' + n.from + '"]').click(); await page.locator('#board .sq[data-sq="' + n.to + '"]').click();
+    await page.waitForFunction((k) => window.__coach.st.bk.ply > k, n.ply, { timeout: 30000 });
+  }
+  throw new Error('the book line did not reach ply ' + ply);
+}
 // The saved game's board: a phone opens on Home with the Resume game card (G-D25), a wide screen is in the game already.
 async function openGame(page, vp) {
   if (G.PH(vp)) await page.locator('#resumeHome .rs-go, #resumeBHome .rs-go').click(); // a Beginner's Home has its own card
@@ -110,15 +128,49 @@ const cases = [
     assert.match(t.tip, /class="(tokw|mvg b)[" ]/, 'the tip’s icon is Black’s');
     return page;
   }],
-  ['AC1, AC2: the daily puzzle, a capture by Black: the chip is a black queen', async (vp) => {
+  ['AC1, AC2: the daily puzzle, a capture by Black: the chip is a black queen and reads ×b1+, "takes on"', async (vp) => {
     const page = await newPage(vp, club({ daily: { d: dkey(), id: QXB1, r: null, n: 0 } }));
     await daily(page);
     const A = await answer(page);
     assert.deepEqual([A.id, A.c, A.p, A.san], [QXB1, 'b', 'q', 'Qxb1+']);
     await hint3(page);
     const S = await seen(page);
-    checkChip(S, 'capture', { p: 'q', c: 'b' });
+    checkChip(S, 'capture', { p: 'q', c: 'b', lab: 'Black queen takes on b1', text: '\u00D7b1+' });
     checkRest(S, 'capture', 'Qxb1+');
+    assert.equal(S.chips[0].aria, 'Black queen takes on b1 (Qxb1+)');
+    return page;
+  }],
+  ['Follow-up: the daily puzzle, a promotion: the chip is a white pawn and shows =Q', async (vp) => {
+    const page = await newPage(vp, club({ daily: { d: dkey(), id: G8Q, r: null, n: 0 } }));
+    await daily(page);
+    const A = await answer(page);
+    assert.deepEqual([A.id, A.c, A.p, A.to], [G8Q, 'w', 'p', 'g8']); assert.match(A.san, /^g8=Q[+#]?$/);
+    await hint3(page);
+    const S = await seen(page);
+    checkChip(S, 'promotion', { p: 'p', c: 'w', lab: 'White pawn to g8', text: A.san });
+    assert.match(S.chips[0].text, /^g8=Q/, 'the chip shows what the pawn becomes');
+    checkRest(S, 'promotion', A.san);
+    await tapChip(page, 'promotion');
+    return page;
+  }],
+  ['Follow-up: castling hints read "castles" (a book line, Black) and "castles long" (a line built here, White)', async (vp) => {
+    let page = await newPage(vp, club());
+    await goTab(page, 'train');
+    await page.locator('#bookList [data-book="b1"]').click();
+    await bookTo(page, 11); // Black's sixth move in "Black vs Italian" is O-O
+    await hint3(page);
+    let S = await seen(page);
+    checkChip(S, 'castles', { p: 'k', c: 'b', lab: 'Black king to g8', text: 'castles' }); checkRest(S, 'castles', 'O-O');
+    await page.context().close();
+    page = await newPage(vp, club());
+    await goTab(page, 'train');
+    await page.locator('#bookList [data-book="it1"]').click();
+    await page.waitForFunction(() => { const b = window.__coach.st.bk; return b && b.line.id === 'it1' && b.ply === 0 && !b.wait; });
+    await page.evaluate((moves) => { const b = window.__coach.st.bk; b.line = Object.assign({}, b.line, { moves }); }, LONG);
+    await bookTo(page, 8);
+    await hint3(page);
+    S = await seen(page);
+    checkChip(S, 'castles long', { p: 'k', c: 'w', lab: 'White king to c1', text: 'castles long' }); checkRest(S, 'castles long', 'O-O-O');
     return page;
   }],
   ['AC1, AC2: a rated set: Hint 3 on the first move and on a later move of a puzzle', async (vp) => {

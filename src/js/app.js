@@ -1561,8 +1561,9 @@
 
   /* ---------- hints ---------- */
   /* U0: the move a hint shows (a game, a puzzle, an opening drill, an endgame drill). Hint 3 puts it in a move chip (mvc), which needs
-     the piece and the colour: without them the chip's icon was the word "undefined" and its label said White for both sides. */
-  function hintMove(m) { return { from: m.from, to: m.to, san: m.san, piece: m.piece, color: m.color, why: describe(m, 'your') }; }
+     the piece and the colour: without them the chip's icon was the word "undefined" and its label said White for both sides.
+     captured and promotion make the chip read as every other chip: "\u00D7b1+" and "takes on" for a capture, "=Q" for a promotion. */
+  function hintMove(m) { return { from: m.from, to: m.to, san: m.san, piece: m.piece, color: m.color, captured: m.captured, promotion: m.promotion, why: describe(m, 'your') }; }
   function hint() {
     if (!interactive() || st.mode === 'friend') return; /* FC4, criterion 6: no hints in a friend game */
     var g = viewGame();

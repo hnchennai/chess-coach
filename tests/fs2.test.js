@@ -15,25 +15,35 @@ const B = vm.runInContext('Board3D', ctx);
 const rule = (sel) => { const m = css.match(new RegExp('(?:^|\\n)' + sel.replace(/[.[\]:]/g, '\\$&') + '\\s*\\{([^}]*)\\}')); assert.ok(m, sel + ' has a rule'); return m[1]; };
 
 test('FS2 wording: "Reset view" and "Drag to turn. Pinch to zoom.", letter for letter, in one place, and nothing else new', () => {
-  assert.match(app, /V3D_COPY = \{ reset: 'Reset view', hint: 'Drag to turn\. Pinch to zoom\.' \}/, 'the two lines, in one place');
+  const m = app.match(/V3D_COPY = \{ reset: '([^']*)', hint: '([^']*)' \}/);
+  assert.ok(m, 'the two lines, in one place');
+  assert.deepEqual([m[1], m[2]], ['Reset view', 'Drag to turn. Pinch to zoom.']);
+  for (const t of [m[1], m[2]]) assert.ok(!/\u2014/.test(t), 'no em dash in: ' + t);
   for (const f of [app, body, css, b3d]) for (const t of ['Reset view', 'Drag to turn. Pinch to zoom.']) assert.equal(f.split("'" + t + "'").length - 1 + f.split('>' + t + '<').length - 1 + f.split('"' + t + '"').length - 1, f === app ? 1 : 0, t + ' is written once, in app.js');
-  assert.ok(!/—/.test('Reset view' + 'Drag to turn. Pinch to zoom.'), 'no em dash');
-  assert.match(app, /b3reset = document\.createElement\('button'\); b3reset\.type = 'button'/, 'Reset view is a real button');
-  assert.match(app, /w\.textContent = V3D_COPY\.reset/, 'with its words as its text');
+  assert.match(app, /b\.setAttribute\('aria-label', V3D_COPY\.reset\); b\.title = V3D_COPY\.reset;/, 'Reset view’s spoken label and tooltip are its words');
   assert.match(app, /b3hint\.textContent = V3D_COPY\.hint/);
 });
-test('FS-D17: the gesture line is remembered on the device only, under the app’s own prefix, and read out in a polite live region', () => {
+test('FS-D17, FS-D25: the gesture line is remembered on the device only, under the app’s own prefix, and read out in a polite live region', () => {
   assert.match(app, /K3DHINT = 'suresh-chess-coach\.hint3d'/);
   assert.ok(!/hint3d/.test(profile), 'not part of the profile');
   assert.match(body, /<div class="sr" id="view3dLive" aria-live="polite"><\/div>/);
-  assert.match(app, /setTimeout\(function \(\) \{ hintGone\(true\); \}, 5000\)/, 'it goes after 5 seconds');
+  assert.match(app, /Board3D\.drawn\(function \(\) \{ if \(hintOn && n === hintN && !hintT\) hintT = setTimeout\(function \(\) \{ hintGone\(true\); \}, 5000\); \}\);/, 'its 5 seconds start once the board has drawn a frame with the line up');
+  assert.match(app, /function hint3d\(\) \{\s*if \(!b3hint \|\| hintOver\) return;/, 'over for good: nothing is read from the layout any more');
+  assert.match(app, /document\.addEventListener\('visibilitychange', hint3d\)/, 'a page in the background has not shown it');
+  assert.match(app, /function adSync\(\) \{\s*hint3d\(\);/, 'nor a board under a sheet, the level check or a note (the moments adSync already has)');
   assert.match(rule('.b3dhint'), /pointer-events:\s*none/, 'it takes no taps');
-  assert.match(css, /\.b3d\.loading \.b3dreset, \.b3d\.loading \.b3dhint \{ display: none; \}/, 'neither part shows while "Loading 3D board" is up');
+  assert.match(css, /\.b3d\.loading \.b3dhint \{ display: none; \}/, 'it does not show while "Loading 3D board" is up');
 });
-test('FS-D15: Reset view is a 44px target in the top right corner of the 3D picture', () => {
-  const r = rule('.b3dreset');
-  assert.match(r, /min-height:\s*44px/); assert.match(r, /min-width:\s*44px/);
-  assert.match(r, /position:\s*absolute;\s*top:\s*0;\s*right:\s*0/);
+test('FS-D15: Reset view is a 44px icon button beside the 2D or 3D switch, in the page, not on the 3D picture', () => {
+  const row = body.match(/<button class="v3d" id="v3dBtn"[^>]*>[^<]*<\/button>\s*(?:<!--[\s\S]*?-->\s*)?<button class="fsb" id="resetView" type="button" hidden>(<svg[\s\S]*?<\/svg>)<\/button>\s*<button class="fsb" id="fullBtn"/);
+  assert.ok(row, 'right after the switch and before the Full screen button, in the same row: next to the view buttons in the tab order');
+  assert.match(row[1], /aria-hidden="true"/, 'an icon only: no visible words');
+  assert.ok(!/<text|Reset/.test(row[1]));
+  const r = rule('.fsb');
+  assert.match(r, /width:\s*44px;\s*height:\s*44px/, 'a 44px target');
+  assert.ok(!/b3dreset|createElement\('button'\)/.test(app + css), 'nothing of it is left on the picture');
+  assert.match(app, /if \(b\.getAttribute\('aria-disabled'\) === 'true' \|\| !window\.Board3D\) return;/, 'spent, it does nothing');
+  assert.match(css, /html\[data-fs\] #resetView \{ grid-column: 4; grid-row: 1;/, 'in full screen it has its own column in the top line');
 });
 test('FS-D16: a finger or a pen may slide 14px and still be a tap; a mouse keeps 7px, counted as today', () => {
   const s = B.debug.slid;
@@ -62,6 +72,6 @@ test('the 3D board is told its fit and never looks at the page for it; reduce mo
   assert.equal(app.split('fit3d();').length - 1, 2, 'told when the 3D board starts and when full screen is entered or left');
   assert.match(b3d, /matchMedia\('\(prefers-reduced-motion: reduce\)'\)\.matches/);
   assert.match(app, /matchMedia\('\(prefers-reduced-motion: reduce\)'\)\.matches/, 'the same media query as the app');
-  for (const k of ['setFit', 'resetView', 'isTurned']) assert.equal(typeof B[k], 'function', 'Board3D.' + k);
+  for (const k of ['setFit', 'resetView', 'isTurned', 'drawn']) assert.equal(typeof B[k], 'function', 'Board3D.' + k);
   assert.equal(B.isTurned(), false, 'a new board is not turned');
 });

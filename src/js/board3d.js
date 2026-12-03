@@ -24,6 +24,9 @@ var Board3D = (function () {
   /* FS-D16: has a press slid too far to be a tap? A finger or a pen may slide 14px, in any direction. A mouse keeps today's
      rule, unchanged: 7px, counted across plus down. */
   function soft(type) { return type === 'touch' || type === 'pen'; }
+  /* Fix round 1 (4): a zoom that ends within a hundredth of the fit's own size IS that size (a wheel notch in and one out
+     come to 1.004), so the view that looks unturned is unturned and Reset view does not show for nothing */
+  function zoomTo(z) { z = clamp(z, 0.6, 1.25); return Math.abs(z - 1) < 0.01 ? 1 : z; }
   function slid(type, dx, dy) { return soft(type) ? Math.hypot(dx, dy) > 14 : Math.abs(dx) + Math.abs(dy) > 7; }
   var lost = false, lostTimer = 0, lostN = 0, restoredN = 0, LOST_MS = 4000;
   var geoCache = {}, matCache = {};
@@ -512,25 +515,28 @@ var Board3D = (function () {
   function bindInput(cv) {
     cv.style.touchAction = 'none';
     cv.addEventListener('pointerdown', function (e) {
+      /* Fix round 1 (3a): a press on the picture ends Reset view's glide at once, with the camera at the start, so the tap is
+         for the square that is under the finger when the picture has come to rest */
+      if (home) landHome();
       ptrs[e.pointerId] = { x: e.clientX, y: e.clientY }; try { cv.setPointerCapture(e.pointerId); } catch (er) {}
       var ids = Object.keys(ptrs);
       /* sx, sy: where the press began (the tap is for the square under that point, FS-D16). lx, ly: the last point that was still a tap. */
       if (ids.length === 1) drag = { x: e.clientX, y: e.clientY, az: az, pol: pol, moved: false, type: e.pointerType, sx: e.clientX, sy: e.clientY, lx: e.clientX, ly: e.clientY };
-      else if (ids.length === 2) { var a = ptrs[ids[0]], b = ptrs[ids[1]]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); home = null; drag && (drag.moved = true); drag && (drag.d0 = zoom); }
+      /* pinch (fix round 1, 2): once two fingers have been down, a finger that stays when the other lifts does nothing until all are up */
+      else if (ids.length === 2) { var a = ptrs[ids[0]], b = ptrs[ids[1]]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); drag && (drag.moved = true); drag && (drag.pinch = true); drag && (drag.d0 = zoom); }
     });
     cv.addEventListener('pointermove', function (e) {
       if (!ptrs[e.pointerId]) { hover(e); return; }
       ptrs[e.pointerId] = { x: e.clientX, y: e.clientY };
       var ids = Object.keys(ptrs);
-      if (ids.length === 2 && pinch0 && drag) { var a = ptrs[ids[0]], b = ptrs[ids[1]], d = Math.hypot(a.x - b.x, a.y - b.y); zoom = clamp(drag.d0 * pinch0 / Math.max(20, d), 0.6, 1.25); told(); kick(); return; }
-      if (!drag) return;
+      if (ids.length === 2 && pinch0 && drag) { var a = ptrs[ids[0]], b = ptrs[ids[1]], d = Math.hypot(a.x - b.x, a.y - b.y); zoom = zoomTo(drag.d0 * pinch0 / Math.max(20, d)); told(); kick(); return; }
+      if (!drag || drag.pinch) return;
       var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
       if (!drag.moved && slid(drag.type, dx, dy)) {
         drag.moved = true;
         /* a finger's turn starts from the last point that was still a tap, so the board does not jump by the 14px it was
            allowed to slide. A mouse turns from where it was pressed, as today. */
         if (soft(drag.type)) { drag.x = drag.lx; drag.y = drag.ly; dx = e.clientX - drag.x; dy = e.clientY - drag.y; }
-        if (home) { home = null; drag.az = az; drag.pol = pol; } /* a turn takes over from Reset view */
       }
       if (drag.moved) { az = azGoal = clamp(drag.az - dx * 0.008, -1.2, 1.2); pol = clamp(drag.pol - dy * 0.006, POL_MIN, POL_MAX); told(); kick(); }
       else { drag.lx = e.clientX; drag.ly = e.clientY; }
@@ -541,7 +547,7 @@ var Board3D = (function () {
       if (!Object.keys(ptrs).length) { if (wasTap && e.type === 'pointerup') tapSq(pick({ clientX: drag.sx, clientY: drag.sy })); drag = null; pinch0 = 0; }
     }
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-    cv.addEventListener('wheel', function (e) { e.preventDefault(); home = null; zoom = clamp(zoom * (e.deltaY > 0 ? 1.08 : 0.93), 0.6, 1.25); told(); kick(); }, { passive: false });
+    cv.addEventListener('wheel', function (e) { e.preventDefault(); if (home) landHome(); zoom = zoomTo(zoom * (e.deltaY > 0 ? 1.08 : 0.93)); told(); kick(); }, { passive: false });
   }
   var lastHover = 0;
   function hover(e) {
@@ -556,11 +562,24 @@ var Board3D = (function () {
   function turned() { var f = FITS[fitName]; return !home && (Math.abs(azGoal) > 0.001 || Math.abs(pol - f.pol) > 0.001 || Math.abs(zoom - 1) > 0.001); }
   /* The app is told when that changes (opts.onView): it shows or hides Reset view, and the gesture line goes */
   function told() { var t = turned(); if (t === toldView) return; toldView = t; if (opts.onView) try { opts.onView(t); } catch (e) {} }
-  /* Reset view: back to the current fit's start. A short glide; with reduce motion (FS-D18), or with no picture, at once. */
+  /* Reset view: back to the current fit's start. A short glide; with reduce motion (FS-D18), with no picture, or while a
+     finger or the mouse is turning the board (fix round 1, 3c), at once: the turn under way then goes on from the start. */
   function resetView() {
-    var f = FITS[fitName];
-    if (calm() || !on || !renderer) { az = azGoal = 0; pol = f.pol; zoom = 1; home = null; }
-    else { home = { az: az, pol: pol, zoom: zoom, t0: performance.now(), d: 320 }; azGoal = 0; }
+    if (drag || calm() || !on || !renderer) { landHome(); return; }
+    home = { az: az, pol: pol, zoom: zoom, t0: performance.now(), d: 320 }; azGoal = 0;
+    told(); kick();
+  }
+  /* The camera is at the fit's start, now: the end of a glide, or a jump. The picture's camera is placed in the same step
+     (a tap may be read before the next frame), a drag or pinch under way is re-based on it, and the app is told. */
+  function landHome() {
+    var f = FITS[fitName], ids = Object.keys(ptrs);
+    az = azGoal = 0; pol = f.pol; zoom = 1; home = null;
+    if (drag) {
+      drag.az = az; drag.pol = pol; drag.d0 = zoom;
+      if (ids.length === 1) { drag.x = ptrs[ids[0]].x; drag.y = ptrs[ids[0]].y; }
+      else if (ids.length === 2) pinch0 = Math.hypot(ptrs[ids[0]].x - ptrs[ids[1]].x, ptrs[ids[0]].y - ptrs[ids[1]].y);
+    }
+    if (on && renderer && !lost && fit()) placeCam();
     told(); kick();
   }
   function goHome(now) {
@@ -690,6 +709,10 @@ var Board3D = (function () {
   /* A tap on the 3D board. Ignored while the WebGL context is lost: the picture is stale until it is drawn again. */
   function tapSq(s) { if (s && opts.onTap && !ctxLost()) opts.onTap(s); }
   function ctxLost() { try { return lost || renderer.getContext().isContextLost(); } catch (e) { return true; } }
+  /* Fix round 1 (5a): tell the app once the next frame has been drawn (the gesture line's 5 seconds start when the player
+     can see the board, not before) */
+  var afterDraw = [];
+  function drawn(cb) { afterDraw.push(cb); kick(); }
   function kick() { dirty = true; if (!raf && !lost && renderer) raf = requestAnimationFrame(loop); }
   function loop(now) {
     raf = 0; if (!on || !renderer || ctxLost()) return; /* never draw into a lost context (the event comes a moment after the loss) */
@@ -697,7 +720,7 @@ var Board3D = (function () {
     if (home) { goHome(now); dirty = true; }
     if (Math.abs(azGoal - az) > 0.001 && !drag) { az += (azGoal - az) * 0.18; dirty = true; }
     if (anims.length) { step(now); dirty = true; }
-    if (dirty) { placeCam(); renderer.render(scene, cam); dirty = false; }
+    if (dirty) { placeCam(); renderer.render(scene, cam); dirty = false; if (afterDraw.length) { var q = afterDraw; afterDraw = []; q.forEach(function (f) { try { f(); } catch (e) {} }); } }
     if (anims.length || home || (Math.abs(azGoal - az) > 0.001 && !drag)) raf = requestAnimationFrame(loop);
   }
 
@@ -824,5 +847,5 @@ var Board3D = (function () {
       return { tags: tags, tagGeometries: Object.keys(geos).length, tagMaterials: Object.keys(ms).length, calls: renderer.info.render.calls, w: renderer.domElement.width, h: renderer.domElement.height };
     }
   };
-  return { enable: enable, disable: disable, sync: sync, resize: resize, screenOf: screenOf, loadThree: load, isOn: function () { return on; }, setFit: setFit, resetView: resetView, isTurned: turned, debug: debug };
+  return { enable: enable, disable: disable, sync: sync, resize: resize, screenOf: screenOf, loadThree: load, isOn: function () { return on; }, setFit: setFit, resetView: resetView, isTurned: turned, drawn: drawn, debug: debug };
 })();

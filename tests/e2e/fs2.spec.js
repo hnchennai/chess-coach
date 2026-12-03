@@ -1,5 +1,6 @@
-// E2E for slice FS2: 3D comfort (docs/specs/full-screen-board.product.md, FS-D14 to FS-D18; scenarios 8, 9 and 10; acceptance
-// criteria 11 to 17). The full screen layout itself is FS1's: fs1.spec.js. Built on the helpers of g2.spec.js.
+// E2E for slice FS2: 3D comfort (docs/specs/full-screen-board.product.md, FS-D14 to FS-D18, FS-D25 to FS-D29; scenarios 8, 9
+// and 10; acceptance criteria 11 to 17). The full screen layout itself is FS1's: fs1.spec.js. Built on the helpers of g2.spec.js.
+// The cases marked "Fix" are fix round 1 (each was red on aa86c04). A case with nothing to check at a size is listed as "skip".
 // The 3D board is measured through Board3D.debug (the camera, where a point of the board is on screen, the tags), not by
 // matching pixels. Gestures are real pointer events on the canvas, with the pointer's own type (touch, pen, mouse).
 // Run: FS2_VP=360 node tests/e2e/fs2.spec.js   (serves www/ itself; needs Playwright with Chromium). One viewport per process.
@@ -105,12 +106,27 @@ const ptr = (page, type, pts, o) => page.evaluate(([t, p, opt]) => {
   ev('pointerdown', p[0]); for (const q of p.slice(1)) ev('pointermove', q); if (!opt.hold) ev('pointerup', p[p.length - 1]);
 }, [type, pts, o || {}]);
 const scr = (page, sq) => page.evaluate((s) => window.Board3D.screenOf(s), sq);
-// a square of the player's own that is on screen at (x, y): its middle
+// Reset view (#resetView), as the player finds it: where it is, what it says, and the picture, the board and the switch beside it
 const reset = (page) => page.evaluate(() => {
-  const b = [...document.querySelectorAll('.b3d button')].find((e) => /Reset view/.test(e.textContent)), cv = document.querySelector('.b3dcanvas');
+  const b = document.getElementById('resetView'), cv = document.querySelector('.b3dcanvas'), v = document.getElementById('v3dBtn');
   if (!b) return null;
-  const on = b.getClientRects().length > 0 && getComputedStyle(b).visibility !== 'hidden', r = b.getBoundingClientRect(), c = cv.getBoundingClientRect(), mid = on ? document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) : null;
-  return { on, tag: b.tagName, type: b.type, text: b.textContent.trim(), label: b.getAttribute('aria-label'), tab: b.tabIndex, x: r.left, y: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height, cv: { x: c.left, y: c.top, r: c.right, b: c.bottom }, hit: !!mid && b.contains(mid), focus: document.activeElement === b };
+  const box = (e) => { const q = e.getBoundingClientRect(); return { x: q.left, y: q.top, r: q.right, b: q.bottom, w: q.width, h: q.height }; };
+  const on = b.getClientRects().length > 0 && getComputedStyle(b).visibility !== 'hidden', r = box(b), mid = on ? document.elementFromPoint(r.x + r.w / 2, r.y + r.h / 2) : null;
+  return Object.assign(r, { on, tag: b.tagName, type: b.type, text: b.textContent.trim(), label: b.getAttribute('aria-label'), title: b.getAttribute('title'), disabled: b.getAttribute('aria-disabled'), tab: b.tabIndex,
+    cv: cv && cv.getClientRects().length ? box(cv) : null, board: box(document.getElementById('board')), v3d: box(v), sameRow: b.parentNode === v.parentNode, hit: !!mid && b.contains(mid), focus: document.activeElement === b,
+    vw: innerWidth, vh: innerHeight, sw: document.documentElement.scrollWidth });
+});
+// the overlap of two boxes, in px of area (0: they do not cover each other)
+const overlap = (a, b) => Math.max(0, Math.min(a.r, b.r) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.b, b.b) - Math.max(a.y, b.y));
+const pressReset = (page) => page.evaluate(() => document.getElementById('resetView').click());
+const canvasMid = (page, k) => page.evaluate((f) => { const b = document.querySelector('.b3dcanvas').getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height * f]; }, k || 0.5);
+const wheel = (page, at, dy, n) => page.evaluate(([x, y, d, k]) => { for (let i = 0; i < k; i++) document.querySelector('.b3dcanvas').dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: d, clientX: x, clientY: y })); }, [at[0], at[1], dy, n || 1]);
+// The line above the board (in full screen: the top line), measured
+const line = (page) => page.evaluate(() => {
+  const r = (id) => { const e = document.getElementById(id); if (!e || !e.getClientRects().length || getComputedStyle(e).visibility === 'hidden') return null; const b = e.getBoundingClientRect(); return { x: b.left, y: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height }; };
+  const cv = document.querySelector('.b3dcanvas'), c = cv.getBoundingClientRect(), nm = document.getElementById('fullName');
+  return { fs: document.documentElement.dataset.fs || null, top: r('fullTop'), board: r('board'), cv: { x: c.left, y: c.top, r: c.right, b: c.bottom, w: c.width, h: c.height }, v3d: r('v3dBtn'), reset: r('resetView'), full: r('fullBtn'), level: r('oppLevel'), who: r('oppName'), text: r('fullText'), exit: r('fullExit'),
+    cut: nm && nm.getClientRects().length ? nm.scrollWidth > nm.clientWidth : null, vw: innerWidth, sw: document.documentElement.scrollWidth, sh: document.documentElement.scrollHeight, vh: innerHeight };
 });
 const hint = (page) => page.evaluate((txt) => {
   const e = [...document.querySelectorAll('.b3d *')].find((x) => !x.children.length && x.textContent.trim() === txt && x.tagName !== 'BUTTON');
@@ -152,7 +168,7 @@ const TAG_SETS = ['ramayana', 'heroes'];
 const cases = [
   // ---------- criterion 11, FS-D14: the full screen camera fit ----------
   ['C11: full screen 3D at 360x800: the board is at least 300px tall, no far square is under 30px tall, every tag is at least 16px, from both sides, for every set', async (vp) => {
-    if (vp.width !== 360) return newPage(vp, club(), {});
+    if (vp.width !== 360) return { skip: 'criterion 11 gives these numbers for 360x800 only; the fit and the margin rule are checked at this size by the next two cases' };
     const page = await open3d(vp, {});
     const before = await measure(page);
     await shot(page, 'normal-ramayana');
@@ -242,17 +258,20 @@ const cases = [
   }],
   // ---------- criterion 12: the normal box draws the same picture ----------
   ['C12: the normal 3D box places its camera exactly as before for every set, from both sides, at four views; the tags of two sets are where they were; a visit to full screen changes nothing', async (vp) => {
-    if (vp.width !== 360 && vp.width !== 1280) return newPage(vp, club(), {});
-    const page = await open3d(vp, { game: START, set: 'ramayana' });
+    if (vp.width !== 360 && vp.width !== 1280) return { skip: 'the baseline of the normal box was taken at 360x800 and 1280x900' };
+    // The page starts with the classic set, whose pixels are not compared, and every themed set is built after the model file
+    // is in. (A set built while the model file is still loading is drawn a few pixels differently from one page load to the
+    // next: seen once for Ramayana when the page started with it.)
+    const page = await open3d(vp, { game: START, set: 'classic' });
     // the marble board (and the classic pieces) come from a model file, a moment after the first picture: wait until the model
-    // is in and the picture has stood still for two seconds. The classic set is taken last.
+    // is in and the picture has stood still for two seconds. The classic set's own snapshot is taken last.
     await page.waitForLoadState('networkidle');
     const pic = () => page.evaluate(() => { window.Board3D.debug.view(0, 0.6); return document.querySelector('.b3dcanvas').toDataURL('image/png'); });
     const still = async () => { for (let i = 0, last = '', same = 0; i < 40 && same < 4; i++) { await page.waitForTimeout(500); const u = await pic(); same = u === last ? same + 1 : 0; last = u; } };
     await still();
     const all = await sets(page), key = String(vp.width), now = { cam: {}, tags: {}, pix: {} }, other = [];
     for (const id of all.filter((x) => x !== 'classic').concat('classic')) {
-      if (id !== 'ramayana') await pickSet(page, id);
+      if (await st(page, 'theme') !== id) await pickSet(page, id);
       if (id === 'classic') await still(); else await page.waitForTimeout(150);
       for (const side of ['w', 'b']) {
         const s = await snapNormal(page, TAG_SETS.indexOf(id) > -1);
@@ -326,46 +345,38 @@ const cases = [
     return page;
   }],
   // ---------- criterion 14, FS-D15, scenario 9: Reset view ----------
-  ['C14, S9: Reset view shows only after a turn or a zoom, in a top corner of the picture: a real button, 44px, reachable by keyboard; it puts the camera back and hides; taps beside it still reach the board', async (vp) => {
+  ['C14, S9: Reset view shows only after a turn or a zoom: an icon button beside the 2D or 3D switch, 44px, with a spoken label, never over the board; it puts the camera back and hides', async (vp) => {
     const page = await open3d(vp, { game: START });
     for (const where of ['normal', 'full screen']) {
       if (where === 'full screen') await enter(page);
       const c0 = await cam(page);
       let r = await reset(page);
-      assert.ok(!r || !r.on, where + ': no Reset view before the player has turned or zoomed');
-      const mid = await page.evaluate(() => { const b = document.querySelector('.b3dcanvas').getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height * 0.6]; });
+      assert.ok(r && !r.on, where + ': no Reset view before the player has turned or zoomed');
+      const mid = await canvasMid(page, 0.6);
       // a turn (a real mouse drag)
       await page.mouse.move(mid[0], mid[1]); await page.mouse.down(); await page.mouse.move(mid[0] + 40, mid[1] + 10, { steps: 4 }); await page.mouse.move(mid[0] + 90, mid[1] - 30, { steps: 4 }); await page.mouse.up();
       const c1 = await cam(page);
       assert.ok(Math.abs(c1.az - c0.az) > 0.5 && Math.abs(c1.pol - c0.pol) > 0.1, where + ': the drag turned the board');
       r = await reset(page);
-      assert.ok(r && r.on, where + ': Reset view shows after the turn');
-      assert.deepEqual([r.tag, r.type, r.text], ['BUTTON', 'button', WORDS.reset], where + ': a real button with the words "Reset view"');
-      assert.ok(!r.label || r.label === WORDS.reset, where + ': its spoken label is its words');
+      assert.ok(r.on, where + ': Reset view shows after the turn');
+      assert.deepEqual([r.tag, r.type, r.text, r.label, r.title, r.disabled], ['BUTTON', 'button', '', WORDS.reset, WORDS.reset, null], where + ': a real button, an icon with no visible words; its spoken label and tooltip are "Reset view"');
       assert.ok(r.h >= 44 && r.w >= 44, where + ': at least 44px: ' + r.w + 'x' + r.h);
       assert.ok(r.tab >= 0, where + ': reachable by keyboard');
-      assert.ok(r.y >= r.cv.y - 0.5 && r.y - r.cv.y <= 8 && r.b <= r.cv.y + (r.cv.b - r.cv.y) / 3, where + ': at the top of the picture: ' + JSON.stringify([r.y, r.cv.y]));
-      assert.ok((r.cv.r - r.r >= -0.5 && r.cv.r - r.r <= 8) || (r.x - r.cv.x >= -0.5 && r.x - r.cv.x <= 8), where + ': in a corner of it: ' + JSON.stringify([r.x, r.r, r.cv]));
+      assert.equal(r.sameRow, true, where + ': in the same line as the 2D or 3D switch');
+      assert.ok(r.x >= r.v3d.r - 0.5 && r.x - r.v3d.r <= 12 && Math.abs((r.y + r.b) / 2 - (r.v3d.y + r.v3d.b) / 2) <= 1, where + ': right beside the switch, level with it: ' + JSON.stringify([r.v3d.r, r.x]));
+      assert.equal(overlap(r, r.cv), 0, where + ': not over the 3D picture'); assert.equal(overlap(r, r.board), 0, where + ': not over the board');
+      assert.ok(r.x >= -0.5 && r.r <= r.vw + 0.5 && r.y >= -0.5 && r.sw <= r.vw, where + ': inside the screen: ' + JSON.stringify([r.x, r.r, r.vw]));
       assert.equal(r.hit, true, where + ': nothing lies over it');
+      // where it used to lie (a 103x44 box in the picture's top right corner) the board takes the press: that corner's squares are free
+      assert.equal(await page.evaluate((c) => [[c.r - 52, c.y + 22], [c.r - 8, c.y + 8], [c.r - 98, c.y + 40]].every(([x, y]) => { const e = document.elementFromPoint(x, y); return !!e && e.classList.contains('b3dcanvas'); }), r.cv), true, where + ': the picture’s top right corner belongs to the board again');
       await shot(page, 'reset-' + where.replace(' ', ''));
-      // a tap on a square outside the button's box still reaches the board
-      const own = await page.evaluate((box) => { const s = window.__coach.st, g = new window.Chess(); window.__coach.hist().forEach((m) => g.move(m)); for (const q of g.SQUARES) { const p = g.get(q); if (!p || p.color !== s.user || !g.moves({ square: q }).length) continue; const o = window.Board3D.screenOf(q); if (o.x > box.cv.x + 12 && o.x < box.cv.r - 12 && o.y > box.b + 30 && o.y < box.cv.b - 12 && (o.x < box.x - 30 || o.x > box.r + 30 || o.y > box.b + 30)) return { sq: q, x: o.x, y: o.y }; } return null; }, r);
-      assert.ok(own, where + ': a square of the player’s is on screen outside the button');
-      await page.mouse.click(own.x, own.y);
-      assert.ok(await st(page, 'sel'), where + ': a tap outside the button picks a piece (the button swallows nothing but its own box)');
-      await page.evaluate(() => window.Board3D.debug.tap('a5'));
-      // just under the button's box the canvas takes the press
-      assert.equal(await page.evaluate((b) => { const e = document.elementFromPoint(b.x + b.w / 2, b.b + 3); return !!e && e.classList.contains('b3dcanvas'); }, r), true, where + ': 3px under the button is the board again');
-      // the keyboard: focus it, press Enter
-      await page.evaluate(() => [...document.querySelectorAll('.b3d button')].find((e) => /Reset view/.test(e.textContent)).focus());
-      assert.equal((await reset(page)).focus, true, where + ': it takes the focus');
-      await page.keyboard.press('Enter');
-      r = await reset(page); assert.equal(r.on, false, where + ': it hides once it is used');
-      assert.notEqual(await page.evaluate(() => document.activeElement === document.body || !document.activeElement), true, where + ': the focus does not fall to the page');
+      // a tap on it: the camera glides back, and it hides at once
+      await page.mouse.click(r.x + r.w / 2, r.y + r.h / 2);
+      assert.equal((await reset(page)).on, false, where + ': it hides once it is used');
       await idle3d(page);
       camEq(await cam(page), c0, where + ': the camera is back at the fit’s start');
       // a zoom alone shows it too (the wheel); a tap on it puts the zoom back
-      await page.evaluate(([x, y]) => document.querySelector('.b3dcanvas').dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: 100, clientX: x, clientY: y })), mid);
+      await wheel(page, mid, 100);
       r = await reset(page); assert.equal(r.on, true, where + ': Reset view shows after a zoom');
       assert.ok(Math.abs((await cam(page)).zoom - 1.08) < 1e-9);
       await page.mouse.click(r.x + r.w / 2, r.y + r.h / 2);
@@ -379,20 +390,21 @@ const cases = [
       assert.ok(cz.zoom < 0.99 && cz.az === c0.az, where + ': a pinch zooms in: ' + cz.zoom);
       assert.equal((await reset(page)).on, true, where + ': Reset view shows after a pinch');
       assert.equal(await st(page, 'sel'), null, 'a pinch picks nothing');
-      await page.evaluate(() => [...document.querySelectorAll('.b3d button')].find((e) => /Reset view/.test(e.textContent)).click()); await idle3d(page);
+      await pressReset(page); await idle3d(page);
       camEq(await cam(page), c0, where + ': back again');
     }
-    // the switch to the flat board and back keeps what the player did: Reset view is there again
-    const mid = await page.evaluate(() => { const b = document.querySelector('.b3dcanvas').getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height * 0.6]; });
+    // the flat board never has it; back on the 3D board the player's turn is still there, and so is Reset view
+    const mid = await canvasMid(page, 0.6);
     await ptr(page, 'mouse', [mid, [mid[0] + 50, mid[1]]]);
     assert.equal((await reset(page)).on, true);
     await page.locator('#v3dBtn').click(); await page.waitForFunction(() => !document.getElementById('board').classList.contains('is3d'));
+    assert.equal((await reset(page)).on, false, 'the flat board has no Reset view');
     await page.locator('#v3dBtn').click(); await wait3d(page); await idle3d(page);
-    assert.equal((await reset(page)).on, true, 'after 2D and back the board is still turned and Reset view still shows');
+    assert.equal((await reset(page)).on, true, 'after 2D and back the board is still turned and Reset view shows again');
     // leaving full screen with a turned board: still turned, still offered; it then goes back to the normal fit's start
     await leave(page);
     assert.equal((await reset(page)).on, true, 'after leaving full screen it still shows');
-    await page.evaluate(() => [...document.querySelectorAll('.b3d button')].find((e) => /Reset view/.test(e.textContent)).click()); await idle3d(page);
+    await pressReset(page); await idle3d(page);
     const n = await cam(page); assert.deepEqual([n.fit, n.az, n.zoom], ['normal', 0, 1]); assert.ok(Math.abs(n.pol - 0.6) < 1e-12, 'the normal fit’s start');
     return page;
   }],
@@ -402,13 +414,13 @@ const cases = [
     const c0 = await cam(page), mid = await page.evaluate(() => { const b = document.querySelector('.b3dcanvas').getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; });
     // without reduce motion it glides: right after the tap the camera is still on its way
     await ptr(page, 'mouse', [mid, [mid[0] + 80, mid[1] + 40]]);
-    let now = await page.evaluate(() => { [...document.querySelectorAll('.b3d button')].find((e) => /Reset view/.test(e.textContent)).click(); const D = window.Board3D.debug; return { idle: D.idle(), cam: D.cam() }; });
+    let now = await page.evaluate(() => { document.getElementById('resetView').click(); const D = window.Board3D.debug; return { idle: D.idle(), cam: D.cam() }; });
     assert.equal(now.idle, false, 'motion allowed: the camera glides back');
     assert.ok(Math.abs(now.cam.az) > 0.3, 'it has not arrived in the same step');
     await idle3d(page); camEq(await cam(page), c0, 'it arrives at the start');
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await ptr(page, 'mouse', [mid, [mid[0] + 80, mid[1] + 40]]);
-    now = await page.evaluate(() => { [...document.querySelectorAll('.b3d button')].find((e) => /Reset view/.test(e.textContent)).click(); const D = window.Board3D.debug; return { idle: D.idle(), cam: D.cam() }; });
+    now = await page.evaluate(() => { document.getElementById('resetView').click(); const D = window.Board3D.debug; return { idle: D.idle(), cam: D.cam() }; });
     assert.equal(now.idle, true, 'reduce motion: nothing is moving after the tap');
     camEq(now.cam, c0, 'reduce motion: the camera is back at once');
     return page;
@@ -557,7 +569,7 @@ const cases = [
   }],
   // ---------- criterion 17: frame time ----------
   ['C17: a 3D frame in full screen takes no more than 10 percent longer than in the normal box (the same position and set, 30 frames each, the median, measured twice)', async (vp) => {
-    if (vp.width !== 360 && vp.width !== 412) return newPage(vp, club(), {});
+    if (vp.width !== 360 && vp.width !== 412) return { skip: 'criterion 17 is for the test phone sizes (360x800 and 412x915)' };
     const page = await open3d(vp, {});
     await page.waitForTimeout(500);
     await frames(page, 5); // warm up
@@ -572,6 +584,268 @@ const cases = [
     const best = runs.slice().sort((a, b) => a.ratio - b.ratio)[0];
     notes.push(vp.width + 'x' + vp.height + ' frame time (Ramayana, mid-game, median of 30 frames, headless Chromium, software GL): ' + runs.map((r) => 'normal ' + r.normal + ' ' + r.n.toFixed(1) + 'ms, full screen ' + r.full + ' ' + r.f.toFixed(1) + 'ms, ratio ' + r.ratio.toFixed(3)).join(' | '));
     assert.ok(best.ratio <= 1.10, 'full screen is within 10 percent of the normal box: ' + JSON.stringify(runs.map((r) => +r.ratio.toFixed(3))));
+    return page;
+  }],
+  // ---------- fix round 1 ----------
+  ['Fix 1: Reset view never lies over the board and the far-corner squares take their taps: after a small turn, one zoom notch and full zoom in, in the normal box and in full screen, from both sides', async (vp) => {
+    const sizes = vp.width === 360 ? [vp, { width: 360, height: 640 }, { width: 360, height: 568 }] : [vp];
+    let page, taps = 0;
+    for (const size of sizes) {
+      if (page) await page.context().close();
+      page = await open3d(vp, { game: START, size });
+      for (const where of ['normal', 'full screen']) {
+        if (where === 'full screen') await enter(page);
+        for (const side of ['White', 'Black']) {
+          const corners = side === 'White' ? ['g8', 'h8'] : ['a1', 'b1']; // the far right corner of the picture, where the button used to lie
+          for (const state of ['a small turn', 'one zoom notch in', 'full zoom in']) {
+            const what = size.width + 'x' + size.height + ', ' + where + ', ' + side + ', ' + state, mid = await canvasMid(page, 0.6);
+            if (state === 'a small turn') await ptr(page, 'mouse', [mid, [mid[0] + 12, mid[1]]]); else await wheel(page, mid, -100, state === 'full zoom in' ? 9 : 1);
+            const r = await reset(page), c = await cam(page);
+            assert.equal(r.on, true, what + ': Reset view shows (' + JSON.stringify([c.az, c.zoom]) + ')');
+            assert.equal(overlap(r, r.cv), 0, what + ': Reset view is not over the 3D picture: ' + JSON.stringify([r.x, r.y, r.r, r.b, r.cv]));
+            assert.equal(overlap(r, r.board), 0, what + ': nor over the board');
+            assert.ok(r.x >= -0.5 && r.r <= r.vw + 0.5 && r.y >= -0.5 && r.b <= r.vh + 0.5 && r.sw <= r.vw, what + ': inside the screen');
+            for (const sq of corners) {
+              const p = await scr(page, sq), inPic = p.x > r.cv.x + 6 && p.x < r.cv.r - 6 && p.y > r.cv.y + 6 && p.y < r.cv.b - 6;
+              if (!inPic) { assert.equal(state, 'full zoom in', what + ': ' + sq + ' is in the picture'); continue; } // zoomed right in, the corner squares are outside the picture
+              await page.mouse.click(p.x, p.y);
+              const nm = await st(page, 'nm');
+              assert.equal(nm && nm.sq, sq, what + ': a tap on ' + sq + ' picks ' + sq);
+              taps++;
+            }
+            await page.evaluate(() => { window.Board3D.resetView(); window.Board3D.debug.tap('a5'); }); await idle3d(page);
+            assert.equal((await reset(page)).on, false, what + ': hidden again once the view is back');
+          }
+          await flip(page);
+        }
+      }
+    }
+    notes.push(vp.width + ': Reset view clear of the picture in ' + sizes.length * 12 + ' states; ' + taps + ' taps on far-corner squares picked their square');
+    return page;
+  }],
+  ['Fix 1: the line above the board keeps its height and the board its place when Reset view shows; the level tag gives way on a narrow phone; the full screen top line stays 48px and the title shortens', async (vp) => {
+    let page;
+    for (const touch of [true, false]) {
+      if (page) await page.context().close();
+      page = await open3d(vp, { game: START, touch });
+      const what = vp.width + 'x' + vp.height + (touch ? ' touch' : ' mouse'), mid = await canvasMid(page, 0.6);
+      const a = await line(page);
+      assert.equal(a.reset, null, what + ': no icon yet');
+      if (vp.width === 360 || vp.width === 412) assert.deepEqual([a.top.h, a.board.y], touch ? [44, 120] : [32, 108], what + ': the line and the board are where FS1 put them');
+      await ptr(page, 'mouse', [mid, [mid[0] + 30, mid[1]]]);
+      const b = await line(page);
+      assert.ok(b.reset && b.reset.w >= 44 && b.reset.h >= 44, what + ': the icon shows, 44px: ' + JSON.stringify(b.reset));
+      assert.deepEqual([b.top.h, b.top.y, b.board.y, b.board.h, b.cv.y, b.cv.h], [a.top.h, a.top.y, a.board.y, a.board.h, a.cv.y, a.cv.h], what + ': the line is as high and the board is where it was');
+      assert.deepEqual([b.full.x, b.full.r], [a.full.x, a.full.r], what + ': the Full screen button has not moved');
+      assert.ok(b.v3d.r <= b.reset.x + 0.5 && b.reset.r <= b.full.x + 0.5 + 12, what + ': the switch, the icon, the Full screen button, in that order, none over another: ' + JSON.stringify([b.v3d.r, b.reset.x, b.reset.r, b.full.x]));
+      assert.ok(Math.abs((b.v3d.y + b.v3d.b) / 2 - (a.v3d.y + a.v3d.b) / 2) <= 0.5, what + ': one line, nothing wraps');
+      assert.ok(b.who && b.who.r <= b.v3d.x + 0.5 && b.who.x >= 0, what + ': the name is still there, clear of the switch');
+      assert.ok(b.full.r <= b.vw + 0.5 && b.sw <= b.vw, what + ': inside the screen, no sideways scroll');
+      assert.equal(overlap(b.reset, b.cv), 0, what + ': the icon is not over the picture');
+      if (vp.width === 360) assert.equal(b.level, null, what + ': the level tag gives way while the icon shows');
+      await page.evaluate(() => window.Board3D.resetView()); await idle3d(page);
+      const c = await line(page);
+      assert.equal(c.reset, null); assert.deepEqual([c.v3d.x, c.level && c.level.x], [a.v3d.x, a.level && a.level.x], what + ': everything is back where it was');
+      // full screen: the top line
+      await enter(page);
+      const f0 = await line(page);
+      assert.equal(f0.reset, null); assert.equal(f0.top.h, 48, what + ', full screen: the top line is 48px');
+      await ptr(page, 'mouse', [mid, [mid[0] + 30, mid[1]]]);
+      const f1 = await line(page);
+      assert.ok(f1.reset && f1.reset.w >= 44 && f1.reset.h >= 44, what + ', full screen: the icon shows, 44px');
+      assert.deepEqual([f1.top.h, f1.board.y, f1.board.h, f1.cv.y, f1.cv.h, f1.cv.w], [48, f0.board.y, f0.board.h, f0.cv.y, f0.cv.h, f0.cv.w], what + ', full screen: the line does not grow and the picture does not move');
+      assert.ok(f1.reset.y >= f1.top.y - 0.5 && f1.reset.b <= f1.top.b + 0.5 && f1.reset.r <= f1.vw + 0.5, what + ', full screen: the icon is in the top line, inside the screen');
+      assert.ok(f1.exit.r <= f1.text.x + 0.5 && f1.text.r <= f1.v3d.x + 0.5 && f1.v3d.r <= f1.reset.x + 0.5, what + ', full screen: Exit, the title, the switch, the icon, none over another: ' + JSON.stringify([f1.text.r, f1.v3d.x, f1.v3d.r, f1.reset.x]));
+      assert.ok(f1.text.w >= 60, what + ', full screen: the title keeps room: ' + f1.text.w);
+      assert.equal(overlap(f1.reset, f1.cv), 0); assert.ok(f1.sw <= f1.vw && f1.sh <= f1.vh, what + ', full screen: the page does not scroll');
+      if (touch) await shot(page, 'fix1-reset-topline');
+      await pressReset(page); await idle3d(page);
+      const f2 = await line(page);
+      assert.equal(f2.reset, null); assert.deepEqual([f2.v3d.x, f2.text.w], [f0.v3d.x, f0.text.w], what + ', full screen: the top line is as it was');
+    }
+    return page;
+  }],
+  ['Fix 1: keyboard: Tab from the 2D or 3D switch reaches Reset view in at most 2 presses; Enter resets and it stays in place, spent; a second or a held Enter does nothing; it goes when the focus leaves it', async (vp) => {
+    const page = await open3d(vp, { game: START });
+    for (const where of ['normal', 'full screen']) {
+      if (where === 'full screen') await enter(page);
+      const c0 = await cam(page), mid = await canvasMid(page, 0.6);
+      await ptr(page, 'mouse', [mid, [mid[0] + 50, mid[1] - 20]]);
+      await page.locator('#v3dBtn').focus();
+      let n = 0; while (n < 2 && !(await reset(page)).focus) { await page.keyboard.press('Tab'); n++; }
+      let r = await reset(page);
+      assert.equal(r.focus, true, where + ': Tab from the switch reaches Reset view in at most 2 presses');
+      const state = () => page.evaluate(() => ({ is3d: document.getElementById('board').classList.contains('is3d'), sw: document.getElementById('v3dBtn').textContent, fs: document.documentElement.dataset.fs || null, on: window.Board3D.isOn() }));
+      const s0 = await state();
+      await page.keyboard.press('Enter'); await idle3d(page);
+      camEq(await cam(page), c0, where + ': Enter puts the camera back');
+      r = await reset(page);
+      assert.deepEqual([r.on, r.focus, r.disabled], [true, true, 'true'], where + ': it stays where it is, with the focus, spent (aria-disabled), so the focus lands on nothing else');
+      if (where === 'normal') await shot(page, 'fix1-reset-spent');
+      // a second Enter, and a held one, do nothing: still the 3D board, still in or out of full screen
+      await page.keyboard.press('Enter'); await page.keyboard.down('Enter'); await page.keyboard.down('Enter'); await page.keyboard.down('Enter'); await page.keyboard.up('Enter'); await page.keyboard.press('Space');
+      await page.waitForTimeout(150);
+      assert.deepEqual(await state(), s0, where + ': a second or held Enter does not switch to the flat board and does not enter or leave full screen');
+      camEq(await cam(page), c0, where + ': the camera stays at the start');
+      // a new turn brings it back to life, with the focus still on it; Enter resets again
+      await ptr(page, 'mouse', [mid, [mid[0] - 40, mid[1]]]);
+      r = await reset(page); assert.deepEqual([r.on, r.focus, r.disabled], [true, true, null], where + ': after a new turn it is live again');
+      await page.keyboard.press('Enter'); await idle3d(page);
+      camEq(await cam(page), c0, where + ': Enter resets again');
+      // the focus leaves: it goes
+      await page.keyboard.press('Shift+Tab');
+      r = await reset(page);
+      assert.deepEqual([r.on, r.disabled], [false, null], where + ': when the focus leaves it, it hides');
+      assert.equal(await page.evaluate(() => document.activeElement && document.activeElement.id), 'v3dBtn', where + ': Shift+Tab goes back to the switch');
+      assert.deepEqual(await state(), s0);
+    }
+    return page;
+  }],
+  ['Fix 2: after a pinch, a finger left on the board does nothing until all fingers are up (real touches)', async (vp) => {
+    const page = await open3d(vp, { game: START, touch: true });
+    const cdp = await page.context().newCDPSession(page);
+    // touchStart and touchMove list the fingers that are down; touchEnd lists the fingers that lift (none: all of them). The
+    // browser hands touch moves to the page with the next frame, so each step waits for two frames.
+    const T = async (type, pts) => { await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y, id]) => ({ x: Math.round(x), y: Math.round(y), id })) }); await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); };
+    for (const where of ['normal', 'full screen']) {
+      if (where === 'full screen') await enter(page);
+      const [x, y] = await canvasMid(page, 0.6), c0 = await cam(page), view = (c) => [c.az, c.pol, c.zoom];
+      await T('touchStart', [[x - 40, y, 1]]); await T('touchStart', [[x - 40, y, 1], [x + 40, y, 2]]);
+      await T('touchMove', [[x - 40, y, 1], [x + 70, y, 2]]);
+      const c1 = await cam(page);
+      assert.ok(c1.zoom < 0.8 && c1.az === c0.az && c1.pol === c0.pol, where + ': the pinch zooms in and does not turn: ' + JSON.stringify(view(c1)));
+      await T('touchEnd', [[x + 70, y, 2]]); // the second finger lifts, the first stays
+      assert.deepEqual(view(await cam(page)), view(c1), where + ': one finger lifts: nothing changes');
+      await T('touchMove', [[x - 37, y, 1]]);
+      assert.deepEqual(view(await cam(page)), view(c1), where + ': the finger that stayed moves 3px: nothing changes');
+      await T('touchMove', [[x - 10, y + 14, 1]]); await T('touchMove', [[x - 10, y + 30, 1]]);
+      assert.deepEqual(view(await cam(page)), view(c1), where + ': it moves 30px: the board does not turn');
+      await T('touchEnd', []);
+      assert.deepEqual(view(await cam(page)), view(c1)); assert.equal(await st(page, 'sel'), null, where + ': and it picks nothing');
+      // with all fingers up, one finger turns the board as always
+      await T('touchStart', [[x, y, 1]]); await T('touchMove', [[x + 20, y, 1]]); await T('touchMove', [[x + 40, y, 1]]); await T('touchEnd', []);
+      const c2 = await cam(page);
+      assert.ok(c2.az < c1.az - 0.1 && c2.zoom === c1.zoom, where + ': a new finger turns the board: ' + JSON.stringify(view(c2)));
+      await pressReset(page); await idle3d(page); camEq(await cam(page), c0, where + ': Reset view');
+    }
+    return page;
+  }],
+  ['Fix 3: Reset view and the pointer: a press ends the glide at once and picks the square that was pressed; two fingers put down in the glide leave the truth; a reset in the middle of a drag wins without a snap back', async (vp) => {
+    const page = await open3d(vp, { game: START });
+    for (const where of ['normal', 'full screen']) {
+      if (where === 'full screen') await enter(page);
+      const c0 = await cam(page), mid = await canvasMid(page, 0.6), e2 = await scr(page, 'e2');
+      const tapAfterReset = ([x, y]) => { document.getElementById('resetView').click(); const cv = document.querySelector('.b3dcanvas'), o = { bubbles: true, cancelable: true, pointerId: 31, pointerType: 'mouse', isPrimary: true, clientX: x, clientY: y, button: 0 }; cv.dispatchEvent(new PointerEvent('pointerdown', Object.assign({ buttons: 1 }, o))); cv.dispatchEvent(new PointerEvent('pointerup', o)); const D = window.Board3D.debug; return { sel: window.__coach.st.sel, idle: D.idle(), cam: D.cam(), turned: window.Board3D.isTurned() }; };
+      // 3a: in the same step as Reset view
+      await ptr(page, 'mouse', [mid, [mid[0] + 80, mid[1] - 30]]);
+      let r = await page.evaluate(tapAfterReset, [e2.x, e2.y]);
+      assert.equal(r.sel, 'e2', where + ': a tap right after Reset view picks the square under it in the view the board comes back to');
+      assert.deepEqual([r.idle, r.turned], [true, false], where + ': the glide ended with the press');
+      camEq(r.cam, c0, where + ': the camera is at the start');
+      await page.evaluate(() => window.Board3D.debug.tap('a5'));
+      // 3a: 100ms into the glide (the reviewer's case), with a real mouse
+      await ptr(page, 'mouse', [mid, [mid[0] + 80, mid[1] - 30]]);
+      await pressReset(page); await page.waitForTimeout(100);
+      await page.mouse.click(e2.x, e2.y);
+      assert.equal(await st(page, 'sel'), 'e2', where + ': a tap 100ms after Reset view picks e2');
+      camEq(await cam(page), c0, where + ': and the camera is at the start');
+      assert.equal((await reset(page)).on, false);
+      await page.evaluate(() => window.Board3D.debug.tap('a5'));
+      // 3b: two fingers down during the glide, lifted without moving: what the app shows is what is true
+      await ptr(page, 'mouse', [mid, [mid[0] + 80, mid[1] - 30]]);
+      r = await page.evaluate(([x, y]) => { document.getElementById('resetView').click(); const cv = document.querySelector('.b3dcanvas'), ev = (n, id, px) => cv.dispatchEvent(new PointerEvent(n, { bubbles: true, pointerId: id, pointerType: 'touch', clientX: px, clientY: y })); ev('pointerdown', 41, x - 30); ev('pointerdown', 42, x + 30); ev('pointerup', 42, x + 30); ev('pointerup', 41, x - 30); return { turned: window.Board3D.isTurned(), shown: !document.getElementById('resetView').hidden, cam: window.Board3D.debug.cam() }; }, mid);
+      assert.equal(r.turned, r.shown, where + ': Reset view shows exactly when the view is turned (turned ' + r.turned + ', shown ' + r.shown + ')');
+      assert.equal(r.turned, false, where + ': the press ended the glide at the start'); camEq(r.cam, c0, where + ': two fingers in the glide: the camera is at the start');
+      await idle3d(page); assert.equal(await st(page, 'sel'), null);
+      // 3c: Reset view from the keyboard while the mouse is turning the board: the turn goes on from the start
+      await ptr(page, 'mouse', [mid, [mid[0] + 40, mid[1]]], { id: 51, hold: true });
+      assert.ok(Math.abs((await cam(page)).az - (c0.az - 0.32)) < 1e-9);
+      await page.locator('#resetView').focus(); await page.keyboard.press('Enter');
+      let c = await cam(page);
+      assert.deepEqual([c.az, c.zoom, c.turned], [0, 1, false], where + ': Reset view in the middle of a drag jumps to the start'); assert.ok(Math.abs(c.pol - c0.pol) < 1e-12);
+      await page.evaluate(([x, y]) => document.querySelector('.b3dcanvas').dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerId: 51, pointerType: 'mouse', clientX: x, clientY: y, buttons: 1 })), [mid[0] + 41, mid[1]]);
+      c = await cam(page);
+      assert.ok(Math.abs(c.az - (c0.az - 0.008)) < 1e-9 && Math.abs(c.pol - c0.pol) < 1e-9, where + ': the next move of the mouse turns from the start, no snap back: ' + JSON.stringify([c.az, c.pol]));
+      await page.evaluate(([x, y]) => document.querySelector('.b3dcanvas').dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 51, pointerType: 'mouse', clientX: x, clientY: y })), [mid[0] + 41, mid[1]]);
+      assert.equal(await st(page, 'sel'), null, 'the drag picks nothing');
+      await page.evaluate(() => { document.activeElement.blur(); window.Board3D.resetView(); }); await idle3d(page);
+      camEq(await cam(page), c0, where + ': back at the start'); assert.equal((await reset(page)).on, false);
+    }
+    return page;
+  }],
+  ['Fix 4: a wheel notch in and one out is the start again: zoom snaps to 1 and Reset view is hidden', async (vp) => {
+    const page = await open3d(vp, { game: START });
+    const c0 = await cam(page), mid = await canvasMid(page, 0.6);
+    await wheel(page, mid, -100);
+    let c = await cam(page); assert.ok(Math.abs(c.zoom - 0.93) < 1e-9); assert.equal((await reset(page)).on, true, 'a notch in: Reset view shows');
+    await wheel(page, mid, 100);
+    c = await cam(page);
+    assert.equal(c.zoom, 1, 'a notch in and a notch out: the zoom is exactly 1 again (was 1.0044)');
+    assert.equal(c.turned, false); assert.equal((await reset(page)).on, false, 'and Reset view is hidden');
+    camEq(c, c0, 'the camera is the start camera');
+    // the other way round, and a pinch that ends within a hundredth of the start
+    await wheel(page, mid, 100); await wheel(page, mid, -100);
+    assert.equal((await cam(page)).zoom, 1, 'a notch out and a notch in'); assert.equal((await reset(page)).on, false);
+    await ptr(page, 'touch', [[mid[0] - 50, mid[1]]], { id: 11, hold: true }); await ptr(page, 'touch', [[mid[0] + 50, mid[1]]], { id: 12, hold: true });
+    await page.evaluate(([x, y]) => { const cv = document.querySelector('.b3dcanvas'), ev = (n, id, px) => cv.dispatchEvent(new PointerEvent(n, { bubbles: true, pointerId: id, pointerType: 'touch', clientX: px, clientY: y })); ev('pointermove', 12, x + 80); ev('pointermove', 12, x + 50.6); ev('pointerup', 12, x + 50.6); ev('pointerup', 11, x - 50); }, mid);
+    assert.equal((await cam(page)).zoom, 1, 'a pinch out and back to within a hundredth: 1'); assert.equal((await reset(page)).on, false);
+    // a real zoom still zooms
+    await wheel(page, mid, 100, 2); assert.ok(Math.abs((await cam(page)).zoom - 1.1664) < 1e-9); assert.equal((await reset(page)).on, true);
+    return page;
+  }],
+  ['Fix 5a: the gesture line’s 5 seconds start when the board has drawn a frame with the line up, not before (a slow phone)', async (vp) => {
+    // frames can be held back, as on a phone that is busy building the 3D board
+    const hold = [() => { const real = window.requestAnimationFrame.bind(window); let q = [], n = 0; window.__hold = false; window.requestAnimationFrame = (cb) => { if (!window.__hold) return real(cb); q.push(cb); return 900000 + (++n); }; window.__release = () => { window.__hold = false; const a = q; q = []; a.forEach((cb) => real(cb)); }; }, null];
+    const page = await newPage(vp, club(), { game: START, tab: 'play', set: 'ramayana', init: hold });
+    await openGame(page, vp);
+    await page.evaluate(() => { window.__hold = true; document.getElementById('v3dBtn').click(); });
+    await page.waitForFunction((t) => [...document.querySelectorAll('.b3d *')].some((x) => !x.children.length && x.textContent.trim() === t && x.getClientRects().length), WORDS.hint, { polling: 100, timeout: 30000 });
+    const t0 = Date.now();
+    await page.waitForTimeout(2500); // the line is up, the board has not been drawn yet
+    await page.evaluate(() => window.__release());
+    const t1 = Date.now();
+    await page.waitForTimeout(Math.max(0, t0 + 6000 - Date.now()));
+    assert.ok(await hint(page), 'six seconds after the line went up and ' + (Date.now() - t1) + 'ms after the first frame: still there');
+    assert.equal(await page.evaluate((k) => localStorage.getItem(k), KHINT), null, 'not marked yet');
+    await page.waitForFunction((k) => localStorage.getItem(k) === 'true', KHINT, { timeout: 5000 });
+    const took = Date.now() - t1;
+    assert.ok(took >= 4200 && took <= 7000, 'it goes 5 seconds after the first frame: ' + took + 'ms');
+    assert.equal(await hint(page), null);
+    notes.push(vp.width + ': gesture line: frames held for ' + (t1 - t0) + 'ms; the line went ' + took + 'ms after the first frame');
+    return page;
+  }],
+  ['Fix 5b: a sheet over the board, or the page in the background, before the gesture line has gone: not seen; it is taken down unsaved and shows again when the board is back', async (vp) => {
+    const page = await newPage(vp, club(), { game: START, tab: 'play', set: 'ramayana', v3d: true });
+    await openGame(page, vp); await wait3d(page);
+    const shown = () => page.waitForFunction((t) => [...document.querySelectorAll('.b3d *')].some((x) => !x.children.length && x.textContent.trim() === t && x.getClientRects().length), WORDS.hint, { timeout: 3000 });
+    const key = () => page.evaluate((k) => localStorage.getItem(k), KHINT);
+    await shown();
+    // Settings opens over the board
+    await page.evaluate(() => window.__coach.openSettings());
+    assert.equal(await hint(page), null, 'under the Settings sheet the line is taken down');
+    assert.equal(await live(page), 0, 'and out of the live region');
+    await page.waitForTimeout(5600);
+    assert.equal(await key(), null, 'more than 5 seconds under the sheet: not marked as seen');
+    await page.evaluate(() => document.querySelector('#settingsSheet [data-act="settingsclose"]').click());
+    await shown();
+    // the page goes to the background a second later, for longer than the line's 5 seconds
+    await page.waitForTimeout(1000);
+    await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); document.dispatchEvent(new Event('visibilitychange')); });
+    assert.equal(await hint(page), null, 'in the background the line is taken down');
+    await page.waitForTimeout(4700);
+    assert.equal(await key(), null, 'not marked as seen in the background');
+    await page.evaluate(() => { delete document.hidden; delete document.visibilityState; document.dispatchEvent(new Event('visibilitychange')); });
+    await shown();
+    assert.equal(await key(), null);
+    // under the sheet once more and back: it shows again each time until it has really been seen
+    await page.evaluate(() => window.__coach.openSettings()); assert.equal(await hint(page), null);
+    await page.evaluate(() => document.querySelector('#settingsSheet [data-act="settingsclose"]').click()); await shown();
+    // on screen at last: the first turn takes it away for good
+    const mid = await canvasMid(page);
+    await ptr(page, 'mouse', [mid, [mid[0] + 40, mid[1]]]);
+    assert.equal(await hint(page), null); assert.equal(await key(), 'true', 'seen: marked on the device');
+    await page.evaluate(() => window.__coach.openSettings()); await page.evaluate(() => document.querySelector('#settingsSheet [data-act="settingsclose"]').click());
+    await page.waitForTimeout(300); assert.equal(await hint(page), null, 'and it never comes back');
     return page;
   }],
   // ---------- the layout around the picture (FS-D24, FS1's rules still hold with the new parts) ----------

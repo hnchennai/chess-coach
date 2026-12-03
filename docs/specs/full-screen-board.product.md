@@ -38,8 +38,8 @@ Every player, on phone, tablet and desktop. Most of all children playing a theme
 | FS-D11 | The bubble shows Rani's whole message (not cut to two lines). Tapping it hides it; it comes back with the next new message. Rani's picture stays on screen; tapping it shows the message again. The name line for a tapped themed piece shows in the same place | Suresh, 2026-12-03 |
 | FS-D12 | Sideways phones and wide screens: the board takes the full height under the top line; the buttons and the bubble sit beside the board | Suresh, 2026-12-03 |
 | FS-D13 | Sheets and dialogs (Settings from elsewhere, promotion, Resign, level offers) open over full screen as today | Suresh, 2026-12-03 |
-| FS-D14 | 3D in full screen uses its own camera fit: the board fills the width and the camera looks from higher up, so the far rows are taller. Suresh approves screenshots at 360, 412, sideways and 1280 before the PR opens. The normal 3D box keeps today's camera | Suresh, 2026-12-03 |
-| FS-D15 | Reset view: a small button in the corner of the 3D picture, shown only after the player has turned or zoomed. It puts the camera back. Normal and full screen | Suresh, 2026-12-03 |
+| FS-D14 | 3D in full screen uses its own camera fit: the board fills the width and the camera looks from higher up, so the far rows are taller. Suresh approves screenshots at 360, 412, sideways and 1280 before the PR opens. The normal 3D box keeps today's camera. On sideways, wide and short screens the board is fitted to 96 percent of the picture's width so no crown and no letter under the near row is cut | Suresh, 2026-12-03; screenshots approved 2026-12-03 |
+| FS-D15 | Reset view: an icon button beside the 2D or 3D switch, in the line above the board and in the full screen top line, shown only after the player has turned or zoomed the 3D board. It puts the camera back. Spoken label and tooltip "Reset view". It is not on the picture: no corner of the picture is free of squares at every size | Suresh, 2026-12-03 |
 | FS-D16 | Touch taps in 3D: a finger may slide up to 14 px and still count as a tap (7 px today). The mouse keeps 7 px | Suresh, 2026-12-03 |
 | FS-D17 | The first time a player opens the 3D board, one line shows on it: "Drag to turn. Pinch to zoom." It goes after the first drag or 5 seconds and never shows again | Suresh, 2026-12-03 |
 | FS-D18 | With reduce motion on, 3D pieces move at once: no hop, grow, drop or flip sweep | Suresh, 2026-12-03 |
@@ -49,13 +49,18 @@ Every player, on phone, tablet and desktop. Most of all children playing a theme
 | FS-D22 | Full screen also closes when a set, a drill, a lesson or a friend game ends, and when a lesson game's goal is decided. It stays open on the last move of a finished game's review; that card waits until the player exits | Decided by Claude from FS-D4, FS-D6 and FS-D7; told to Suresh |
 | FS-D23 | After a puzzle the bottom row shows Try again beside Next when the card under the board would | Decided by Claude from FS-D10; told to Suresh |
 | FS-D24 | In 3D on an upright phone the bubble sits under the 3D picture, never over it | Decided by Claude (review finding); told to Suresh |
+| FS-D25 | The gesture line also goes away on the first zoom, not only the first drag. It counts as seen only when it has gone by a turn, a zoom or the 5 seconds with the board on screen; a board closed or covered sooner shows it again. Players who already use 3D see it once after the update | Decided by Claude; told to Suresh |
+| FS-D26 | A finger's or pen's tap picks the square that was pressed, even if it slides up to 14 px. A turn starts from the last point that was still a tap, so the board does not jump | Decided by Claude; told to Suresh |
+| FS-D27 | The player's turn and zoom stay when the board goes into or out of full screen | Decided by Claude; told to Suresh |
+| FS-D28 | Reset view glides back in about a third of a second; with reduce motion it jumps. A press on the board ends the glide at once | Decided by Claude; told to Suresh |
+| FS-D29 | After a pinch, a finger left on the board does nothing until all fingers are lifted | Decided by Claude; told to Suresh |
 
 ## New wording (all of it)
 | Where | Text |
 |---|---|
 | Button above the board | Full screen |
 | Top line, left | Exit full screen |
-| 3D picture, after turning | Reset view |
+| Beside the 2D or 3D switch, after turning (spoken label and tooltip) | Reset view |
 | 3D picture, first time | Drag to turn. Pinch to zoom. |
 | Spoken on entering | Full screen board, followed by the activity's name |
 | Rani's picture, spoken | Show message / Hide message |
@@ -91,7 +96,7 @@ FS2
 11. 3D full screen at 360 by 800: the board on screen is at least 300 px tall (256 today) and no far square is under 30 px tall. Tags are at least 16 px. The tag margin rule holds at 360, 412, sideways and 1280.
 12. The normal 3D box draws the same picture as before for every set.
 13. A touch that slides up to 14 px picks the square; more turns the board. A mouse press keeps 7 px.
-14. Reset view shows only after a turn or zoom, puts the camera back, then hides. It is at least 44 px and has a spoken label.
+14. Reset view shows only after a turn or zoom, puts the camera back, then hides. It is at least 44 px, has a spoken label, and never lies over the board.
 15. The gesture line shows once per device, on the first 3D board, and never again after the first drag or 5 seconds.
 16. With reduce motion on, a 3D move is complete in the next frame.
 17. 3D frame time in full screen is within 10 percent of the normal box on the test phone size.
@@ -104,3 +109,4 @@ Hiding the phone's own bars. Dragging pieces in 3D. Panning a zoomed 3D board. C
 - A taller 3D box alone does not enlarge the board: verified by a page experiment in the UX review.
 - No ad banner shows during an activity today (A-D3), so full screen changes nothing for ads. Verified in the ads spec.
 - The line above the board has less room with the new button: the level tag shortens with an ellipsis and hides while thinking shows. Told to Suresh.
+- In full screen the numbers at the sides of the 3D board are partly cut on phones; the letters under the near row are whole. Told to Suresh with the screenshots.

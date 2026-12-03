@@ -867,6 +867,79 @@ header h1 { margin-right: auto; } /* the gear stays right when the engine pill i
   html[data-scr] .tabs { left: calc(var(--bs) + 12px + max(16px, env(safe-area-inset-left))); border-left-width: 1px; border-top-left-radius: 10px; }
 }
 .adpad { height: 0; }
+/* ---------- FS1: the full screen board (docs/specs/full-screen-board.product.md, FS-D1 to FS-D13). ----------
+   The Full screen button sits in the line above the board, beside the 3D view button (FS-D5): an icon with a spoken label and
+   a 44px tap target at every width. Its box reaches into the row's gap and the page's side padding, so the line gives up only
+   the icon's own 22px and keeps its height. Up to 400px wide the opponent's level tag makes room for "thinking" (the line was
+   full already), so the row never grows and the board never moves while the engine thinks. */
+.fsb { appearance: none; border: 0; background: none; color: var(--ink); width: 44px; height: 44px; margin: -6px -12px -6px -10px; padding: 0; border-radius: 10px; display: grid; place-items: center; cursor: pointer; flex: none; }
+.fsb:hover { color: var(--accent); }
+.fsb:focus-visible { outline: 3px solid var(--accent); outline-offset: -4px; }
+#fullExit, .fstext { display: none; }
+html:not([data-fs]) #fullNext, html:not([data-fs]) #fullRetry { display: none; }
+@media (max-width: 400px) { .who .tag.thk { display: none; } }
+/* Full screen: html[data-fs] (app.js FULL SCREEN). The board column is a fixed layer over the page, under the sheets, the
+   level check, Rani's notes, a dragged piece and a move tip. Only four things are in it (criterion 2): the top line, the
+   board, the bubble (Rani's whole message, or the name line in its place) and the bottom row (the activity's own buttons, the
+   same elements as outside full screen). Everything else is hidden and the page cannot scroll. Nothing moves in the DOM, and
+   the 3D canvas is only resized.
+   Upright (FS-D8 to FS-D11): a column. The flat board is as wide as the screen (--fsb; on a very short upright window it gives
+   way so the bubble and the buttons keep their room), one third of the free height above it and two thirds below, where the
+   bubble stands on the bottom row. The bubble lies in that free space only (its height is capped to it and it scrolls inside
+   if a message is longer), so it never covers a square and the board never moves when a message comes or goes. The 3D picture
+   takes the whole space between the top line and the bottom row; the bubble lies over its lower edge.
+   Sideways and wide (FS-D12, landscape): the board's side is the height under the top line; the bubble and the buttons are a
+   column beside it (up to 560px wide; wider screens centre the pair). */
+html[data-fs], html[data-fs] body { overflow: hidden; }
+html[data-fs] header, html[data-fs] .actbar, html[data-fs] .side, html[data-fs] #slotStrip, html[data-fs] .modebar, html[data-fs] #evalbar, html[data-fs] #gameEnd, html[data-fs] #reviewEnd, html[data-fs] .sync, html[data-fs] #adPad,
+html[data-fs] #fullBtn, html[data-fs] .boardcol > .player > .who, html[data-fs] .boardcol > .player > .caps { display: none; }
+html[data-fs] .boardcol { position: fixed; inset: 0; z-index: 46; background: var(--bg); display: grid; gap: 0; box-sizing: border-box; padding: 0 0 calc(4px + env(safe-area-inset-bottom));
+  grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto minmax(0, 2fr) auto;
+  --fsb: min(100vw - env(safe-area-inset-left) - env(safe-area-inset-right), 100dvh - 204px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+/* the top line (FS-D8): 48px under the safe area */
+html[data-fs] #fullTop { grid-row: 1; grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; box-sizing: border-box; height: calc(48px + env(safe-area-inset-top)); min-height: 0; padding: env(safe-area-inset-top) max(8px, env(safe-area-inset-right)) 0 max(8px, env(safe-area-inset-left)); border-bottom: 1px solid var(--line); }
+html[data-fs] #fullExit { display: grid; grid-column: 1; grid-row: 1; }
+html[data-fs] .fstext { display: flex; grid-column: 2; grid-row: 1; flex-direction: column; justify-content: center; min-width: 0; line-height: 1.25; border-radius: 6px; }
+.fstext .fsl { display: flex; align-items: baseline; gap: 8px; min-width: 0; white-space: nowrap; }
+.fstext b { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 15px; font-weight: 600; }
+.fstext .thinking { flex: none; }
+.fstext #fullPlace { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 13px; color: var(--muted); }
+.fstext:focus { outline: none; }
+.fstext:focus-visible { outline: 3px solid var(--accent); outline-offset: -1px; }
+html[data-fs] #v3dBtn { grid-column: 3; grid-row: 1; }
+html[data-fs] #pvTag { position: static; grid-column: 2; grid-row: 1; align-self: stretch; margin: 4px 0; } /* a move preview's label lies over the place text only */
+/* the board */
+html[data-fs] .boardrow { display: contents; }
+html[data-fs] .boardrow > .board { grid-row: 3; grid-column: 1; position: relative; inset: auto; z-index: auto; flex: none; justify-self: center; width: var(--fsb); height: var(--fsb); max-width: none; aspect-ratio: auto; margin: 0; border-radius: 0; box-shadow: none; }
+html[data-fs] .boardrow > .board.is3d { grid-row: 2 / 5; justify-self: stretch; align-self: stretch; width: auto; height: auto; }
+/* the bubble (FS-D11): the coach strip, whole; a tap hides it until the next new message (.away); the name line stands in its place (.named) */
+html[data-fs] .coachstrip { display: none; }
+html[data-fs] .coachstrip:not(:empty) { grid-row: 4; grid-column: 1; align-self: end; position: relative; z-index: 4; box-sizing: border-box; display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 10px; align-items: center; max-height: 100%; overflow-y: auto; margin: 0; padding: 8px max(10px, env(safe-area-inset-right)) 4px max(10px, env(safe-area-inset-left)); cursor: pointer; }
+html[data-fs] .coachstrip.away, html[data-fs] .coachstrip.named { display: none; }
+html[data-fs] .coachstrip .bub { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; font-size: 14px; line-height: 1.4; }
+html[data-fs] .coachstrip .bub::before { content: ""; position: absolute; left: -7px; top: 50%; margin-top: -6px; border: 6px solid transparent; border-right-color: var(--line); border-left: 0; }
+html[data-fs] .coachstrip .bub b { display: block; font-size: 14px; }
+html[data-fs] .coachstrip .bub > span { color: var(--muted); display: block; -webkit-line-clamp: unset; overflow: visible; }
+html[data-fs] .pbot { grid-row: 4; grid-column: 1; align-self: end; position: relative; z-index: 5; display: block; min-height: 0; padding: 0 max(10px, env(safe-area-inset-right)) 4px max(10px, env(safe-area-inset-left)); pointer-events: none; }
+html[data-fs] .pbot .pname { position: static; min-height: 40px; padding: 6px 12px; font-size: 13.5px; }
+/* the bottom row (FS-D10): one row, no wrap at 360px (criterion 4); every button 44px high */
+html[data-fs] #playControls, html[data-fs] #navControls, html[data-fs] #quizControls, html[data-fs] #friendBar { grid-row: 5; grid-column: 1; margin: 0; padding: 4px max(8px, env(safe-area-inset-right)) 4px max(8px, env(safe-area-inset-left)); }
+html[data-fs] .boardcol > .controls { flex-wrap: nowrap; gap: 6px; }
+html[data-fs] .boardcol .controls .btn { flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 8px 6px; white-space: nowrap; }
+html[data-fs] .boardcol .controls .btn.big { padding: 10px 12px; }
+html[data-fs] #navFirst, html[data-fs] #navLast { flex: 0 1 48px; min-width: 44px; }
+html[data-fs] #navPos { display: none; } /* the top line says the same place */
+html[data-fs] #friendBar .fg-msg { margin: 0 0 4px; }
+html[data-fs] #friendBar .controls { gap: 6px; } /* it wraps only for the Resign question's own line */
+@media (orientation: landscape) {
+  html[data-fs] .boardcol { padding-bottom: env(safe-area-inset-bottom); grid-template-columns: minmax(0, 1fr) auto minmax(0, 560px) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto;
+    --fsb: min(100dvh - 48px - env(safe-area-inset-top) - env(safe-area-inset-bottom), 100vw - 260px - env(safe-area-inset-left) - env(safe-area-inset-right)); }
+  html[data-fs] .boardrow > .board, html[data-fs] .boardrow > .board.is3d { grid-column: 2; grid-row: 2 / 4; justify-self: start; align-self: start; width: var(--fsb); height: var(--fsb); margin-left: env(safe-area-inset-left); }
+  html[data-fs] .coachstrip:not(:empty), html[data-fs] .pbot { grid-column: 3; grid-row: 2; }
+  html[data-fs] #playControls, html[data-fs] #navControls, html[data-fs] #quizControls, html[data-fs] #friendBar { grid-column: 3; grid-row: 3; padding-left: 10px; padding-bottom: 8px; }
+  html[data-fs] .boardcol > .controls { flex-wrap: wrap; }
+  html[data-fs] .coachstrip:not(:empty), html[data-fs] .pbot { padding-left: 10px; padding-bottom: 8px; }
+}
 /* ---------- G3 (G-D43, G-D44): on a touch screen every button, chip, row, picker, switch and tab is at least 44px high, and an
    icon-only button 44px wide too. Mouse screens (pointer: fine) keep today's sizes: nothing here applies to them. Last in the
    file on purpose, so no later rule of the same weight can undo it (lesson L24). The move list (.san), the move chips inside
@@ -898,11 +971,17 @@ header h1 { margin-right: auto; } /* the gear stays right when the engine pill i
         <div class="modeinfo"><span class="modetag" id="modeTag">Puzzle</span><span id="modeText"></span></div>
         <button class="btn sm" id="modeExit" type="button">Close</button>
       </div>
-      <div class="player">
+      <!-- FS1 (FS-D5, FS-D8): the line above the board holds the Full screen button, beside the 3D view button. In full screen
+           (html[data-fs], app.js FULL SCREEN) this same line is the top line: Exit full screen at the left, the activity's name
+           and place in the middle (the Close bar's words, with "thinking"), the 2D or 3D switch at the right. -->
+      <div class="player" id="fullTop">
         <div class="pvtag" id="pvTag" role="status" hidden></div>
+        <button class="iconbtn" id="fullExit" type="button" data-act="fsexit" aria-label="Exit full screen" title="Exit full screen"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 V9 H4 M20 9 H15 V4 M15 20 V15 H20 M4 15 H9 V20"/></svg></button>
+        <div class="fstext" id="fullText" tabindex="-1" role="group"><span class="fsl"><b id="fullName"></b><span class="thinking" id="fullThink" hidden>thinking…</span></span><span class="fsl" id="fullPlace"></span></div>
         <div class="who"><span class="swatch" id="oppSwatch"></span><span id="oppName">Engine</span> <span class="tag" id="oppLevel"></span> <span class="thinking" id="thinking" hidden>thinking…</span></div>
         <div class="caps" id="oppCaps"></div>
         <button class="v3d" id="v3dBtn" type="button" aria-pressed="false" title="Switch between the flat board and the 3D board">3D view</button>
+        <button class="fsb" id="fullBtn" type="button" data-act="fsenter" aria-label="Full screen" title="Full screen"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9 V4 H9 M15 4 H20 V9 M20 15 V20 H15 M9 20 H4 V15"/></svg></button>
       </div>
       <div class="boardrow">
         <div class="evalbar" id="evalbar" title="Who is better"><div class="fill" id="evalfill"></div><div class="evalnum" id="evalnum">0.0</div></div>
@@ -912,8 +991,9 @@ header h1 { margin-right: auto; } /* the gear stays right when the engine pill i
         </div>
       </div>
       <div class="coachstrip" id="coachStrip" aria-live="polite"></div>
-      <div class="player">
-        <!-- G1 (G-D14): the name line for a tapped themed piece. It lies over this row, so nothing under the board moves. -->
+      <div class="player pbot">
+        <!-- G1 (G-D14): the name line for a tapped themed piece. It lies over this row, so nothing under the board moves.
+             FS1 (FS-D11): in full screen it shows in the bubble's place. -->
         <div class="pname" id="pieceLine" role="status" hidden></div>
         <div class="who"><span class="swatch" id="youSwatch"></span>You</div>
         <div class="caps" id="youCaps"></div>
@@ -925,6 +1005,9 @@ header h1 { margin-right: auto; } /* the gear stays right when the engine pill i
         <button class="btn" id="undoBtn" type="button">Take back</button>
         <button class="btn" id="reviewBtn" type="button">Review</button>
         <button class="btn" id="flipBtn" type="button">Flip</button>
+        <!-- FS1 (FS-D10): in full screen the set's card is hidden, so its Next and Try again show in this row (the same actions) -->
+        <button class="btn" id="fullRetry" type="button" data-act="retry" hidden>Try again</button>
+        <button class="btn primary" id="fullNext" type="button" data-act="next" hidden>Next ›</button>
       </div>
       <!-- FC4: the friend board's controls (app.js FRIENDS GLUE): Offer draw, Resign (it asks first), a friend's draw offer, Name your friend -->
       <div class="fgbar" id="friendBar" hidden></div>
@@ -1078,6 +1161,8 @@ header h1 { margin-right: auto; } /* the gear stays right when the engine pill i
   <div class="tipslot slotstrip" id="slotStrip" hidden></div>
   <!-- An end card that appears is read out here (title and lines), politely -->
   <div class="sr" id="endLive" aria-live="polite"></div>
+  <!-- FS1 (criterion 6): entering full screen is read out here -->
+  <div class="sr" id="fullLive" aria-live="polite"></div>
   <!-- F3b (A-D14): the page's bottom padding while the ad banner is on screen (the banner itself is a native strip, not in the page) -->
   <div class="adpad" id="adPad" aria-hidden="true" hidden></div>
 </div>

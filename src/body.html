@@ -19,11 +19,17 @@
         <div class="modeinfo"><span class="modetag" id="modeTag">Puzzle</span><span id="modeText"></span></div>
         <button class="btn sm" id="modeExit" type="button">Close</button>
       </div>
-      <div class="player">
+      <!-- FS1 (FS-D5, FS-D8): the line above the board holds the Full screen button, beside the 3D view button. In full screen
+           (html[data-fs], app.js FULL SCREEN) this same line is the top line: Exit full screen at the left, the activity's name
+           and place in the middle (the Close bar's words, with "thinking"), the 2D or 3D switch at the right. -->
+      <div class="player" id="fullTop">
         <div class="pvtag" id="pvTag" role="status" hidden></div>
+        <button class="iconbtn" id="fullExit" type="button" data-act="fsexit" aria-label="Exit full screen" title="Exit full screen"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 V9 H4 M20 9 H15 V4 M15 20 V15 H20 M4 15 H9 V20"/></svg></button>
+        <div class="fstext" id="fullText" tabindex="-1" role="group"><span class="fsl"><b id="fullName"></b><span class="thinking" id="fullThink" hidden>thinking…</span></span><span class="fsl" id="fullPlace"></span></div>
         <div class="who"><span class="swatch" id="oppSwatch"></span><span id="oppName">Engine</span> <span class="tag" id="oppLevel"></span> <span class="thinking" id="thinking" hidden>thinking…</span></div>
         <div class="caps" id="oppCaps"></div>
         <button class="v3d" id="v3dBtn" type="button" aria-pressed="false" title="Switch between the flat board and the 3D board">3D view</button>
+        <button class="fsb" id="fullBtn" type="button" data-act="fsenter" aria-label="Full screen" title="Full screen"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9 V4 H9 M15 4 H20 V9 M20 15 V20 H15 M9 20 H4 V15"/></svg></button>
       </div>
       <div class="boardrow">
         <div class="evalbar" id="evalbar" title="Who is better"><div class="fill" id="evalfill"></div><div class="evalnum" id="evalnum">0.0</div></div>
@@ -33,8 +39,9 @@
         </div>
       </div>
       <div class="coachstrip" id="coachStrip" aria-live="polite"></div>
-      <div class="player">
-        <!-- G1 (G-D14): the name line for a tapped themed piece. It lies over this row, so nothing under the board moves. -->
+      <div class="player pbot">
+        <!-- G1 (G-D14): the name line for a tapped themed piece. It lies over this row, so nothing under the board moves.
+             FS1 (FS-D11): in full screen it shows in the bubble's place. -->
         <div class="pname" id="pieceLine" role="status" hidden></div>
         <div class="who"><span class="swatch" id="youSwatch"></span>You</div>
         <div class="caps" id="youCaps"></div>
@@ -46,6 +53,9 @@
         <button class="btn" id="undoBtn" type="button">Take back</button>
         <button class="btn" id="reviewBtn" type="button">Review</button>
         <button class="btn" id="flipBtn" type="button">Flip</button>
+        <!-- FS1 (FS-D10): in full screen the set's card is hidden, so its Next and Try again show in this row (the same actions) -->
+        <button class="btn" id="fullRetry" type="button" data-act="retry" hidden>Try again</button>
+        <button class="btn primary" id="fullNext" type="button" data-act="next" hidden>Next ›</button>
       </div>
       <!-- FC4: the friend board's controls (app.js FRIENDS GLUE): Offer draw, Resign (it asks first), a friend's draw offer, Name your friend -->
       <div class="fgbar" id="friendBar" hidden></div>
@@ -199,6 +209,8 @@
   <div class="tipslot slotstrip" id="slotStrip" hidden></div>
   <!-- An end card that appears is read out here (title and lines), politely -->
   <div class="sr" id="endLive" aria-live="polite"></div>
+  <!-- FS1 (criterion 6): entering full screen is read out here -->
+  <div class="sr" id="fullLive" aria-live="polite"></div>
   <!-- F3b (A-D14): the page's bottom padding while the ad banner is on screen (the banner itself is a native strip, not in the page) -->
   <div class="adpad" id="adPad" aria-hidden="true" hidden></div>
 </div>

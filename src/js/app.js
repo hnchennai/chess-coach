@@ -512,6 +512,7 @@
     if (st.mode === 'lesson') { $('navFirst').hidden = $('navLast').hidden = true; $('navPrev').disabled = st.ls.i === 0; $('navNext').textContent = st.ls.i === st.ls.unit.lesson.length - 1 ? 'Finish ✓' : 'Next ›'; $('navPos').textContent = (st.ls.i + 1) + ' / ' + st.ls.unit.lesson.length; }
     else { $('navFirst').hidden = $('navLast').hidden = false; $('navPrev').disabled = false; $('navNext').textContent = 'Next ›'; }
     if (st.fs || $('coachStrip').classList.contains('more')) fsFade(); /* FS1 fix 6: after the rows above are set, so the bubble's room is final */
+    hint3d(); /* FS2 (FS-D17): the gesture line, the first time a 3D board is on screen */
   }
   /* F-D28: Hint is the filled (main) button only while a game, puzzle or drill is in progress on its own tab. On Home, and
      when an end card or a decided lesson goal holds the screen's main button, it is a plain button. */
@@ -564,12 +565,57 @@
     var btn = $('v3dBtn'); btn.setAttribute('aria-pressed', String(v)); btn.textContent = v ? '2D view' : '3D view';
     $('board').classList.toggle('is3d', v);
     if (!v) { Board3D.disable(); if (b3host) b3host.hidden = true; render(); return; }
-    if (!b3host) { b3host = document.createElement('div'); b3host.className = 'b3d'; $('board').appendChild(b3host); }
+    if (!b3host) { b3host = document.createElement('div'); b3host.className = 'b3d'; $('board').appendChild(b3host); view3dParts(); }
     b3host.hidden = false; b3host.classList.add('loading');
-    /* onLost (G2a): the WebGL context was lost and did not come back: the flat board takes over, the saved choice stays */
-    Board3D.enable(b3host, { onTap: function (s) { press(s); }, onLost: function () { if (st.v3d) set3d(false, true); } }).then(function () { b3host.classList.remove('loading'); render(); })
+    fit3d(); /* FS2 (FS-D14): the picture is told which camera fit it is in before its first frame */
+    /* onLost (G2a): the WebGL context was lost and did not come back: the flat board takes over, the saved choice stays.
+       onView (FS2): the player turned or zoomed the board, or it is back at its start */
+    Board3D.enable(b3host, { onTap: function (s) { press(s); }, onLost: function () { if (st.v3d) set3d(false, true); }, onView: view3d }).then(function () { b3host.classList.remove('loading'); render(); })
       .catch(function (e) { b3host.classList.remove('loading'); set3d(false, true); btn.textContent = '3D unavailable'; btn.title = e && e.message ? e.message : 'Could not start the 3D board.'; });
     render();
+  }
+  /* ---------- FS2: 3D COMFORT (docs/specs/full-screen-board.product.md, FS-D14 to FS-D18). Two small parts lie on the 3D
+     picture, in the normal box and in full screen alike:
+     - Reset view (FS-D15): a button in the picture's top right corner, shown only while the player's own turn or zoom is on.
+       It puts the camera back to the start of the fit it is in, then hides.
+     - The gesture line (FS-D17): one line, the first time a 3D board is on screen on this device. It takes no taps. It goes
+       with the first turn or zoom, or after 5 seconds, and K3DHINT (on the device only, never in the profile) keeps it away
+       for good. A board that leaves the screen before that has not shown it yet: the next 3D board shows it again.
+     The camera fit (FS-D14) is told to the 3D board here (fit3d); tap slop (FS-D16) and reduce motion (FS-D18) are in board3d.js. ---------- */
+  var K3DHINT = 'suresh-chess-coach.hint3d', hintT = 0, hintOn = false, hintOver = lsGet(K3DHINT) === true, b3reset = null, b3hint = null;
+  /* All of FS2's words, in one place */
+  var V3D_COPY = { reset: 'Reset view', hint: 'Drag to turn. Pinch to zoom.' };
+  function view3dParts() {
+    b3reset = document.createElement('button'); b3reset.type = 'button'; b3reset.className = 'b3dreset'; b3reset.id = 'resetView'; b3reset.hidden = true;
+    var w = document.createElement('span'); w.textContent = V3D_COPY.reset; b3reset.appendChild(w);
+    b3reset.addEventListener('click', function () { Board3D.resetView(); });
+    b3hint = document.createElement('div'); b3hint.className = 'b3dhint'; b3hint.id = 'hint3d'; b3hint.setAttribute('aria-hidden', 'true'); b3hint.hidden = true; /* read out by #view3dLive */
+    b3host.appendChild(b3reset); b3host.appendChild(b3hint);
+  }
+  function fit3d() { if (window.Board3D && Board3D.setFit) Board3D.setFit(document.documentElement.dataset.fs === '1' ? 'full' : 'normal'); }
+  /* The 3D board says the player's turn or zoom is on (true) or the view is back at its start (false) */
+  function view3d(turned) {
+    if (b3reset) {
+      var had = document.activeElement === b3reset;
+      b3reset.hidden = !turned;
+      if (!turned && had) try { $('v3dBtn').focus({ preventScroll: true }); } catch (e) {} /* the focus never falls to the page */
+    }
+    if (turned) hintGone(true);
+  }
+  /* The gesture line follows what is on screen: called at the end of every render() */
+  function hint3d() {
+    if (!b3hint) return;
+    var up = !!(st.v3d && window.Board3D && Board3D.isOn() && !b3host.hidden && !b3host.classList.contains('loading') && b3host.getClientRects().length);
+    if (up && !hintOn && !hintOver) {
+      hintOn = true; b3hint.textContent = V3D_COPY.hint; b3hint.hidden = false;
+      var live = $('view3dLive'); live.textContent = ''; setTimeout(function () { if (hintOn) live.textContent = V3D_COPY.hint; }, 60); /* read out politely, once */
+      hintT = setTimeout(function () { hintGone(true); }, 5000);
+    } else if (!up && hintOn) hintGone(false);
+  }
+  function hintGone(seen) {
+    clearTimeout(hintT); hintT = 0;
+    if (hintOn) { hintOn = false; b3hint.hidden = true; b3hint.textContent = ''; $('view3dLive').textContent = ''; }
+    if (seen && !hintOver) { hintOver = true; lsSet(K3DHINT, true); }
   }
   function renderArrows() {
     var svg = $('arrow'), html = '';
@@ -904,6 +950,7 @@
     if (on !== was) {
       if (on) { fsY = window.scrollY || 0; de.dataset.fs = '1'; } else delete de.dataset.fs;
       var strip = $('coachStrip'); strip._away = null; strip.classList.remove('away'); /* the current message shows */
+      fit3d(); /* FS2 (FS-D14): full screen has its own camera fit; the normal box gets today's back */
       if (st.v3d && window.Board3D && Board3D.isOn()) Board3D.resize(); /* criterion 8: resized, never rebuilt */
       if (!on && boardShown()) window.scrollTo(0, fsY); /* the page is where it was */
       fsMoved(on);

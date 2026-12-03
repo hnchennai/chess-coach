@@ -515,13 +515,14 @@ var Board3D = (function () {
   function bindInput(cv) {
     cv.style.touchAction = 'none';
     cv.addEventListener('pointerdown', function (e) {
-      /* Fix round 1 (3a): a press on the picture ends Reset view's glide at once, with the camera at the start, so the tap is
-         for the square that is under the finger when the picture has come to rest */
-      if (home) landHome();
+      /* A press on the picture ends Reset view's glide at once, with the camera at the start (fix round 1, 3a). The square
+         under the finger is read first, with the camera as it is drawn (fix round 2): the tap on release is for what was
+         pressed, though the picture has moved on under the finger. */
+      var pre; if (home) { pre = pick(e) || null; landHome(); }
       ptrs[e.pointerId] = { x: e.clientX, y: e.clientY }; try { cv.setPointerCapture(e.pointerId); } catch (er) {}
       var ids = Object.keys(ptrs);
       /* sx, sy: where the press began (the tap is for the square under that point, FS-D16). lx, ly: the last point that was still a tap. */
-      if (ids.length === 1) drag = { x: e.clientX, y: e.clientY, az: az, pol: pol, moved: false, type: e.pointerType, sx: e.clientX, sy: e.clientY, lx: e.clientX, ly: e.clientY };
+      if (ids.length === 1) drag = { x: e.clientX, y: e.clientY, az: az, pol: pol, moved: false, type: e.pointerType, sx: e.clientX, sy: e.clientY, lx: e.clientX, ly: e.clientY, pre: pre };
       /* pinch (fix round 1, 2): once two fingers have been down, a finger that stays when the other lifts does nothing until all are up */
       else if (ids.length === 2) { var a = ptrs[ids[0]], b = ptrs[ids[1]]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); drag && (drag.moved = true); drag && (drag.pinch = true); drag && (drag.d0 = zoom); }
     });
@@ -529,7 +530,7 @@ var Board3D = (function () {
       if (!ptrs[e.pointerId]) { hover(e); return; }
       ptrs[e.pointerId] = { x: e.clientX, y: e.clientY };
       var ids = Object.keys(ptrs);
-      if (ids.length === 2 && pinch0 && drag) { var a = ptrs[ids[0]], b = ptrs[ids[1]], d = Math.hypot(a.x - b.x, a.y - b.y); zoom = zoomTo(drag.d0 * pinch0 / Math.max(20, d)); told(); kick(); return; }
+      if (ids.length === 2 && pinch0 && drag) { var a = ptrs[ids[0]], b = ptrs[ids[1]], d = Math.hypot(a.x - b.x, a.y - b.y); zoom = zoomTo(drag.d0 * pinch0 / Math.max(20, d)); told(true); kick(); return; }
       if (!drag || drag.pinch) return;
       var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
       if (!drag.moved && slid(drag.type, dx, dy)) {
@@ -538,16 +539,17 @@ var Board3D = (function () {
            allowed to slide. A mouse turns from where it was pressed, as today. */
         if (soft(drag.type)) { drag.x = drag.lx; drag.y = drag.ly; dx = e.clientX - drag.x; dy = e.clientY - drag.y; }
       }
-      if (drag.moved) { az = azGoal = clamp(drag.az - dx * 0.008, -1.2, 1.2); pol = clamp(drag.pol - dy * 0.006, POL_MIN, POL_MAX); told(); kick(); }
+      if (drag.moved) { az = azGoal = clamp(drag.az - dx * 0.008, -1.2, 1.2); pol = clamp(drag.pol - dy * 0.006, POL_MIN, POL_MAX); told(true); kick(); }
       else { drag.lx = e.clientX; drag.ly = e.clientY; }
     });
     function up(e) {
       var wasTap = drag && !drag.moved && Object.keys(ptrs).length === 1;
       delete ptrs[e.pointerId];
-      if (!Object.keys(ptrs).length) { if (wasTap && e.type === 'pointerup') tapSq(pick({ clientX: drag.sx, clientY: drag.sy })); drag = null; pinch0 = 0; }
+      if (!Object.keys(ptrs).length) { if (wasTap && e.type === 'pointerup') tapSq(drag.pre !== undefined ? drag.pre : pick({ clientX: drag.sx, clientY: drag.sy })); drag = null; pinch0 = 0; }
     }
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-    cv.addEventListener('wheel', function (e) { e.preventDefault(); if (home) landHome(); zoom = zoomTo(zoom * (e.deltaY > 0 ? 1.08 : 0.93)); told(); kick(); }, { passive: false });
+    /* a wheel notch: out by 1.08, in by 1 / 1.08 (fix round 2: exact opposites, so as many notches back is the same view again) */
+    cv.addEventListener('wheel', function (e) { e.preventDefault(); if (home) landHome(); zoom = zoomTo(e.deltaY > 0 ? zoom * 1.08 : zoom / 1.08); told(true); kick(); }, { passive: false });
   }
   var lastHover = 0;
   function hover(e) {
@@ -561,7 +563,13 @@ var Board3D = (function () {
   /* FS-D15: has the player turned or zoomed away from the fit's own view? (Reset view under way counts as back already.) */
   function turned() { var f = FITS[fitName]; return !home && (Math.abs(azGoal) > 0.001 || Math.abs(pol - f.pol) > 0.001 || Math.abs(zoom - 1) > 0.001); }
   /* The app is told when that changes (opts.onView): it shows or hides Reset view, and the gesture line goes */
-  function told() { var t = turned(); if (t === toldView) return; toldView = t; if (opts.onView) try { opts.onView(t); } catch (e) {} }
+  /* own: the player's own gesture did it (a turn, a pinch, the wheel): the app hears of every such step (opts.onTurn), also
+     when the view was turned already (fix round 2: the gesture line goes with the first gesture the player makes while it is up) */
+  function told(own) {
+    var t = turned();
+    if (t !== toldView) { toldView = t; if (opts.onView) try { opts.onView(t); } catch (e) {} }
+    if (own && opts.onTurn) try { opts.onTurn(); } catch (e) {}
+  }
   /* Reset view: back to the current fit's start. A short glide; with reduce motion (FS-D18), with no picture, or while a
      finger or the mouse is turning the board (fix round 1, 3c), at once: the turn under way then goes on from the start. */
   function resetView() {
@@ -820,6 +828,8 @@ var Board3D = (function () {
       });
       return out;
     },
+    /* test only: hold Reset view's glide at ms after its start, drawn (a press that comes in the middle of it, fs2.spec.js) */
+    glideAt: function (ms) { if (!home) return false; home.t0 = performance.now() - ms; goHome(performance.now()); fit(); placeCam(); renderer.render(scene, cam); dirty = false; return !!home; },
     slid: slid, fitOf: function (name, aspect) { return FITS[name] ? { pol: FITS[name].pol, fov: fovOf(name, aspect) } : null; },
     show: function (v) { showTags(v); kick(); },
     /* the mean time to draw one frame, in ms, with tags on or off: n frames, each one finished before the next starts */

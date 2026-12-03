@@ -34,16 +34,20 @@ test('FS-D17, FS-D25: the gesture line is remembered on the device only, under t
   assert.match(rule('.b3dhint'), /pointer-events:\s*none/, 'it takes no taps');
   assert.match(css, /\.b3d\.loading \.b3dhint \{ display: none; \}/, 'it does not show while "Loading 3D board" is up');
 });
-test('FS-D15: Reset view is a 44px icon button beside the 2D or 3D switch, in the page, not on the 3D picture', () => {
-  const row = body.match(/<button class="v3d" id="v3dBtn"[^>]*>[^<]*<\/button>\s*(?:<!--[\s\S]*?-->\s*)?<button class="fsb" id="resetView" type="button" hidden>(<svg[\s\S]*?<\/svg>)<\/button>\s*<button class="fsb" id="fullBtn"/);
-  assert.ok(row, 'right after the switch and before the Full screen button, in the same row: next to the view buttons in the tab order');
+test('FS-D15: Reset view is a 44px icon button on the left of the 2D or 3D switch, in the page, not on the 3D picture', () => {
+  const row = body.match(/<button class="fsb" id="resetView" type="button" hidden>(<svg[\s\S]*?<\/svg>)<\/button>\s*<button class="v3d" id="v3dBtn"[^>]*>[^<]*<\/button>\s*<button class="fsb" id="fullBtn"/);
+  assert.ok(row, 'Reset view, the switch, Full screen, in that order in the same row: the tab order is the order on screen');
   assert.match(row[1], /aria-hidden="true"/, 'an icon only: no visible words');
   assert.ok(!/<text|Reset/.test(row[1]));
   const r = rule('.fsb');
   assert.match(r, /width:\s*44px;\s*height:\s*44px/, 'a 44px target');
-  assert.ok(!/b3dreset|createElement\('button'\)/.test(app + css), 'nothing of it is left on the picture');
+  assert.ok(!/b3dreset/.test(app + css + body + b3d), 'nothing of it is left on the picture');
+  assert.equal((body.match(/id="resetView"/g) || []).length, 1, 'it is in the page, once'); assert.ok(!/id\s*=\s*'resetView'/.test(app), 'and not made by app.js');
   assert.match(app, /if \(b\.getAttribute\('aria-disabled'\) === 'true' \|\| !window\.Board3D\) return;/, 'spent, it does nothing');
-  assert.match(css, /html\[data-fs\] #resetView \{ grid-column: 4; grid-row: 1;/, 'in full screen it has its own column in the top line');
+  assert.match(css, /#resetView\[aria-disabled="true"\] svg \{ opacity: \.4; \}/, 'spent: the picture is dimmed, not the button (the focus ring keeps its contrast)');
+  assert.ok(!/#resetView\[aria-disabled="true"\] \{[^}]*opacity/.test(css));
+  assert.match(css, /html\[data-fs\] #resetView \{ grid-column: 3; grid-row: 1;/, 'in full screen it has its own column, left of the switch');
+  assert.match(css, /html\[data-fs\] #v3dBtn \{ grid-column: 4; grid-row: 1; \}/, 'and the switch keeps the last column');
 });
 test('FS-D16: a finger or a pen may slide 14px and still be a tap; a mouse keeps 7px, counted as today', () => {
   const s = B.debug.slid;

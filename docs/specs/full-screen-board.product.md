@@ -39,7 +39,7 @@ Every player, on phone, tablet and desktop. Most of all children playing a theme
 | FS-D12 | Sideways phones and wide screens: the board takes the full height under the top line; the buttons and the bubble sit beside the board | Suresh, 2026-12-03 |
 | FS-D13 | Sheets and dialogs (Settings from elsewhere, promotion, Resign, level offers) open over full screen as today | Suresh, 2026-12-03 |
 | FS-D14 | 3D in full screen uses its own camera fit: the board fills the width and the camera looks from higher up, so the far rows are taller. Suresh approves screenshots at 360, 412, sideways and 1280 before the PR opens. The normal 3D box keeps today's camera. On sideways, wide and short screens the board is fitted to 96 percent of the picture's width so no crown and no letter under the near row is cut | Suresh, 2026-12-03; screenshots approved 2026-12-03 |
-| FS-D15 | Reset view: an icon button beside the 2D or 3D switch, in the line above the board and in the full screen top line, shown only after the player has turned or zoomed the 3D board. It puts the camera back. Spoken label and tooltip "Reset view". It is not on the picture: no corner of the picture is free of squares at every size | Suresh, 2026-12-03 |
+| FS-D15 | Reset view: an icon button beside the 2D or 3D switch (on its left, so the switch and the Full screen button never move), in the line above the board and in the full screen top line, shown only after the player has turned or zoomed the 3D board. It puts the camera back. Spoken label and tooltip "Reset view". It is not on the picture: no corner of the picture is free of squares at every size | Suresh, 2026-12-03 |
 | FS-D16 | Touch taps in 3D: a finger may slide up to 14 px and still count as a tap (7 px today). The mouse keeps 7 px | Suresh, 2026-12-03 |
 | FS-D17 | The first time a player opens the 3D board, one line shows on it: "Drag to turn. Pinch to zoom." It goes after the first drag or 5 seconds and never shows again | Suresh, 2026-12-03 |
 | FS-D18 | With reduce motion on, 3D pieces move at once: no hop, grow, drop or flip sweep | Suresh, 2026-12-03 |
@@ -52,7 +52,7 @@ Every player, on phone, tablet and desktop. Most of all children playing a theme
 | FS-D25 | The gesture line also goes away on the first zoom, not only the first drag. It counts as seen only when it has gone by a turn, a zoom or the 5 seconds with the board on screen; a board closed or covered sooner shows it again. Players who already use 3D see it once after the update | Decided by Claude; told to Suresh |
 | FS-D26 | A finger's or pen's tap picks the square that was pressed, even if it slides up to 14 px. A turn starts from the last point that was still a tap, so the board does not jump | Decided by Claude; told to Suresh |
 | FS-D27 | The player's turn and zoom stay when the board goes into or out of full screen | Decided by Claude; told to Suresh |
-| FS-D28 | Reset view glides back in about a third of a second; with reduce motion it jumps. A press on the board ends the glide at once | Decided by Claude; told to Suresh |
+| FS-D28 | Reset view glides back in about a third of a second; with reduce motion it jumps. A press on the board ends the glide at once. A press during the glide picks the square that was under the finger | Decided by Claude; told to Suresh |
 | FS-D29 | After a pinch, a finger left on the board does nothing until all fingers are lifted | Decided by Claude; told to Suresh |
 
 ## New wording (all of it)
@@ -74,7 +74,7 @@ Every player, on phone, tablet and desktop. Most of all children playing a theme
 6. Given Arjun solves a puzzle in full screen, then the bottom row shows Next. He taps it and the next puzzle opens, still in full screen.
 7. Given Meena left full screen on yesterday, when she opens a lesson today, then it opens in full screen and the step's text is in the bubble.
 8. Given Arjun taps a piece in 3D and his finger slides 10 px, then the piece is picked and the board does not turn.
-9. Given Arjun has turned and zoomed the 3D board, then Reset view shows in the corner. He taps it and the camera goes back to the start.
+9. Given Arjun has turned and zoomed the 3D board, then Reset view shows beside the 2D view switch. He taps it and the camera goes back to the start.
 10. Given Meena's phone has reduce motion on, when a 3D piece moves, then it is on its new square at once.
 11. Given the phone is sideways (915 by 412) in full screen, then the board uses the full height under the top line and the buttons sit beside it.
 12. Failure: given 3D cannot start on this phone, when the player is in full screen, then the flat board shows in full screen and the switch says "3D unavailable" as today.

@@ -569,25 +569,26 @@
     b3host.hidden = false; b3host.classList.add('loading');
     fit3d(); /* FS2 (FS-D14): the picture is told which camera fit it is in before its first frame */
     /* onLost (G2a): the WebGL context was lost and did not come back: the flat board takes over, the saved choice stays.
-       onView (FS2): the player turned or zoomed the board, or it is back at its start */
-    Board3D.enable(b3host, { onTap: function (s) { press(s); }, onLost: function () { if (st.v3d) set3d(false, true); }, onView: view3d }).then(function () { b3host.classList.remove('loading'); render(); })
+       onView (FS2): the player turned or zoomed the board, or it is back at its start. onTurn: every step of a turn or zoom
+       the player makes: the gesture line goes with the first one made while it is up (FS-D25) */
+    Board3D.enable(b3host, { onTap: function (s) { press(s); }, onLost: function () { if (st.v3d) set3d(false, true); }, onView: view3d, onTurn: function () { if (hintOn) hintGone(true); } }).then(function () { b3host.classList.remove('loading'); render(); })
       .catch(function (e) { b3host.classList.remove('loading'); set3d(false, true); btn.textContent = '3D unavailable'; btn.title = e && e.message ? e.message : 'Could not start the 3D board.'; });
     render();
   }
   /* ---------- FS2: 3D COMFORT (docs/specs/full-screen-board.product.md, FS-D14 to FS-D18, FS-D25 to FS-D29).
-     - Reset view (FS-D15, fix round 1): an icon button beside the 2D or 3D switch (#resetView, body.html), in the line above
-       the board and in the full screen top line (the same row). Never on the picture: no corner of it is free of squares at
+     - Reset view (FS-D15, fix round 1): an icon button on the left of the 2D or 3D switch (#resetView, body.html), in the line
+       above the board and in the full screen top line (the same row), so the switch and Full screen never move for it. Never on the picture: no corner of it is free of squares at
        every size. Shown only while the 3D board is on and the player's own turn or zoom is on. It puts the camera back to
        the start of the fit it is in, then hides. Pressed from the keyboard it stays where it is, spent (aria-disabled,
        dimmed), until the focus leaves it: the focus never jumps to a button where a second or a held Enter would do
        something else. While it shows, the level tag makes room for it on a narrow phone, as it does for "thinking".
      - The gesture line (FS-D17, FS-D25): one line on the picture, the first time a 3D board is on screen on this device. It
        takes no taps. Its 5 seconds start when the board has drawn a frame with the line up. It goes with the first turn or
-       zoom, or when the 5 seconds are over, and K3DHINT (on the device only, never in the profile) then keeps it away for
+       zoom made while it is up, or when the 5 seconds are over, and K3DHINT (on the device only, never in the profile) then keeps it away for
        good. A board that leaves the screen, is covered (a sheet, the level check, a note) or goes to the background before
        that has not shown it yet: it is taken down unsaved and shows again when the board is back.
      The camera fit (FS-D14) is told to the 3D board here (fit3d); tap slop (FS-D16) and reduce motion (FS-D18) are in board3d.js. ---------- */
-  var K3DHINT = 'suresh-chess-coach.hint3d', hintT = 0, hintN = 0, hintOn = false, hintOver = lsGet(K3DHINT) === true, b3hint = null, rvTurned = false, rvKept = false;
+  var K3DHINT = 'suresh-chess-coach.hint3d', hintT = 0, hintN = 0, hintOn = false, hintOver = lsGet(K3DHINT) === true, hintSaid = false, b3hint = null, rvTurned = false, rvKept = false;
   /* All of FS2's words, in one place */
   var V3D_COPY = { reset: 'Reset view', hint: 'Drag to turn. Pinch to zoom.' };
   function view3dParts() {
@@ -598,7 +599,6 @@
   /* The 3D board says the player's turn or zoom is on (true) or the view is back at its start (false) */
   function view3d(turned) {
     rvTurned = !!turned;
-    if (turned) hintGone(true);
     rvDraw();
   }
   /* Reset view follows the 3D board (called by render() too). rvKept: it was pressed from the keyboard and still has the
@@ -624,7 +624,9 @@
     var up = !!(st.v3d && window.Board3D && Board3D.isOn() && !b3host.hidden && !b3host.classList.contains('loading') && !document.hidden && !fsCovered() && b3host.getClientRects().length);
     if (up && !hintOn) {
       hintOn = true; b3hint.textContent = V3D_COPY.hint; b3hint.hidden = false;
-      var live = $('view3dLive'), n = ++hintN; live.textContent = ''; setTimeout(function () { if (hintOn && n === hintN) live.textContent = V3D_COPY.hint; }, 60); /* read out politely, once */
+      var live = $('view3dLive'), n = ++hintN; live.textContent = '';
+      /* read out politely, once per page load: the line may come back a few times (a sheet opened and closed), its words are not said again */
+      if (!hintSaid) setTimeout(function () { if (hintOn && n === hintN && !hintSaid) { hintSaid = true; live.textContent = V3D_COPY.hint; } }, 60);
       /* the 5 seconds start when the board has been drawn with the line on it (a slow phone takes a while to get there) */
       Board3D.drawn(function () { if (hintOn && n === hintN && !hintT) hintT = setTimeout(function () { hintGone(true); }, 5000); });
     } else if (!up && hintOn) hintGone(false);

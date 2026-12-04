@@ -942,6 +942,7 @@ html[data-fs] .coachstrip .bub { position: relative; flex: 1 1 auto; align-self:
 html[data-fs] .coachstrip .bub::before { content: none; }
 html[data-fs] .coachstrip .bub > b { display: block; flex: none; font-size: 14px; margin-top: auto; }
 html[data-fs] .coachstrip .bub > span { display: block; flex: none; color: var(--muted); -webkit-line-clamp: unset; overflow: visible; margin-bottom: auto; }
+html[data-fs] .coachstrip .bub > span b { color: var(--ink); } /* U2-D10 (fix round 2): a lesson step's key words, in full screen too */
 html[data-fs] .coachstrip.away .bub { display: none; }
 html[data-fs] .coachstrip.named .bub { visibility: hidden; }
 html[data-fs] .coachstrip.more .bub { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 30px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 30px), transparent); }
@@ -984,7 +985,10 @@ html[data-fs] .boardcol.frb .pbot { align-self: start; padding-top: 6px; }
      last buttons of a review keep 44px. ---------- */
 @media (max-width: 860px), (max-height: 499.98px) { #sessionCard .sesnext { display: none; } }
 @media (max-width: 600px) {
-  html:not([data-fs]) .boardcol > .controls { flex-wrap: nowrap; gap: 6px; }
+  /* U2 fix round 2: a row wraps only when its buttons do not fit on one line (Android's large text); at normal text every row
+     is one line at 320 and 360. A review's or a lesson's row keeps one line: its place text gives way instead (below). */
+  html:not([data-fs]) .boardcol > .controls { flex-wrap: wrap; gap: 6px; }
+  html:not([data-fs]) .boardcol > #navControls { flex-wrap: nowrap; }
   html:not([data-fs]) .boardcol > .controls > .btn { flex: 1 0 auto; padding-left: 6px; padding-right: 6px; white-space: nowrap; min-width: 44px; } /* U2-D14: never under 44px wide (Flip at 320), never under its words */
   html:not([data-fs]) #navFirst, html:not([data-fs]) #navLast { flex: 0 1 48px; min-width: 44px; }
   /* a review's place ("Move 11 (22/22)") is the one part that gives way: at 360px it stands on two lines between Prev and Next, inside the row's height */
@@ -994,9 +998,10 @@ html[data-fs] .boardcol.frb .pbot { align-self: start; padding-top: 6px; }
   html:not([data-fs]) #friendBar .controls .btn { flex: 1 1 auto; padding-left: 6px; padding-right: 6px; white-space: nowrap; }
 }
 /* U2-D11 (fix round 1): the arrow at the screen's bottom edge that brings the rest of Rani's message into view (app.js
-   stripCue). It only ever shows on a phone outside full screen. app.js sets its bottom (above the tab bar when it shows) and
-   its height (44px, less where the board or a button is close above it). Theme colours, no animation. */
-.stripcue { position: fixed; z-index: 44; left: 50%; bottom: 0; width: 48px; height: 44px; margin: 0 0 0 -24px; padding: 0; box-sizing: border-box; display: flex; align-items: center; justify-content: center; background: var(--surface); color: var(--accent); border: 1px solid var(--line); border-bottom: 0; border-radius: 12px 12px 0 0; box-shadow: 0 -4px 12px -8px rgba(0, 0, 0, .35); cursor: pointer; font: inherit; -webkit-tap-highlight-color: transparent; }
+   stripCue). It only ever shows on a phone outside full screen. app.js sets its bottom (above the tab bar when it shows), its
+   left (over Rani's picture column, so it hides none of her words) and its height (44px, down to 36px where the board or a
+   button is close above it). Theme colours, no animation. */
+.stripcue { position: fixed; z-index: 44; left: 16px; bottom: 0; width: 44px; height: 44px; margin: 0; padding: 0; box-sizing: border-box; display: flex; align-items: center; justify-content: center; background: var(--surface); color: var(--accent); border: 1px solid var(--line); border-bottom: 0; border-radius: 12px 12px 0 0; box-shadow: 0 -4px 12px -8px rgba(0, 0, 0, .35); cursor: pointer; font: inherit; -webkit-tap-highlight-color: transparent; }
 .stripcue:focus-visible { outline: 3px solid var(--accent); outline-offset: -4px; }
 /* ---------- G3 (G-D43, G-D44): on a touch screen every button, chip, row, picker, switch and tab is at least 44px high, and an
    icon-only button 44px wide too. Mouse screens (pointer: fine) keep today's sizes: nothing here applies to them. Last in the

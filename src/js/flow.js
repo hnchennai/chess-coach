@@ -120,15 +120,15 @@
     var keep = s.full > 0 && s.board >= 0 ? Math.min(s.full, s.board) : 0;
     return Math.max(0, keep, s.main == null ? 0 : s.main);
   }
-  /* U2-D11 (fix round 1): how tall the arrow at the screen's bottom edge may be (px), or 0: it does not show. It is 44px tall
-     where it has the room. It never lies over what s.boxes lists (the board, the buttons), so over one of them it gives up
-     height to the room under it, and under 32px it stays away.
+  /* U2-D11 (fix rounds 1 and 2): how tall the arrow at the screen's bottom edge may be (px), or 0: it does not show. It is
+     44px tall where it has the room. It never lies over what s.boxes lists (the board, the buttons), so over one of them it
+     gives up height to the room under it, down to 36px (a real tap size); with less room it stays away.
      s: { low: the screen's bottom (or the tab bar's top), l, r: the arrow's left and right, boxes: [{ l, r, t, b }] } */
   function cueRoom(s) {
     if (!s) return 0;
     var h = 44;
     (s.boxes || []).forEach(function (x) { if (x.r > s.l && x.l < s.r && x.t < s.low) h = Math.min(h, Math.max(0, s.low - x.b)); });
-    return h >= 32 ? h : 0;
+    return h >= 36 ? h : 0;
   }
   /* THE RULE FOR "A BOARD IS IN USE" (criterion 7, G-D11). Phones: only while the board screen is open with no end card on
      it; a saved game or a lesson the player has closed does not count. Wide: the board is always on screen, so today's rule

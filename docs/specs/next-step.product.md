@@ -32,7 +32,7 @@ Every player on a phone (one-column layout). Wide screens keep today's layout: t
 | U2-D10 | Rani's bubble keeps the lesson text's bold key words | Suresh, 2026-12-04 |
 | U2-D11 | On phones the page never scrolls by itself to show Rani's words. When part of her message is below the screen, a small arrow at the bottom edge shows it; a tap on it brings her words into view. Its spoken label is "Show message" | Suresh, 2026-12-04 |
 | U2-D12 | The end card of a lesson, a set or a drill on a phone is scrolled into view until its main button is on screen, even if the board partly leaves the screen | Suresh, 2026-12-04 |
-| U2-D13 | For about 0.4 seconds after a tap that changes the buttons under the board (Next, Try again, Safe, Blunder), they ignore taps, so a double tap never answers a question or flips the board | Decided by Claude (review finding); told to Suresh |
+| U2-D13 | For about 0.6 seconds after a tap that changes the buttons under the board (Next, Try again, Safe, Blunder and the lesson's Finish), they ignore taps, so a double tap never answers a question or flips the board | Decided by Claude (review finding); told to Suresh |
 | U2-D14 | On phones up to 600 px wide the buttons in a row share its width; every button stays at least 44 px wide. At 360 a review's place ("Move 11 (22/22)") stands on two lines inside the row | Decided by Claude; told to Suresh |
 
 ## New wording (all of it)
@@ -70,3 +70,5 @@ Sounds and motion (the Delight slice). Home and the set picker (U4). Close bar t
 - "Phone" means the one-column layout (up to 860 px wide, or a window under 500 px tall), as in the app today.
 - With the bubble under the buttons, Rani's words sit about 100 px lower than today, still on screen at 360 by 800. Suresh chose it, 2026-12-04 (U2-D3).
 - Next in the row also shows for drills and board drills that have a Next, as in full screen. Told to Suresh.
+- On very short screens the arrow may be 36 px tall; with less room than that it does not show. Told to Suresh.
+- The arrow shows once per message: after her words have been on screen it does not come back for the same message.

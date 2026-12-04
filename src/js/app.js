@@ -2407,7 +2407,7 @@
     if (el.dataset.k === key) { fsBub(el, away || el.classList.contains('named')); return; } el.dataset.k = key;
     var av = Avatar.coach(mood, 46), had = fs && document.activeElement && document.activeElement.id === 'fullRani';
     if (fs) av = '<button type="button" class="ranib" id="fullRani" aria-controls="fullBub">' + av + '</button>';
-    el.innerHTML = t || x ? av + '<div class="bub"' + (fs ? ' id="fullBub"' : '') + '><b>' + esc(stripText(t)) + '</b><span>' + chipText(x, st.mode === 'lesson' && !fs) + '</span></div>' : '';
+    el.innerHTML = t || x ? av + '<div class="bub"' + (fs ? ' id="fullBub"' : '') + '><b>' + esc(stripText(t)) + '</b><span>' + chipText(x, st.mode === 'lesson') + '</span></div>' : '';
     fsBub(el, away || el.classList.contains('named'));
     if (had) { var nb = $('fullRani') || $('fullExit'); /* no message left: focus goes to Exit full screen, not to the page */ if (nb) try { nb.focus({ preventScroll: true }); } catch (e) {} }
     el._n = (el._n || 0) + 1; /* U2-D11: a new message, for the arrow at the screen's bottom edge (stripCue) */
@@ -2436,13 +2436,15 @@
       var low = cueLow();
       if (b.getBoundingClientRect().bottom <= low + 1) el._seen = el._n; /* her words are on screen */
       else if (el._seen !== el._n) {
-        var l = window.innerWidth / 2 - 24, boxes = [];
+        /* over Rani's picture column, beside her words, so it hides none of them (fix round 2) */
+        var av = el.querySelector(':scope > :not(.bub)'), ar = av && av.getClientRects().length ? av.getBoundingClientRect() : null;
+        var l = ar ? ar.left + ar.width / 2 - 22 : window.innerWidth / 2 - 22, boxes = [];
         [$('board')].concat([].slice.call(document.querySelectorAll('.boardcol button'))).forEach(function (x) {
           if (x === c || el.contains(x) || !x.getClientRects().length) return;
           var r = x.getBoundingClientRect(); boxes.push({ l: r.left, r: r.right, t: r.top, b: r.bottom });
         });
-        h = Flow.cueRoom({ low: low, l: l, r: l + 48, boxes: boxes });
-        if (h) { c.style.bottom = (window.innerHeight - low) + 'px'; c.style.height = h + 'px'; }
+        h = Flow.cueRoom({ low: low, l: l, r: l + 44, boxes: boxes });
+        if (h) { c.style.bottom = (window.innerHeight - low) + 'px'; c.style.height = h + 'px'; c.style.left = l + 'px'; }
       }
     }
     if (c && c.hidden !== !h) { if (!h && b && document.activeElement === c) { b.setAttribute('tabindex', '-1'); try { b.focus({ preventScroll: true }); } catch (e) {} } c.hidden = !h; } /* the focus is never left on the page */
@@ -3269,19 +3271,22 @@
   $('navLast').addEventListener('click', function () { if (st.mode === 'review') navTo(st.rv.sans.length); });
   $('qSafe').addEventListener('click', function () { answerQuiz(false); });
   $('qBlunder').addEventListener('click', function () { answerQuiz(true); });
-  /* U2-D13 (fix round 1): a tap that changes what the rows under the board hold (Safe, Blunder, Next, Try again, the lesson's
-     Next or Finish) makes the rows ignore taps for 0.4 s, so the second tap of a double tap never lands on what took the
-     first one's place (Blunder, Flip). On phones and in full screen alike (the same rows). A mouse's double click is held the
-     same way (its second click, e.detail 2). The keyboard is not delayed: a key press is meant, but a held Enter on one of
-     them is one press (its repeats are not clicks). Nothing waits: the first tap acts at once. */
+  /* U2-D13 (fix rounds 1 and 2): a tap that changes what the rows under the board hold (Safe, Blunder, Next, Try again, the
+     lesson's Finish) makes the rows ignore taps for 0.6 s, counted from the last tap the rows saw (one they ignored counts
+     too), so the second tap of a double tap, even a child's slower one, never lands on what took the first one's place
+     (Blunder, Flip). A lesson's ordinary Next and Prev do not change the row, so fast paging works. On phones and in full
+     screen alike (the same rows). A mouse's double click is held the same way (its second click, e.detail 2). The keyboard
+     is not delayed: a key press is meant, but a held Enter on one of them is one press (its repeats are not clicks). Nothing
+     waits: the first tap acts at once. */
   var rowHold = 0;
-  function rowChanger(b) { return /^(qSafe|qBlunder|fullNext|fullRetry)$/.test(b.id) || (b.id === 'navNext' && st.mode === 'lesson'); }
+  function rowChanger(b) { return /^(qSafe|qBlunder|fullNext|fullRetry)$/.test(b.id) || (b.id === 'navNext' && st.mode === 'lesson' && !!st.ls && st.ls.i === st.ls.unit.lesson.length - 1); }
   function rowGuard(e) {
     var b = e.target && e.target.closest ? e.target.closest('button') : null;
     if (!b || !b.closest('.boardcol > .controls')) return;
     if (e.type === 'keydown') { if (e.repeat && e.key === 'Enter' && rowChanger(b)) e.preventDefault(); return; }
-    if ((e.pointerType === 'touch' || e.pointerType === 'pen' || e.detail > 1) && Date.now() < rowHold) { e.preventDefault(); e.stopImmediatePropagation(); return; }
-    if (rowChanger(b)) rowHold = Date.now() + 400;
+    /* a tap is told apart by click.pointerType, which Chromium sets on a click from Chrome and Android WebView 92 on */
+    if ((e.pointerType === 'touch' || e.pointerType === 'pen' || e.detail > 1) && Date.now() < rowHold) { rowHold = Date.now() + 600; e.preventDefault(); e.stopImmediatePropagation(); return; }
+    if (rowChanger(b)) rowHold = Date.now() + 600;
   }
   document.addEventListener('click', rowGuard, true);
   document.addEventListener('keydown', rowGuard, true);

@@ -58,20 +58,21 @@ test('U2-D3: in the page Rani’s bubble comes after every button row and before
   assert.match(app, /function placeStrip\(/, 'full screen puts it back before the "You" line while it is open (app.js placeStrip)');
 });
 
-test('U2-D3, U2-D7: the phone layout has no line clamp on the bubble, and the rows under the board cannot wrap up to 600px wide', () => {
+test('U2-D3, U2-D7: the phone layout has no line clamp on the bubble, and up to 600px wide the rows under the board wrap only when their buttons do not fit', () => {
   assert.ok(!/\.coachstrip \.bub span \{[^}]*line-clamp: 2/.test(css), 'the two-line clamp is gone');
-  const m = css.match(/@media \(max-width: 600px\) \{\s*\n\s*html:not\(\[data-fs\]\) \.boardcol > \.controls \{ flex-wrap: nowrap;/);
-  assert.ok(m, 'one row, outside full screen (full screen has its own rule)');
+  // fix round 2: a row wraps only when its buttons do not fit (large text); the u2 e2e cases check one line at normal text
+  assert.match(css, /html:not\(\[data-fs\]\) \.boardcol > \.controls \{ flex-wrap: wrap; gap: 6px; \}\s*html:not\(\[data-fs\]\) \.boardcol > #navControls \{ flex-wrap: nowrap; \}/, 'outside full screen (full screen has its own rule); a review’s and a lesson’s row keep one line');
   assert.match(css, /@media \(min-width: 861px\) and \(min-height: 500px\) \{ html:not\(\[data-fs\]\) #fullNext, html:not\(\[data-fs\]\) #fullRetry \{ display: none; \} \}/, 'wide screens never show the row’s Next outside full screen');
 });
 
 // ---------- Fix round 1 (.crew/u2-fix-round-1.md) ----------
-test('U2-D11: the arrow at the screen’s bottom edge is 44px tall where it has room, gives up height to the board or a button above it, and stays away under 32px', () => {
+test('U2-D11: the arrow at the screen’s bottom edge is 44px tall where it has room, gives up height to the board or a button above it, down to 36px (a real tap size), and stays away with less room (fix round 2)', () => {
   const at = (boxes) => Flow.cueRoom({ low: 640, l: 156, r: 204, boxes });
   assert.equal(at([]), 44, 'nothing near: 44px');
   assert.equal(at([{ l: 16, r: 344, t: 523, b: 567 }]), 44, 'the rows well above: 44px');
   assert.equal(at([{ l: 16, r: 344, t: 488, b: 604 }]), 36, 'the rows 36px above the edge: 36px, over no button');
-  assert.equal(at([{ l: 16, r: 344, t: 488, b: 610 }]), 0, 'under 32px: no arrow');
+  assert.equal(at([{ l: 16, r: 344, t: 488, b: 605 }]), 0, '35px of room: no arrow');
+  assert.equal(at([{ l: 16, r: 344, t: 488, b: 610 }]), 0, '30px: no arrow');
   assert.equal(at([{ l: 16, r: 344, t: 600, b: 680 }]), 0, 'a button under the edge itself: no arrow');
   assert.equal(at([{ l: 0, r: 150, t: 500, b: 640 }, { l: 210, r: 360, t: 500, b: 640 }]), 44, 'boxes beside it do not count');
   assert.equal(at([{ l: 16, r: 344, t: 700, b: 744 }]), 44, 'a box below the screen does not count');
@@ -90,10 +91,10 @@ test('U2-D11: the arrow is a real button between the rows and Rani’s words, wi
   assert.ok(!/stripcue[^}]*animation/.test(css), 'no animation');
 });
 
-test('U2-D13: one small guard: the rows ignore taps (and a double click’s second click) for 0.4 s after a tap that changes them; a held Enter is one press', () => {
-  assert.match(app, /function rowChanger\(b\) \{ return \/\^\(qSafe\|qBlunder\|fullNext\|fullRetry\)\$\/\.test\(b\.id\) \|\| \(b\.id === 'navNext' && st\.mode === 'lesson'\); \}/);
-  assert.match(app, /if \(\(e\.pointerType === 'touch' \|\| e\.pointerType === 'pen' \|\| e\.detail > 1\) && Date\.now\(\) < rowHold\)/, 'a tap, or the second click of a double click, inside the 0.4 s');
-  assert.match(app, /if \(rowChanger\(b\)\) rowHold = Date\.now\(\) \+ 400;/);
+test('U2-D13: one small guard: the rows ignore taps (and a double click’s second click) for 0.6 s after a tap that changes them; a held Enter is one press', () => {
+  assert.match(app, /function rowChanger\(b\) \{ return \/\^\(qSafe\|qBlunder\|fullNext\|fullRetry\)\$\/\.test\(b\.id\) \|\| \(b\.id === 'navNext' && st\.mode === 'lesson' && !!st\.ls && st\.ls\.i === st\.ls\.unit\.lesson\.length - 1\); \}/, 'a lesson: only Finish');
+  assert.match(app, /if \(\(e\.pointerType === 'touch' \|\| e\.pointerType === 'pen' \|\| e\.detail > 1\) && Date\.now\(\) < rowHold\) \{ rowHold = Date\.now\(\) \+ 600;/, 'a tap, or the second click of a double click, inside the 0.6 s; it counts from the last one');
+  assert.match(app, /if \(rowChanger\(b\)\) rowHold = Date\.now\(\) \+ 600;/);
   assert.match(app, /document\.addEventListener\('click', rowGuard, true\);\s*document\.addEventListener\('keydown', rowGuard, true\);/);
 });
 

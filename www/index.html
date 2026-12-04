@@ -370,7 +370,8 @@ header { justify-content: space-between; align-items: center; }
   .coachstrip:not(:empty) { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 10px; align-items: center; }
   .coachstrip .bub { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; font-size: 14px; line-height: 1.4; }
   .coachstrip .bub::before { content: ""; position: absolute; left: -7px; top: 50%; margin-top: -6px; border: 6px solid transparent; border-right-color: var(--line); border-left: 0; }
-  .coachstrip .bub b { display: block; font-size: 14px; }
+  .coachstrip .bub > b { display: block; font-size: 14px; }
+  .coachstrip .bub > span b { color: var(--ink); } /* U2-D10: a lesson step's key words, bold in her words as on the lesson card */
   .coachstrip .bub span { color: var(--muted); display: block; } /* U2-D3: the whole message, never cut */
 }
 .sesav { float: left; margin: 2px 12px 4px 0; }
@@ -990,7 +991,7 @@ html[data-fs] .boardcol.frb .pbot { align-self: start; padding-top: 6px; }
 @media (max-width: 860px), (max-height: 499.98px) { #sessionCard .sesnext { display: none; } }
 @media (max-width: 600px) {
   html:not([data-fs]) .boardcol > .controls { flex-wrap: nowrap; gap: 6px; }
-  html:not([data-fs]) .boardcol > .controls > .btn { flex: 1 1 auto; padding-left: 6px; padding-right: 6px; white-space: nowrap; }
+  html:not([data-fs]) .boardcol > .controls > .btn { flex: 1 0 auto; padding-left: 6px; padding-right: 6px; white-space: nowrap; min-width: 44px; } /* U2-D14: never under 44px wide (Flip at 320), never under its words */
   html:not([data-fs]) #navFirst, html:not([data-fs]) #navLast { flex: 0 1 48px; min-width: 44px; }
   /* a review's place ("Move 11 (22/22)") is the one part that gives way: at 360px it stands on two lines between Prev and Next, inside the row's height */
   html:not([data-fs]) .boardcol > .controls > .navpos { flex: 0 1 auto; min-width: 0; padding: 0 2px; text-align: center; line-height: 1.25; }
@@ -998,6 +999,11 @@ html[data-fs] .boardcol.frb .pbot { align-self: start; padding-top: 6px; }
   html:not([data-fs]) #friendBar .controls { gap: 6px; }
   html:not([data-fs]) #friendBar .controls .btn { flex: 1 1 auto; padding-left: 6px; padding-right: 6px; white-space: nowrap; }
 }
+/* U2-D11 (fix round 1): the arrow at the screen's bottom edge that brings the rest of Rani's message into view (app.js
+   stripCue). It only ever shows on a phone outside full screen. app.js sets its bottom (above the tab bar when it shows) and
+   its height (44px, less where the board or a button is close above it). Theme colours, no animation. */
+.stripcue { position: fixed; z-index: 44; left: 50%; bottom: 0; width: 48px; height: 44px; margin: 0 0 0 -24px; padding: 0; box-sizing: border-box; display: flex; align-items: center; justify-content: center; background: var(--surface); color: var(--accent); border: 1px solid var(--line); border-bottom: 0; border-radius: 12px 12px 0 0; box-shadow: 0 -4px 12px -8px rgba(0, 0, 0, .35); cursor: pointer; font: inherit; -webkit-tap-highlight-color: transparent; }
+.stripcue:focus-visible { outline: 3px solid var(--accent); outline-offset: -4px; }
 /* ---------- G3 (G-D43, G-D44): on a touch screen every button, chip, row, picker, switch and tab is at least 44px high, and an
    icon-only button 44px wide too. Mouse screens (pointer: fine) keep today's sizes: nothing here applies to them. Last in the
    file on purpose, so no later rule of the same weight can undo it (lesson L24). The move list (.san), the move chips inside
@@ -1083,6 +1089,10 @@ html[data-fs] .boardcol.frb .pbot { align-self: start; padding-top: 6px; }
       <!-- U2 (U2-D3): Rani's bubble on phones, under the button rows, so the buttons never move when her words change. It is
            here in the page too, so reading and Tab order follow the screen. While full screen is open it stands before the
            "You" line again, where FS1's layout and order have it (app.js placeStrip). -->
+      <!-- U2-D11 (fix round 1): on a phone, when part of Rani's message is below the screen, this arrow at the screen's bottom
+           edge brings her words into view (app.js stripCue; its spoken label is set there). Here in the page, after the rows
+           and before her words, so Tab reaches it there. -->
+      <button class="stripcue" id="stripCue" type="button" hidden><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9 L12 15 L18 9"/></svg></button>
       <div class="coachstrip" id="coachStrip" aria-live="polite"></div>
       <!-- F1: the last move of a finished game's review. Under the Prev and Next controls, so they never move. -->
       <div class="card endcard" id="reviewEnd" hidden></div>

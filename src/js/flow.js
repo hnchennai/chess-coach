@@ -120,6 +120,16 @@
     var keep = s.full > 0 && s.board >= 0 ? Math.min(s.full, s.board) : 0;
     return Math.max(0, keep, s.main == null ? 0 : s.main);
   }
+  /* U2-D11 (fix round 1): how tall the arrow at the screen's bottom edge may be (px), or 0: it does not show. It is 44px tall
+     where it has the room. It never lies over what s.boxes lists (the board, the buttons), so over one of them it gives up
+     height to the room under it, and under 32px it stays away.
+     s: { low: the screen's bottom (or the tab bar's top), l, r: the arrow's left and right, boxes: [{ l, r, t, b }] } */
+  function cueRoom(s) {
+    if (!s) return 0;
+    var h = 44;
+    (s.boxes || []).forEach(function (x) { if (x.r > s.l && x.l < s.r && x.t < s.low) h = Math.min(h, Math.max(0, s.low - x.b)); });
+    return h >= 32 ? h : 0;
+  }
   /* THE RULE FOR "A BOARD IS IN USE" (criterion 7, G-D11). Phones: only while the board screen is open with no end card on
      it; a saved game or a lesson the player has closed does not count. Wide: the board is always on screen, so today's rule
      (F-D4): a lesson, review, unfinished set or unfinished game. The level check counts everywhere. A missing fact means yes.
@@ -347,6 +357,6 @@
   }
 
   return { RESUME_KEY: RESUME_KEY, backStep: backStep, onOpen: onOpen, entryOf: entryOf, entryOk: entryOk, writeResume: writeResume, readResume: readResume, resumeCard: resumeCard, waitingPart: waitingPart, endsUnseen: endsUnseen, endedCard: endedCard, endedLine: endedLine, lessonLine: lessonLine, setLine: setLine,
-    rowNext: rowNext, revealBy: revealBy, firstLook: firstLook, drillZone: drillZone, resumesLesson: resumesLesson, bannerRoom: bannerRoom, actOpen: actOpen, tabsHidden: tabsHidden, keepsScreen: keepsScreen, inUse: inUse, slotOk: slotOk, resumeLine: resumeLine, resumeTitle: resumeTitle, startTab: startTab, closeTab: closeTab,
+    rowNext: rowNext, revealBy: revealBy, cueRoom: cueRoom, firstLook: firstLook, drillZone: drillZone, resumesLesson: resumesLesson, bannerRoom: bannerRoom, actOpen: actOpen, tabsHidden: tabsHidden, keepsScreen: keepsScreen, inUse: inUse, slotOk: slotOk, resumeLine: resumeLine, resumeTitle: resumeTitle, startTab: startTab, closeTab: closeTab,
     afterGame: afterGame, goalCard: goalCard, afterReview: afterReview, afterStep: afterStep, cont: cont, asks: asks, COPY: COPY };
 });

@@ -73,6 +73,10 @@
       <!-- U2 (U2-D3): Rani's bubble on phones, under the button rows, so the buttons never move when her words change. It is
            here in the page too, so reading and Tab order follow the screen. While full screen is open it stands before the
            "You" line again, where FS1's layout and order have it (app.js placeStrip). -->
+      <!-- U2-D11 (fix round 1): on a phone, when part of Rani's message is below the screen, this arrow at the screen's bottom
+           edge brings her words into view (app.js stripCue; its spoken label is set there). Here in the page, after the rows
+           and before her words, so Tab reaches it there. -->
+      <button class="stripcue" id="stripCue" type="button" hidden><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9 L12 15 L18 9"/></svg></button>
       <div class="coachstrip" id="coachStrip" aria-live="polite"></div>
       <!-- F1: the last move of a finished game's review. Under the Prev and Next controls, so they never move. -->
       <div class="card endcard" id="reviewEnd" hidden></div>

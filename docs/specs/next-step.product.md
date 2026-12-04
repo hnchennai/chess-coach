@@ -27,12 +27,19 @@ Every player on a phone (one-column layout). Wide screens keep today's layout: t
 | U2-D5 | When a lesson, a set or a drill ends, its end card is brought into view the way a game result is, so its main button ("Start practice") is on screen | Decided by Claude from F1; told to Suresh |
 | U2-D6 | After a lesson's last step the bar keeps the lesson's name until the player moves on. It no longer reads "New game, Move 1, your turn" | Decided by Claude; told to Suresh |
 | U2-D7 | The button rows never wrap at 360 wide: the game row (Hint, Take back, Review, Flip), the review row and the lesson row are one line each | Suresh, 2026-12-03 (chose this group) |
-| U2-D8 | Wide screens and full screen stay as they are | Decided by Claude; told to Suresh |
+| U2-D8 | Wide screens and full screen stay as they are. Exception: U2-D9 (the full screen top line over a Learn end card). | Decided by Claude; told to Suresh |
+| U2-D9 | After a lesson's last step the bar shows the lesson's name and "Lesson finished" until the player moves on, also when an unfinished game waits on the board, and also in the full screen top line. This replaces the G2a rule that the bar does not name the lesson over a game | Suresh, 2026-12-04 |
+| U2-D10 | Rani's bubble keeps the lesson text's bold key words | Suresh, 2026-12-04 |
+| U2-D11 | On phones the page never scrolls by itself to show Rani's words. When part of her message is below the screen, a small arrow at the bottom edge shows it; a tap on it brings her words into view. Its spoken label is "Show message" | Suresh, 2026-12-04 |
+| U2-D12 | The end card of a lesson, a set or a drill on a phone is scrolled into view until its main button is on screen, even if the board partly leaves the screen | Suresh, 2026-12-04 |
+| U2-D13 | For about 0.4 seconds after a tap that changes the buttons under the board (Next, Try again, Safe, Blunder), they ignore taps, so a double tap never answers a question or flips the board | Decided by Claude (review finding); told to Suresh |
+| U2-D14 | On phones up to 600 px wide the buttons in a row share its width; every button stays at least 44 px wide. At 360 a review's place ("Move 11 (22/22)") stands on two lines inside the row | Decided by Claude; told to Suresh |
 
 ## New wording (all of it)
 | Where | Text |
 |---|---|
 | Bar, second line, after a lesson's last step | Lesson finished |
+| Arrow at the screen's bottom edge, spoken | Show message (existing, FS1) |
 
 ## Scenarios
 1. Given Meena solves the daily puzzle on a 360 wide phone, then "Next" is in the row under the board, on screen, and she taps it without scrolling.
@@ -41,7 +48,7 @@ Every player on a phone (one-column layout). Wide screens keep today's layout: t
 4. Given Meena taps "Finish" on the last step, then the lesson's end card is on screen with "Start practice", and the bar still shows the lesson's name with "Lesson finished".
 5. Given Arjun asks for a hint in a game and Rani's hint is four lines long, then he reads all four lines, and Hint, Take back, Review and Flip have not moved.
 6. Given a 360 wide phone, then Hint, Take back, Review and Flip are on one row, and so are the five review buttons.
-7. Failure: given a very long message on a short phone (360 by 640), then the buttons are still on screen under the board, and the page scrolls to read the rest of the message.
+7. Failure: given a very long message on a short phone (360 by 640), then the buttons are still on screen under the board, the board does not move, and an arrow at the bottom edge shows there is more; a tap on it shows the rest.
 8. Failure: given a 1280 wide screen, then nothing changes: the cards beside the board keep their own Next.
 
 ## Acceptance criteria
@@ -53,6 +60,8 @@ Every player on a phone (one-column layout). Wide screens keep today's layout: t
 6. On phones Rani's bubble shows the whole message in games, hints, puzzles, lessons and reviews. The button row's place does not change when the message changes or hides.
 7. At 360 wide no button row wraps (game, review, lesson, quiz, friend game).
 8. The board's place does not change. Wide screens and full screen look and work as before. No console errors.
+9. A double tap on any button under the board does only what the first tap did.
+10. On a short phone the page never scrolls by itself for Rani's words; the arrow shows when part of them is below the screen.
 
 ## Out of scope
 Sounds and motion (the Delight slice). Home and the set picker (U4). Close bar titles that are cut (U5). Changes to full screen.
@@ -60,3 +69,4 @@ Sounds and motion (the Delight slice). Home and the set picker (U4). Close bar t
 ## Assumption register
 - "Phone" means the one-column layout (up to 860 px wide, or a window under 500 px tall), as in the app today.
 - With the bubble under the buttons, Rani's words sit about 100 px lower than today, still on screen at 360 by 800. Suresh chose it, 2026-12-04 (U2-D3).
+- Next in the row also shows for drills and board drills that have a Next, as in full screen. Told to Suresh.

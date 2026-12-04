@@ -223,11 +223,13 @@ const cases = [
     if (!SIDE(vp)) return page;
     await page.evaluate(() => window.__coach.startPart('kq', 'learn'));
     await page.waitForFunction(() => window.__coach.st.mode === 'lesson');
-    let B = await sideways(page, vp, 'lesson', ['lesson', 'nav']);
+    // U2-D4: on phones (sideways too) the lower step card is not shown: the step is the row (Prev, place, Next) and Rani's bubble
+    let B = await sideways(page, vp, 'lesson', ['strip', 'nav']);
+    assert.equal(B.lesson, null, 'U2-D4: the lower step card is not shown');
     assert.ok(B.nav.t < B.page.vh, 'Prev and Next are on the first screen');
     await shot(page, 'sideways_lesson');
     await page.locator('#navNext').click();
-    await sideways(page, vp, 'lesson, step 2', ['lesson', 'nav']);
+    await sideways(page, vp, 'lesson, step 2', ['strip', 'nav']);
     await page.locator('#actClose').click();
     assert.equal((await boxes(page, BASE)).board, null, 'Close: the tab page, no board');
     await page.evaluate(() => window.__coach.trainStart('rated'));

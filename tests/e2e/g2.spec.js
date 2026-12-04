@@ -133,6 +133,11 @@ const visibleIds = (page, sel) => page.evaluate((s) => [...document.querySelecto
 const text = (page) => page.evaluate(() => document.body.innerText);
 const goTab = async (page, t) => { await page.locator('#tab-' + t).click(); };
 const closeX = (page) => page.locator('#actClose').click();
+// U2 (U2-D1, U2-D2): on phones a set's Next and Try again are in the button row under the board (#fullNext, #fullRetry: the same
+// actions); the set's card keeps its own only on wide screens.
+const phonePage = (page) => PH(page.viewportSize());
+const nextBtn = (page) => page.locator(phonePage(page) ? '#fullNext' : '#sessionCard [data-act="next"]');
+const retryBtn = (page) => page.locator(phonePage(page) ? '#fullRetry' : '#sessionCard [data-act="retry"]');
 const move = async (page, from, to) => {
   const n = (await hist(page)).length;
   await page.locator('#board .sq[data-sq="' + from + '"]').click();
@@ -358,7 +363,9 @@ const cases = [
       const B = await bar(page);
       assert.equal(B.name, 'How the pieces move'); assert.match(B.place, /^Lesson · step 1 of \d+$/);
       assert.deepEqual(await visibleIds(page, '#levels, #unitView .unitcard, .rs-card'), [], 'the course is not under the board');
-      assert.equal(await page.locator('#unitView .lessoncard').isVisible(), true, 'the lesson’s step card is');
+      // U2-D4: on phones the lesson's step is the row under the board and Rani's bubble; the lower step card is not shown
+      assert.equal(await page.locator('#unitView .lessoncard').isVisible(), false, 'the lesson’s lower step card is not shown (U2-D4)');
+      assert.deepEqual(await visibleIds(page, '#navPrev, #navNext'), ['navPrev', 'navNext'], 'the lesson’s Prev and Next are the row under the board');
       await shot(page, vp, 'board_lesson');
     }
     await finishLesson(page);
@@ -422,7 +429,7 @@ const cases = [
     await page.evaluate(() => window.__coach.trainStart('rated'));
     await page.evaluate(() => { const s = window.__coach.st.ses; s.count = s.i + 1; });
     await solvePuzzle(page);
-    await page.locator('#sessionCard [data-act="next"]').click();
+    await nextBtn(page).click();
     await page.waitForFunction(() => window.__coach.st.ses && window.__coach.st.ses.finished);
     c = await endCard(page, '#sessionCard'); L = await look(page);
     assert.deepEqual([c.title, c.main, c.small], ['Session complete', '10 more puzzles', ['Home']]);
@@ -447,7 +454,7 @@ const cases = [
     await solvePuzzle(page);
     const solved = await page.evaluate(() => Object.keys(window.__coach.getProf().puz).length);
     assert.equal(solved, 1, 'the result was saved when it was answered');
-    await page.locator('#sessionCard [data-act="next"]').click();
+    await nextBtn(page).click();
     await page.waitForFunction(() => window.__coach.st.ses.i === 1 && window.__coach.st.pz && !window.__coach.st.pz.done);
     if (!PH(vp)) { assert.equal((await look(page)).bar, false); return page; }
     let B = await bar(page);
@@ -683,7 +690,7 @@ const cases = [
     let page = await newPage(vp, club(), { game: GAME12, tab: 'progress', ads: true });
     await page.evaluate(() => window.__coach.trainStart('rated'));
     await page.evaluate(() => { const s = window.__coach.st.ses; s.count = s.i + 1; });
-    await solvePuzzle(page); await page.locator('#sessionCard [data-act="next"]').click();
+    await solvePuzzle(page); await nextBtn(page).click();
     await page.waitForFunction(() => window.__coach.st.ses && window.__coach.st.ses.finished);
     await page.waitForTimeout(1500);
     assert.equal((await endCard(page, '#sessionCard')).shown, true);
@@ -767,14 +774,14 @@ const cases = [
     // with no card to land on: the selected tab
     await page.locator('#tab-train').click(); await page.locator('#ratedBtn').click();
     await page.evaluate(() => { const s = window.__coach.st.ses; s.count = 1; });
-    await solvePuzzle(page); await page.locator('#sessionCard [data-act="next"]').click();
+    await solvePuzzle(page); await nextBtn(page).click();
     await page.waitForFunction(() => window.__coach.st.ses && window.__coach.st.ses.finished);
     await closeX(page);
     assert.equal(await page.evaluate(() => document.activeElement.id), 'tab-train');
     // an end card's main button that starts the next activity never leaves focus on the body
     await page.locator('#ratedBtn').click();
     await page.evaluate(() => { const s = window.__coach.st.ses; s.count = 1; });
-    await solvePuzzle(page); await page.locator('#sessionCard [data-act="next"]').click();
+    await solvePuzzle(page); await nextBtn(page).click();
     await page.waitForFunction(() => window.__coach.st.ses && window.__coach.st.ses.finished);
     await page.locator('#sessionCard .ec-main').click();
     assert.notEqual(await page.evaluate(() => document.activeElement === document.body), true);
@@ -871,7 +878,9 @@ const cases = [
     for (let i = 0; i < 8; i++) { await page.waitForTimeout(200); assert.equal(await adShown(page), false, 'no banner over a game in progress'); assert.deepEqual(await visibleIds(page, '.tipslot'), [], 'and no tip'); }
     assert.deepEqual(await page.evaluate((n) => window.__ad.calls.slice(n).map((c) => c.m).filter((m) => m !== 'hideBanner'), n0), [], 'nothing asked for the banner');
     let B = await bar(page);
-    assert.deepEqual([B.name, B.place], ['Your game', 'Move 12, your turn'], 'the bar names what the board shows, not the lesson');
+    // U2-D6 (next-step.product.md) replaces "the bar names what the board shows" here: after a lesson's last step the bar keeps
+    // the lesson's name, with "Lesson finished", until the player moves on. The move below is that: the bar reads the game again.
+    assert.deepEqual([B.name, B.place], ['Mate with king and queen', 'Lesson finished'], 'U2-D6: the bar keeps the lesson’s name until the player moves on');
     // a move on that board: everything of the end card goes in the same step
     const R = await page.evaluate(() => {
       const tapSq = (s) => { const el = document.querySelector('.sq[data-sq="' + s + '"]'), r = el.getBoundingClientRect(), o = { bubbles: true, pointerId: 1, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }; el.dispatchEvent(new PointerEvent('pointerdown', o)); el.dispatchEvent(new PointerEvent('pointerup', o)); };
@@ -885,7 +894,7 @@ const cases = [
     // a set's end card: the saved game is closed and the board shows the last puzzle, so G-D11 gives the tip and the banner
     await page.evaluate(() => window.__coach.trainStart('rated'));
     await page.evaluate(() => { const s = window.__coach.st.ses; s.count = s.i + 1; });
-    await solvePuzzle(page); await page.locator('#sessionCard [data-act="next"]').click();
+    await solvePuzzle(page); await nextBtn(page).click();
     await page.waitForFunction(() => window.__coach.st.ses && window.__coach.st.ses.finished);
     assert.equal(await slotOn(page, '#sessionCard .tipslot'), true, 'a set’s end card with a saved game has the tip');
     await page.waitForFunction(() => window.__ad.shown, null, { timeout: 5000 });
@@ -960,7 +969,11 @@ const cases = [
     await page.waitForFunction(() => window.__ad.calls.some((c) => c.m === 'resumeBanner'), null, { timeout: 20000 });
     const kept = await settled(page);
     assert.equal(await pad(page), 72, 'room is kept while the banner is expected');
-    if (vp.width === 360) assert.ok(kept > plain, 'and the card moved up for it (' + kept + ' vs ' + plain + ')');
+    // U2 (U2-D3): on phones Rani's bubble no longer stands above the result card, so the card sits higher. The least scroll that
+    // puts its buttons above the banner's zone (kept; "Fix 2" above checks that rule) is now less than the scroll that brings the
+    // whole card in without a banner (plain), where it was more before. What this case needs is that the two differ, so the
+    // give-back below is seen.
+    if (vp.width === 360) assert.notEqual(kept, plain, 'and the card is placed for the banner, not where it is without one (' + kept + ' vs ' + plain + ')');
     await page.evaluate(() => window.__ad.fail());
     await page.waitForFunction(() => document.getElementById('adPad').hidden, null, { timeout: 5000 });
     assert.equal(await pad(page), 0, 'no ad came: the padding is back to 0');
@@ -1001,7 +1014,7 @@ const cases = [
     if (!PH(vp)) return page;
     await page.evaluate(() => window.__coach.startPart('kq', 'learn'));
     await page.locator('#navNext').click();
-    assert.equal(await page.locator('#unitView .lessoncard').isVisible(), true);
+    assert.equal(await page.locator('#unitView .lessoncard').isVisible(), false, 'U2-D4: the lower step card is not shown on the board screen');
     assert.equal(await page.locator('#unitView .lessoncard .back').isVisible(), false, 'the step card’s own back button is not on the board screen: Close replaces it');
     await closeX(page);
     const waiting = async (why) => { assert.equal(await st(page, 'mode'), 'lesson', why); assert.equal(await page.evaluate(() => window.__coach.st.ls.i), 1, why + ': the step'); };
@@ -1135,14 +1148,14 @@ const cases = [
     await solvePuzzle(page);
     await page.evaluate(() => window.scrollTo(0, 260)); await page.waitForTimeout(100);
     assert.ok((await top()).y > 100, 'scrolled down to the Next button: ' + (await top()).y);
-    await page.locator('#sessionCard [data-act="next"]').click();
+    await nextBtn(page).click();
     let T = await top();
     assert.equal(T.y, 0, 'a new puzzle starts at the top'); assert.ok(T.board >= T.bar - 0.5, 'the whole board is under the bar');
     await closeX(page);
     await page.evaluate(() => window.__coach.startPart('kq', 'learn'));
     await page.evaluate(() => window.scrollTo(0, 260)); await page.waitForTimeout(100);
     assert.ok((await top()).y > 100);
-    await page.locator('#unitView [data-lnav="1"]').click();
+    await page.locator('#navNext').click(); // U2-D4: the lesson's one Next on phones (this case is phones only)
     T = await top();
     assert.equal(T.y, 0, 'the next lesson step starts at the top'); assert.ok(T.board >= T.bar - 0.5);
     return page;
@@ -1222,7 +1235,7 @@ const cases = [
       let n = await calls();
       await page.evaluate(() => window.__coach.trainStart('rated')); await top(tag + 'the first puzzle of a set');
       await page.evaluate(() => { const s = window.__coach.st.ses; s.count = s.i + 1; });
-      await solvePuzzle(page); await page.locator('#sessionCard [data-act="next"]').click();
+      await solvePuzzle(page); await nextBtn(page).click();
       await page.waitForFunction(() => window.__coach.st.ses && window.__coach.st.ses.finished);
       await banner(n); await settled();
       await page.locator('#sessionCard .ec-main').click(); await top(tag + '10 more puzzles from the end card');
@@ -1344,5 +1357,5 @@ async function run(list, vps, only) {
   process.exit(failures ? 1 : 0);
 }
 if (require.main === module) run(cases, VIEWPORTS, ONLY);
-else module.exports = { run, newPage, shot, st, hist, savedGame, idle, look, bar, resume, visibleIds, text, goTab, closeX, move, solvePuzzle, finishLesson, endCard, slotOn, adShown,
+else module.exports = { run, newPage, nextBtn, retryBtn, shot, st, hist, savedGame, idle, look, bar, resume, visibleIds, text, goTab, closeX, move, solvePuzzle, finishLesson, endCard, slotOn, adShown,
   prof, improver, club, dayOne, game, done, played, PH, WORDS, GAME12, SANS22, MATE1, PAST, NOW, DAY, PKEY, GKEY, TKEY };

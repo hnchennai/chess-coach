@@ -453,6 +453,11 @@
     scrHold = false; fixScreen();
     if (st.mode === 'friend') frBoardSync(); /* FC4: the friend board follows the friend store */
     fsRule(); /* FS1: full screen is decided before anything is drawn, so an end card is laid out, brought into view and read outside it */
+    /* FS1 (FS-D10), U2 (U2-D1): the set's Next and Try again show in the row under the board in full screen and on phones (the
+       same actions, data-act; the rule is Flow.rowNext). Set before the cards are drawn, so an end card that takes their
+       place finds its way to the focus (cardShown). */
+    var fsN = rowNext(), nx = $('fullNext'), rt = $('fullRetry'), fa = document.activeElement, had = fa === nx || fa === rt;
+    nx.hidden = !fsN; rt.hidden = !(fsN && st.ses.canRetry);
     /* Fix round 1: the game's hint count goes back to 0 when another activity takes the board (or at a restart); its words on
        the coach line go back with it, to what they were before the first hint */
     if (st.mode === 'play' && !st.hintLvl && st.fb && /^Hint [123]:/.test(st.fb.title || '')) { st.fb = st.fbPre || null; st.fbPre = null; }
@@ -499,29 +504,36 @@
     $('undoBtn').disabled = st.busy || !G.history({ verbose: true }).some(function (m) { return m.color === st.user; });
     $('reviewBtn').hidden = st.mode !== 'play';
     $('reviewBtn').disabled = st.busy || !G.history().length;
-    /* FS1 (FS-D10): in full screen the set's card is hidden, so its Next and Try again show in the bottom row (the same
-       actions, data-act). Focus never falls to the page when one of them goes: it moves to the top line's place text. */
-    var fsN = !!(st.fs && st.ses && st.ses.canNext && !sesEnded()), nx = $('fullNext'), rt = $('fullRetry'), fa = document.activeElement, had = fa === nx || fa === rt;
-    nx.hidden = !fsN; rt.hidden = !(fsN && st.ses.canRetry);
     $('playControls').hidden = !canHint && !fsN;
     $('flipBtn').hidden = !canHint; /* fix 8: an activity with no row of its own (a quiz) gets Next only, not Flip */
+    /* Focus never falls to the page when Next or Try again goes: in full screen it moves to the top line's place text; on a
+       phone's board screen (U2) to the Close bar's, unless an end card has taken it. */
     if (had && st.fs && fa.hidden) try { $('fullText').focus({ preventScroll: true }); } catch (e) {}
+    else if (had && fa.hidden && actOpen() && (document.activeElement === fa || document.activeElement === document.body)) try { $('actText').focus({ preventScroll: true }); } catch (e) {}
     $('navControls').hidden = st.mode !== 'review' && st.mode !== 'lesson';
     $('quizControls').hidden = !(st.mode === 'quiz' && st.qz && !st.qz.answered);
+    /* U2 fix round 1: when Safe or Blunder had the focus and the answer put Next in their place, the focus goes to Next */
+    if ((fa === $('qSafe') || fa === $('qBlunder')) && $('quizControls').hidden && nx.getClientRects().length) try { nx.focus({ preventScroll: true }); } catch (e) {}
     renderFriendBar(); /* FC4: Resign, Offer draw, a draw offer to answer */
     if (st.mode === 'lesson') { $('navFirst').hidden = $('navLast').hidden = true; $('navPrev').disabled = st.ls.i === 0; $('navNext').textContent = st.ls.i === st.ls.unit.lesson.length - 1 ? 'Finish ✓' : 'Next ›'; $('navPos').textContent = (st.ls.i + 1) + ' / ' + st.ls.unit.lesson.length; }
     else { $('navFirst').hidden = $('navLast').hidden = false; $('navPrev').disabled = false; $('navNext').textContent = 'Next ›'; }
+    /* U2-D4: on a phone the row is the lesson's only Prev and Next (the lesson card is not shown there), so its Next is the
+       screen's main button. Wide screens keep the lesson card's green Next; full screen is as it was (U2-D8). */
+    $('navNext').classList.toggle('primary', st.mode === 'lesson' && phone() && !st.fs);
     if (st.fs || $('coachStrip').classList.contains('more')) fsFade(); /* FS1 fix 6: after the rows above are set, so the bubble's room is final */
+    stripCue(); /* U2-D11: likewise */
   }
   /* F-D28: Hint is the filled (main) button only while a game, puzzle or drill is in progress on its own tab. On Home, and
      when an end card or a decided lesson goal holds the screen's main button, it is a plain button. */
   function hintMain() {
-    if (st.fs && st.ses && st.ses.canNext) return false; /* FS1: in full screen Next is then the bottom row's main button */
+    if (rowNext()) return false; /* FS1, U2-D1: in full screen and on phones Next is then the row's main button */
     if (!phone() && st.tab !== 'play') return false; /* G-D42: wide, Hint is green only while the Play tab is open */
     if (st.mode === 'play') return st.tab === 'play' && !G.game_over() && !goalMain(); /* F-D30: a goal card with only "Keep playing" leaves Hint filled */
     return !!st.ses && !sesEnded() && st.tab === ZTAB[zoneOf()];
   }
   function renderHint() { $('hintBtn').classList.toggle('primary', hintMain()); }
+  /* U2-D1: Next (and Try again) are in the row under the board: in full screen, and on phones (Flow.rowNext, unit tested) */
+  function rowNext() { return Flow.rowNext({ wide: !phone(), fs: !!st.fs, canNext: !!(st.ses && st.ses.canNext), ended: sesEnded() }); }
   /* ---------- piece tags and the name line (G1) ---------- */
   /* G-D15: the "Piece tags" switch. On unless the player turned it off. */
   function tagsOn() { return prof.pieceTags !== false; }
@@ -904,11 +916,22 @@
     if (on !== was) {
       if (on) { fsY = window.scrollY || 0; de.dataset.fs = '1'; } else delete de.dataset.fs;
       var strip = $('coachStrip'); strip._away = null; strip.classList.remove('away'); /* the current message shows */
+      placeStrip(on);
       if (st.v3d && window.Board3D && Board3D.isOn()) Board3D.resize(); /* criterion 8: resized, never rebuilt */
       if (!on && boardShown()) window.scrollTo(0, fsY); /* the page is where it was */
       fsMoved(on);
     }
     if (on) fsWords();
+  }
+  /* U2 (U2-D3): Rani's bubble stands under the button rows in the page (body.html), so on phones the buttons never move with
+     her words and reading and Tab order follow the screen. Full screen draws it above its bottom row, and FS1's rules
+     place the name line beside it by its place in the page: while full screen is open the bubble stands before the "You"
+     line, as it did before U2 (U2-D8). It moves only when full screen opens or closes; the focus it may hold is given to
+     Exit full screen or the Full screen button in the same step (fsMoved), or to an end card. */
+  function placeStrip(fs) {
+    var el = $('coachStrip'), at = fs ? document.querySelector('.boardcol > .pbot') : $('reviewEnd');
+    if (!el || !at || el.nextElementSibling === at) return;
+    at.parentNode.insertBefore(el, at);
   }
   /* Criterion 6: focus goes to Exit full screen on entering and, when the player left, back to the Full screen button (an end
      card that closed it takes the focus itself, as today). Entering is read out: "Full screen board", then the activity's name. */
@@ -958,8 +981,12 @@
   function turnLine() { var t = Flow.resumeLine(fullmove(G), G.turn() === st.user); return plain() ? t.replace(Flow.COPY.engineTurn, ', Rani\u2019s partner to move') : t; } /* D23: a Beginner never reads "engine" */
   function setPlace(s) { return Flow.setLine(s); }
   function lessonPlace(L) { return Flow.lessonLine(L.i, L.unit.lesson.length); }
+  /* The Close bar's words; full screen's top line shows the same (FS-D8). U2-D6, U2-D9: after a lesson's last step they keep
+     the lesson's name, with Flow.COPY.lessonDone as the second line, until the player moves on (st.end goes with a start,
+     Home, Close, or a move on the board), also over a game that waits on the board and in full screen's top line. */
   function actWords() {
     var n = G.history().length, bar = $('modeText').textContent; /* the mode bar's own words (renderMode), so a phone loses nothing it said */
+    if (st.end && UNIT[st.end.unit] && st.mode === 'play') return [UNIT[st.end.unit].title, Flow.COPY.lessonDone];
     if (st.mode === 'review' && st.rv) return [bar, $('navPos').textContent];
     if (st.mode === 'friend') return frWords(); /* FC4: the friend's name, whose move and the time left */
     if (st.mode === 'lesson' && st.ls) return [st.ls.unit.title, lessonPlace(st.ls)];
@@ -1494,13 +1521,17 @@
     var d = el.getBoundingClientRect().bottom + 8 - bottom, bt = boardRoom(el), need = 0;
     if (ad.room) { var bs = el.querySelectorAll('.ec-btns button'); for (var i = 0; i < bs.length; i++) if (bs[i].getClientRects().length) need = Math.max(need, bs[i].getBoundingClientRect().bottom - bottom); }
     /* with a banner coming: the least that puts the last button above its zone, never further (fix round 2). Without one:
-       the whole card, as far as the board allows. */
-    var by = ad.room ? need : d > 0 && bt >= 0 ? Math.min(d, bt) : 0;
+       the whole card, as far as the board allows. U2-D5: on a phone the end card of a lesson, a set or a drill also brings
+       its main button inside the screen, even if the board has to give way (Flow.revealBy, unit tested). */
+    var mb = phone() && (el.id === 'learnEnd' || el.id === 'sessionCard') ? el.querySelector('.ec-main') : null;
+    var by = ad.room ? need : Flow.revealBy({ full: d, board: bt, main: mb && mb.getClientRects().length ? mb.getBoundingClientRect().bottom + 8 - bottom : null });
     if (ad.room) ad.push = { el: el, y: window.scrollY, own: !!own };
     if (by <= 0) return;
     window.scrollBy({ top: by, behavior: window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }
-  /* A Learn or set end card: no scroll of its own (as before), unless a banner is coming to it. */
+  /* A Learn or set end card. U2-D5: on a phone it is read out and brought into view as a game's result is, and its main
+     button ends inside the screen (revealNow). Wide: no scroll of its own (as before), unless a banner is coming to it. */
+  function endShown(el) { cardShown(el); if (booted && phone()) revealEnd(el); else clearBanner(el); } /* never when the app opens */
   /* Fix round 2: no ad came for the end card on screen: its scroll goes back to where it is without a banner. */
   function giveBack() {
     var p = ad.push; ad.push = null;
@@ -1803,13 +1834,14 @@
     } else {
       var mt = (plain() && msg.titlePlain) || msg.title; /* D24: no notation in a Beginner's quiz title */
       body = '<div class="sesav">' + Avatar.coach(msgMood(msg), 52) + '</div>' + (mt ? '<h3' + (s.end ? ' class="ec-title" tabindex="-1"' : '') + '>' + esc(speak(mt)) + '</h3>' : '') + (msg.mv && !plain() ? '<p class="mono">' + figs(esc(msg.mv)) + '</p>' : '') + (msg.text ? '<p>' + speak(msg.text) + '</p>' : '') + (msg.tip ? '<p class="tip" style="margin-top:10px">' + speak(msg.tip) + '</p>' : '') +
-        (s.canNext ? '<div class="row2"><button class="btn primary" type="button" data-act="next">Next ›</button>' + (s.canRetry ? '<button class="btn" type="button" data-act="retry">Try again</button>' : '') + '</div>' : '') +
+        (s.canNext ? '<div class="row2 sesnext"><button class="btn primary" type="button" data-act="next">Next ›</button>' + (s.canRetry ? '<button class="btn" type="button" data-act="retry">Try again</button>' : '') + '</div>' : '') +
         (s.end ? stepEnd(s.unit, 'session', s.end.passed, s) + slotHost('step', s) : ''); /* an endgame drill that is over */
     }
     if (c._h !== head + body) { c._h = head + body; c.innerHTML = head + body; }
-    if ((s.finished || s.end) && (actOpen() || !phone())) s.late = false; /* round 2: its end card is on screen */
+    /* round 2: its end card is on screen. U2-D5: one that ended while its board screen was closed is brought into view now */
+    if ((s.finished || s.end) && (actOpen() || !phone())) { if (s.late && s.told && booted && phone()) revealEnd(c); s.late = false; }
     renderSlot(c.querySelector('[data-slot]'), 'step', s);
-    if ((s.finished || s.end) && !s.told) { s.told = true; cardShown(c); clearBanner(c); }
+    if ((s.finished || s.end) && !s.told) { s.told = true; endShown(c); }
   }
   function startSession(kind, opts) {
     stow(opts.unit ? 'learn' : 'train'); /* G2b: the newest wins on its own tab; another tab's waits (phones) */
@@ -2238,7 +2270,7 @@
     if (le._h !== leh) { le._h = leh; le.innerHTML = leh; }
     if (eu) renderSlot(le.querySelector('[data-slot]'), 'learn', st.end);
     renderSlots(); /* the desktop strip follows the Learn end card */
-    if (eu && !st.end.told) { st.end.told = true; cardShown(le); clearBanner(le); }
+    if (eu && !st.end.told) { st.end.told = true; endShown(le); }
     if (st.mode === 'lesson' && st.ls && !(phone() && st.scr !== 'act')) { /* G2a: a closed lesson leaves the course on Learn's page */
       var L = st.ls, step = L.unit.lesson[L.i];
       lv.hidden = true; uv.hidden = false;
@@ -2322,9 +2354,16 @@
     return 'neutral';
   }
   function stripText(h) { return String(h || '').replace(/<button[^>]*class="mvc"[^>]*data-p="(\w)"[^>]*>.*?<span class="mvt">([^<]*)<\/span><\/button>/g, function (_, p, t) { return GLYPH[p] + VS + t; }).replace(/<button[^>]*class="mvplay"[^>]*>.*?<\/button>/g, '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim(); }
-  function chipText(h) {
+  /* bold: U2-D10, a lesson step's key words stay bold in the bubble, as the lesson card had them (course.js marks them with a
+     plain <b>). Only a plain <b> and </b> are kept: every other tag is dropped and the rest is escaped, as before. */
+  function chipText(h, bold) {
     var parts = String(h || '').replace(/<span class="mline">.*?<button[^>]*class="mvplay"[^>]*>.*?<\/button><\/span>/g, '').replace(/(The line|Their plan|Full line):\s*/g, '').split(/(<button[^>]*class="mvc"[^>]*>.*?<\/button>)/);
-    return parts.map(function (x, i) { return i % 2 ? x : esc(String(x).replace(/<[^>]+>/g, '').replace(/\s+/g, ' ')); }).join('').trim();
+    return parts.map(function (x, i) {
+      if (i % 2) return x;
+      x = String(x); if (bold) x = x.replace(/[\u0001\u0002]/g, '').replace(/<b>/g, '\u0001').replace(/<\/b>/g, '\u0002');
+      x = esc(x.replace(/<[^>]+>/g, '').replace(/\s+/g, ' '));
+      return bold ? x.replace(/\u0001/g, '<b>').replace(/\u0002/g, '</b>') : x;
+    }).join('').trim();
   }
   function renderStrip() {
     var el = $('coachStrip'), t = '', x = '', mood = 'neutral', pl = plain(), pw = '';
@@ -2368,10 +2407,10 @@
     if (el.dataset.k === key) { fsBub(el, away || el.classList.contains('named')); return; } el.dataset.k = key;
     var av = Avatar.coach(mood, 46), had = fs && document.activeElement && document.activeElement.id === 'fullRani';
     if (fs) av = '<button type="button" class="ranib" id="fullRani" aria-controls="fullBub">' + av + '</button>';
-    el.innerHTML = t || x ? av + '<div class="bub"' + (fs ? ' id="fullBub"' : '') + '><b>' + esc(stripText(t)) + '</b><span>' + chipText(x) + '</span></div>' : '';
+    el.innerHTML = t || x ? av + '<div class="bub"' + (fs ? ' id="fullBub"' : '') + '><b>' + esc(stripText(t)) + '</b><span>' + chipText(x, st.mode === 'lesson') + '</span></div>' : '';
     fsBub(el, away || el.classList.contains('named'));
     if (had) { var nb = $('fullRani') || $('fullExit'); /* no message left: focus goes to Exit full screen, not to the page */ if (nb) try { nb.focus({ preventScroll: true }); } catch (e) {} }
-    if (pl && pw) revealStrip(el);
+    el._n = (el._n || 0) + 1; /* U2-D11: a new message, for the arrow at the screen's bottom edge (stripCue) */
   }
   /* FS1 fix 13: Rani's picture in full screen says what a tap does, and whether the message is showing */
   function fsBub(el, away) {
@@ -2385,18 +2424,30 @@
     var el = $('coachStrip'), b = st.fs ? el.querySelector('.bub') : null;
     el.classList.toggle('more', !!b && b.getClientRects().length > 0 && b.scrollHeight - b.scrollTop - b.clientHeight > 2);
   }
-  /* N-1: on phones, once the partner's move shows in a Beginner's strip, keep the strip above the fixed nav. Only when the
-     board's top stays on screen (or is already off it), never during a drag or while focus is in a panel or sheet. */
-  function revealStrip(el) {
-    if (!window.matchMedia || !matchMedia('(max-width: 600px)').matches || !window.requestAnimationFrame) return;
-    requestAnimationFrame(function () {
-      var a = document.activeElement, nav = document.querySelector('.tabs');
-      if (drag || !nav || !el.isConnected || (a && a.closest && a.closest('.panel, .sheet, .placement, .raninote'))) return;
-      /* G2a: with the tabs hidden (the board screen) the strip only has to clear the bottom of the screen */
-      var d = el.getBoundingClientRect().bottom + 8 - (nav.getClientRects().length ? nav.getBoundingClientRect().top : window.innerHeight), bt = boardRoom(el);
-      if (d <= 0 || (bt >= 0 && bt - d < 0)) return;
-      window.scrollBy({ top: d, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-    });
+  /* U2-D11 (fix round 1; it replaces N-1's scroll): on a phone, outside full screen, the page never scrolls by itself for Rani's
+     words, so the board and the buttons never move. When part of her message is below the screen (or the tab bar), the arrow
+     at the screen's bottom edge shows; a tap brings her words into view. It goes once her words have been on screen (a tap,
+     or the player's own scroll) and comes back with the next message that does not fit. It never lies over a square of the
+     board or a button (Flow.cueRoom). Checked on render, scroll and resize; no timer. */
+  function cueLow() { var nav = document.querySelector('.tabs'); return nav && nav.getClientRects().length && getComputedStyle(nav).position === 'fixed' ? nav.getBoundingClientRect().top : window.innerHeight; }
+  function stripCue() {
+    var c = $('stripCue'), el = $('coachStrip'), b = el.querySelector('.bub'), h = 0;
+    if (c && b && phone() && !document.documentElement.dataset.fs && b.getClientRects().length) {
+      var low = cueLow();
+      if (b.getBoundingClientRect().bottom <= low + 1) el._seen = el._n; /* her words are on screen */
+      else if (el._seen !== el._n) {
+        /* over Rani's picture column, beside her words, so it hides none of them (fix round 2) */
+        var av = el.querySelector(':scope > :not(.bub)'), ar = av && av.getClientRects().length ? av.getBoundingClientRect() : null;
+        var l = ar ? ar.left + ar.width / 2 - 22 : window.innerWidth / 2 - 22, boxes = [];
+        [$('board')].concat([].slice.call(document.querySelectorAll('.boardcol button'))).forEach(function (x) {
+          if (x === c || el.contains(x) || !x.getClientRects().length) return;
+          var r = x.getBoundingClientRect(); boxes.push({ l: r.left, r: r.right, t: r.top, b: r.bottom });
+        });
+        h = Flow.cueRoom({ low: low, l: l, r: l + 44, boxes: boxes });
+        if (h) { c.style.bottom = (window.innerHeight - low) + 'px'; c.style.height = h + 'px'; c.style.left = l + 'px'; }
+      }
+    }
+    if (c && c.hidden !== !h) { if (!h && b && document.activeElement === c) { b.setAttribute('tabindex', '-1'); try { b.focus({ preventScroll: true }); } catch (e) {} } c.hidden = !h; } /* the focus is never left on the page */
   }
   function setTheme(id) {
     if (!Avatar.SETS[id]) return;
@@ -3197,7 +3248,19 @@
     this._away = away ? this._msg : null; this.classList.toggle('away', away); fsBub(this, away); fsFade();
   });
   $('coachStrip').addEventListener('scroll', fsFade, true); /* the fade goes at the end of the message */
-  window.addEventListener('resize', function () { if (st.fs) fsFade(); });
+  window.addEventListener('resize', function () { if (st.fs) fsFade(); stripCue(); });
+  window.addEventListener('scroll', stripCue, { passive: true });
+  $('stripCue').setAttribute('aria-label', FS_COPY.show); /* FS1's words: no new wording */
+  /* U2-D11: the arrow brings Rani's words into view, just enough (smooth unless reduce motion), and then goes. Pressed from the
+     keyboard, the focus goes to her words. */
+  $('stripCue').addEventListener('click', function () {
+    var el = $('coachStrip'), b = el.querySelector('.bub'), had = document.activeElement === this;
+    el._seen = el._n; this.hidden = true;
+    if (!b) return;
+    var d = b.getBoundingClientRect().bottom + 8 - cueLow();
+    if (d > 0) window.scrollBy({ top: d, behavior: window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    if (had) { b.setAttribute('tabindex', '-1'); try { b.focus({ preventScroll: true }); } catch (e) {} }
+  });
   $('flipBtn').addEventListener('click', function () { st.flipped = !st.flipped; render(); if (st.mode === 'play') save(); });
   $('newBtn').addEventListener('click', function () { newGame(false); });
   $('reviewBtn').addEventListener('click', function () { if (G.history().length) enterReview(null); });
@@ -3208,6 +3271,25 @@
   $('navLast').addEventListener('click', function () { if (st.mode === 'review') navTo(st.rv.sans.length); });
   $('qSafe').addEventListener('click', function () { answerQuiz(false); });
   $('qBlunder').addEventListener('click', function () { answerQuiz(true); });
+  /* U2-D13 (fix rounds 1 and 2): a tap that changes what the rows under the board hold (Safe, Blunder, Next, Try again, the
+     lesson's Finish) makes the rows ignore taps for 0.6 s, counted from the last tap the rows saw (one they ignored counts
+     too), so the second tap of a double tap, even a child's slower one, never lands on what took the first one's place
+     (Blunder, Flip). A lesson's ordinary Next and Prev do not change the row, so fast paging works. On phones and in full
+     screen alike (the same rows). A mouse's double click is held the same way (its second click, e.detail 2). The keyboard
+     is not delayed: a key press is meant, but a held Enter on one of them is one press (its repeats are not clicks). Nothing
+     waits: the first tap acts at once. */
+  var rowHold = 0;
+  function rowChanger(b) { return /^(qSafe|qBlunder|fullNext|fullRetry)$/.test(b.id) || (b.id === 'navNext' && st.mode === 'lesson' && !!st.ls && st.ls.i === st.ls.unit.lesson.length - 1); }
+  function rowGuard(e) {
+    var b = e.target && e.target.closest ? e.target.closest('button') : null;
+    if (!b || !b.closest('.boardcol > .controls')) return;
+    if (e.type === 'keydown') { if (e.repeat && e.key === 'Enter' && rowChanger(b)) e.preventDefault(); return; }
+    /* a tap is told apart by click.pointerType, which Chromium sets on a click from Chrome and Android WebView 92 on */
+    if ((e.pointerType === 'touch' || e.pointerType === 'pen' || e.detail > 1) && Date.now() < rowHold) { rowHold = Date.now() + 600; e.preventDefault(); e.stopImmediatePropagation(); return; }
+    if (rowChanger(b)) rowHold = Date.now() + 600;
+  }
+  document.addEventListener('click', rowGuard, true);
+  document.addEventListener('keydown', rowGuard, true);
   $('moves').addEventListener('click', function (e) {
     var td = e.target.closest('td[data-ply]'); if (!td || st.mode === 'friend') return; /* FC4: a friend game is reviewed only once it ends */
     if (st.mode !== 'review') enterReview(null);

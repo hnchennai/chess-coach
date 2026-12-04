@@ -40,7 +40,7 @@ async function solveIt(page, sel) {
 }
 // After the puzzle: Next, then the end card.
 async function toEnd(page) {
-  await page.locator('#sessionCard [data-act="next"]').click();
+  await G.nextBtn(page).click();
   await page.waitForFunction(() => window.__coach.st.ses && window.__coach.st.ses.finished);
   return page.evaluate(() => {
     const c = document.getElementById('sessionCard'), on = (e) => !!e && e.getClientRects().length > 0, tx = (q) => { const e = c.querySelector(q); return on(e) ? e.textContent.replace(/\s+/g, ' ').trim() : null; };
@@ -124,7 +124,7 @@ const cases = [
     assert.equal(meta, W.title, 'fix 5: the header says Today’s puzzle under the Daily puzzle eyebrow, not 1 of 1 and not the eyebrow twice');
     if (PH(vp)) assert.equal(await page.locator('#actPlace').innerText(), W.title, 'and so does the Close bar');
     await solvePuzzle(page);
-    assert.equal(await page.locator('#sessionCard [data-act="retry"]').count(), 0);
+    assert.equal(await page.locator('[data-act="retry"]:visible').count(), 0);
     const e = await toEnd(page);
     assert.equal(e.title, W.title); assert.equal(e.text, W.solved, 'the end card says it was solved');
     assert.equal(e.main, '10 more puzzles', 'DP-D11: the main button'); assert.deepEqual(e.small, ['Home'], 'and a small Home; no "Go again"');
@@ -169,7 +169,7 @@ const cases = [
     await miss(page);
     assert.equal(await page.evaluate(() => window.__coach.st.ses.ok), false, 'it was a miss');
     await page.waitForFunction(() => document.querySelector('#sessionCard [data-act="next"]'));
-    assert.equal(await page.locator('#sessionCard [data-act="retry"]').count(), 0, 'one try a day: no "Try again"');
+    assert.equal(await page.locator('[data-act="retry"]:visible').count(), 0, 'one try a day: no "Try again"');
     const e = await toEnd(page);
     assert.equal(e.title, W.title); assert.equal(e.text, W.missed, 'the end card says it was not this time');
     assert.equal(e.main, '10 more puzzles'); assert.deepEqual(e.small, ['Home']);

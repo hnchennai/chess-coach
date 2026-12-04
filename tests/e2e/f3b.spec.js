@@ -16,6 +16,9 @@ const URL = ORIGIN + '/index.html';
 const SHOTS = process.env.F3B_SHOTS || '';
 const PKEY = 'suresh-chess-coach.profile.v1', GKEY = 'suresh-chess-coach.v1', TKEY = 'suresh-chess-coach.tab';
 const VIEWPORTS = [{ width: 360, height: 800 }, { width: 412, height: 915 }, { width: 1280, height: 900 }, { width: 915, height: 412 }].filter((v) => !process.env.F3B_VP || String(v.width) === process.env.F3B_VP);
+// U2 (U2-D1, U2-D2): on phones a set's Next is in the button row under the board (#fullNext, the same action); the set's
+// card keeps its own only on wide screens.
+const nextBtn = (page) => { const v = page.viewportSize(); return page.locator(v.width <= 860 || v.height < 500 ? '#fullNext' : '#sessionCard [data-act="next"]'); };
 const ONLY = process.env.F3B_ONLY ? new RegExp(process.env.F3B_ONLY) : null;
 const NOW = Date.now(), DAY = 86400000;
 const REAL = 'ca-app-pub-1437334216467981/6215501975', TEST = 'ca-app-pub-3940256099942544/9214589741';
@@ -263,7 +266,7 @@ async function playSet(page) {
   await page.waitForFunction(() => window.__coach.st.ses && window.__coach.st.pz);
   await page.evaluate(() => { const s = window.__coach.st.ses; s.i = s.count - 1; s.right = s.count - 1; s.wrong = 0; });
   await solvePuzzle(page);
-  await page.locator('#sessionCard [data-act="next"]').click();
+  await nextBtn(page).click();
   await page.waitForFunction(() => window.__coach.st.ses && window.__coach.st.ses.finished);
 }
 // Nothing brings the banner on for a second and a half, and it is not on screen.

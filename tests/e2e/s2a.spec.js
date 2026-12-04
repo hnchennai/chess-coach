@@ -13,6 +13,9 @@ const URL = 'http://127.0.0.1:' + PORT + '/index.html';
 const SHOTS = process.env.S2A_SHOTS || '';
 const PKEY = 'suresh-chess-coach.profile.v1', GKEY = 'suresh-chess-coach.v1', TKEY = 'suresh-chess-coach.tab';
 const VIEWPORTS = [{ width: 360, height: 800 }, { width: 412, height: 915 }, { width: 1280, height: 900 }].filter((v) => !process.env.S2A_VP || String(v.width) === process.env.S2A_VP);
+// U2 (U2-D1, U2-D2): on phones a set's Next is in the button row under the board (#fullNext, the same action); the set's
+// card keeps its own only on wide screens.
+const nextBtn = (page) => { const v = page.viewportSize(); return page.locator(v.width <= 860 || v.height < 500 ? '#fullNext' : '#sessionCard [data-act="next"]'); };
 const ONLY = process.env.S2A_ONLY ? new RegExp(process.env.S2A_ONLY) : null;
 const NOW = Date.now(), DAY = 86400000;
 const PARTNER = 'Rani’s practice partner';
@@ -666,7 +669,7 @@ const cases = [
       const after = await page.locator('#sessionCard').innerText();
       assert.ok(!ENG.test(after), 'quiz answer: ' + after);
       if (/safe/i.test(await page.evaluate(() => window.__coach.st.ses.msg.title))) sawSafe = /This is the best move here\./.test(after);
-      await page.locator('#sessionCard [data-act="next"]').click();
+      await nextBtn(page).click();
     }
     assert.ok(sawSafe, 'saw a safe item with "This is the best move here."');
     await page.evaluate(() => window.__coach.startPart('kq', 'apply'));
@@ -911,16 +914,34 @@ const cases = [
     return page;
   }],
   // ---------------- Fix round 3 ----------------
-  ['N-1: at 360x640 a long Beginner strip is scrolled above the nav after the partner moves', async (vp) => {
+  // U2 (next-step.product.md, U2-D3 and scenario 7) changed this case. Rani's bubble now stands under the button row, about
+  // 100px lower, so at 360x640 the very long message of the old case can no longer end above the screen's bottom with the
+  // board's top still on screen. Scenario 7 decides that case: the buttons stay on screen under the board and the page
+  // scrolls to read the rest. N-1's promise is kept, and checked, for the game's own message (GAME_CHECK as it is).
+  ['N-1: at 360x640 a Beginner strip is above the screen bottom after the partner moves; a very long one leaves the buttons on screen and the page scrolls to read it (U2 scenario 7)', async (vp) => {
     if (vp.width !== 360) return newPage(vp);
-    const long = Object.assign({}, GAME_CHECK, { fb: Object.assign({}, GAME_CHECK.fb, { text: 'This gives away material or position. Your bishop on d2 had no defender, so the queen took it for free. Before every move, look at the square your piece stands on and ask what can take it.' }) });
-    const page = await seeded({ width: 360, height: 640 }, prof({ course: done('rules', 'special') }), long, 'play');
     // G2a: phones hide the tab bar on the board screen, so the strip must end above the bar when it shows, else above the screen's bottom
     const fits = () => { const s = document.querySelector('#coachStrip .bub'), n = document.querySelector('.tabs'), low = n && n.offsetParent !== null ? n.getBoundingClientRect().top : window.innerHeight; return { ok: !!s && s.getBoundingClientRect().bottom <= low, strip: document.querySelector('#coachStrip').getBoundingClientRect().bottom, low, navShown: !!n && n.offsetParent !== null, board: document.getElementById('board').getBoundingClientRect().top }; };
+    let page = await seeded({ width: 360, height: 640 }, prof({ course: done('rules', 'special') }), GAME_CHECK, 'play');
     await page.waitForFunction(`(${fits})().ok`, null, { timeout: 3000 }).catch(() => {});
-    const r = await page.evaluate(fits);
+    let r = await page.evaluate(fits);
     assert.ok(r.strip <= r.low, 'strip bottom above the nav top, or the screen bottom when the nav is hidden: ' + JSON.stringify(r));
     assert.ok(r.board >= 0, 'board top still on screen');
+    assert.ok((await page.locator('#coachStrip').innerText()).includes('Rani’s partner took your bishop. Check!'));
+    assert.deepEqual(page.errors, []); await page.context().close();
+    // U2 scenario 7: a very long message
+    const long = Object.assign({}, GAME_CHECK, { fb: Object.assign({}, GAME_CHECK.fb, { text: 'This gives away material or position. Your bishop on d2 had no defender, so the queen took it for free. Before every move, look at the square your piece stands on and ask what can take it.' }) });
+    page = await seeded({ width: 360, height: 640 }, prof({ course: done('rules', 'special') }), long, 'play');
+    await page.waitForTimeout(600);
+    const g = await page.evaluate(() => {
+      const box = (e) => { const b = e.getBoundingClientRect(); return { y: b.top, b: b.bottom }; }, on = (e) => e.getClientRects().length > 0, sp = document.querySelector('#coachStrip .bub span');
+      return { board: box(document.getElementById('board')), bar: document.getElementById('actBar').getBoundingClientRect().bottom, btns: [...document.querySelectorAll('#playControls button')].filter(on).map(box), strip: box(document.querySelector('#coachStrip .bub')), cut: sp.scrollHeight > sp.clientHeight + 1, vh: innerHeight, sh: document.documentElement.scrollHeight, y: scrollY };
+    });
+    assert.ok(g.board.y >= g.bar - 0.5, 'the whole board is still on screen under the Close bar: ' + JSON.stringify(g.board));
+    assert.ok(g.btns.length >= 2 && g.btns.every((b) => b.y >= g.board.b - 0.5 && b.b <= g.vh + 0.5), 'the buttons are on screen under the board: ' + JSON.stringify(g.btns));
+    assert.ok(g.strip.y >= Math.max(...g.btns.map((b) => b.b)) - 0.5, 'the bubble is under the buttons');
+    assert.equal(g.cut, false, 'the whole message is in the bubble (not cut)');
+    assert.ok(g.sh >= g.strip.b + g.y - 0.5, 'the page scrolls to read the rest: ' + g.sh + ' vs ' + (g.strip.b + g.y));
     assert.ok((await page.locator('#coachStrip').innerText()).includes('Rani’s partner took your bishop. Check!'));
     return page;
   }],

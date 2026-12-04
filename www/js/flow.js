@@ -16,7 +16,9 @@
     /* G-D36 (fix round 1) */
     ended: 'Your game ended', seeEnd: 'See the end', reviewShort: 'Review',
     /* G2b fix round 2: the result card's line for a loss (G-D28: a Beginner never reads "engine") */
-    engineWins: 'Checkmate. Engine wins.', partnerWins: 'Checkmate. Rani\u2019s partner wins.'
+    engineWins: 'Checkmate. Engine wins.', partnerWins: 'Checkmate. Rani\u2019s partner wins.',
+    /* U2 (next-step.product.md, "New wording"): the Close bar's second line after a lesson's last step */
+    lessonDone: 'Lesson finished'
   };
   /* go names the action the app wires to a button: review, newgame, home, nextlesson (the next lesson's next part), tryagain
      (the lesson game again), again (the same step again), part (the lesson's next part), more (10 more puzzles), step (the
@@ -101,6 +103,23 @@
   /* No dead end: the board screen is only kept while the selected tab is the activity's own tab, or the Learn end card is
      up (the board is back on the game by then, the tab is still Learn). Anything else falls back to the tab page. */
   function keepsScreen(s) { return !!s && (s.tab === s.zoneTab || (!!s.learnEnd && s.tab === 'path')); }
+  /* ---------- U2: the next step is always visible on phones (docs/specs/next-step.product.md) ---------- */
+  /* U2-D1, U2-D8: after a puzzle, a quiz answer or an opening line, Next (and Try again, when the card would show one) is in
+     the button row under the board on phones, as it is in full screen at every width (FS-D10, FS-D23). A wide screen outside
+     full screen keeps the card's own buttons. Never once the set is over: its end card has the next step.
+     s: { wide, fs, canNext, ended } */
+  function rowNext(s) { return !!s && (!!s.fs || s.wide === false) && !!s.canNext && !s.ended; }
+  /* U2-D5: how far the page scrolls to bring an end card into view (px; 0: it stays).
+     s.full: how far the card's foot is under the screen. s.board: how far the page may go before the board's top leaves
+     the screen (under 0: it already has). s.main: how far the foot of the card's main button is under the screen, for the
+     end card of a lesson, a set or a drill; null for a game's result.
+     A game's result (as before): the whole card, as far as the whole board stays on screen. A lesson's, a set's or a
+     drill's card: the same, and at least until its main button is inside the screen (the activity on the board is over). */
+  function revealBy(s) {
+    if (!s) return 0;
+    var keep = s.full > 0 && s.board >= 0 ? Math.min(s.full, s.board) : 0;
+    return Math.max(0, keep, s.main == null ? 0 : s.main);
+  }
   /* THE RULE FOR "A BOARD IS IN USE" (criterion 7, G-D11). Phones: only while the board screen is open with no end card on
      it; a saved game or a lesson the player has closed does not count. Wide: the board is always on screen, so today's rule
      (F-D4): a lesson, review, unfinished set or unfinished game. The level check counts everywhere. A missing fact means yes.
@@ -328,6 +347,6 @@
   }
 
   return { RESUME_KEY: RESUME_KEY, backStep: backStep, onOpen: onOpen, entryOf: entryOf, entryOk: entryOk, writeResume: writeResume, readResume: readResume, resumeCard: resumeCard, waitingPart: waitingPart, endsUnseen: endsUnseen, endedCard: endedCard, endedLine: endedLine, lessonLine: lessonLine, setLine: setLine,
-    firstLook: firstLook, drillZone: drillZone, resumesLesson: resumesLesson, bannerRoom: bannerRoom, actOpen: actOpen, tabsHidden: tabsHidden, keepsScreen: keepsScreen, inUse: inUse, slotOk: slotOk, resumeLine: resumeLine, resumeTitle: resumeTitle, startTab: startTab, closeTab: closeTab,
+    rowNext: rowNext, revealBy: revealBy, firstLook: firstLook, drillZone: drillZone, resumesLesson: resumesLesson, bannerRoom: bannerRoom, actOpen: actOpen, tabsHidden: tabsHidden, keepsScreen: keepsScreen, inUse: inUse, slotOk: slotOk, resumeLine: resumeLine, resumeTitle: resumeTitle, startTab: startTab, closeTab: closeTab,
     afterGame: afterGame, goalCard: goalCard, afterReview: afterReview, afterStep: afterStep, cont: cont, asks: asks, COPY: COPY };
 });

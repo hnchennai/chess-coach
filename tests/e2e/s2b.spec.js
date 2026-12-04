@@ -574,7 +574,9 @@ const cases = [
       assert.ok(/step 2 of/i.test(await page.locator('#resumePath .rs-line').innerText()), 'the Resume card names step 2');
       await page.locator('#resumePath .rs-go').click();
     }
-    assert.ok(/step 2 of/i.test(await page.locator('#unitView .lessoncard').innerText()), 'still on step 2');
+    // U2-D4: on phones the lower step card is not shown; the row under the board says the step
+    if (col1(vp)) assert.ok(/^2 \/ \d+$/.test((await page.locator('#navPos').innerText()).trim()), 'still on step 2');
+    else assert.ok(/step 2 of/i.test(await page.locator('#unitView .lessoncard').innerText()), 'still on step 2');
     // A puzzle session (Train is open after 3 lessons): Home and back keeps the item.
     await page.evaluate(() => window.__coach.trainStart('rated'));
     await page.waitForFunction(() => window.__coach.st.mode === 'puzzle');

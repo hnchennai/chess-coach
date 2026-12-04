@@ -26,7 +26,7 @@ const rawSaved = (page) => page.evaluate((k) => localStorage.getItem(k), RKEY);
 const card = async (page, zone) => { await goTab(page, ZT[zone][0]); const r = await resume(page, ZT[zone][1]); return r && [r.title, r.line, r.kick, r.button]; };
 const cards = async (page) => ({ play: await card(page, 'play'), learn: await card(page, 'learn'), train: await card(page, 'train') });
 const open = async (page, zone) => { await goTab(page, ZT[zone][0]); await page.locator('#' + ZT[zone][1] + ' .rs-go').click(); };
-const next = async (page) => { const i = await page.evaluate(() => window.__coach.st.ses.i); await page.locator('#sessionCard [data-act="next"]').click(); await page.waitForFunction((k) => { const c = window.__coach.st; return c.ses && (c.ses.i > k || c.ses.finished); }, i); };
+const next = async (page) => { const i = await page.evaluate(() => window.__coach.st.ses.i); await G.nextBtn(page).click(); await page.waitForFunction((k) => { const c = window.__coach.st; return c.ses && (c.ses.i > k || c.ses.finished); }, i); };
 // What is on the board, in plain data.
 const onBoard = (page) => page.evaluate(() => {
   const c = window.__coach.st, s = c.ses;
@@ -432,7 +432,7 @@ const cases = [
       assert.deepEqual([F2.title, F2.next, F2.retry], ['Not quite', true, true], 'its result, with Next and Try again, as when it was missed');
       assert.equal(/review list/.test(F2.text), true, 'a miss does come back in the review list');
       assert.equal(await page.evaluate(() => window.__coach.st.arrows.length), 1, 'the winning move is shown');
-      await page.locator('#sessionCard [data-act="retry"]').click(); await puzzleReady(page);
+      await G.retryBtn(page).click(); await puzzleReady(page);
       await solvePuzzle(page);
       B = await onBoard(page);
       assert.deepEqual([B.right, B.wrong], [1, 1], 'a second try after the restore changes no score');
@@ -527,7 +527,7 @@ const cases = [
     assert.deepEqual([(await saved(page)).train.review, (await saved(page)).train.count, (await saved(page)).train.items.slice().sort()], [true, 2, ids.slice().sort()]);
     await solvePuzzle(page); await next(page); await puzzleReady(page); await solvePuzzle(page);
     assert.equal((await saved(page)).train.i, 1);
-    await page.locator('#sessionCard [data-act="next"]').click();
+    await G.nextBtn(page).click();
     await page.waitForFunction(() => window.__coach.st.ses && window.__coach.st.ses.finished);
     assert.equal(await rawSaved(page), null, 'the finished set is not saved');
     await goTab(page, 'coach'); await goTab(page, 'train'); assert.equal(await resume(page, 'resumeTrain'), null);
@@ -587,7 +587,7 @@ const cases = [
     assert.deepEqual([B.mode, B.line, B.right, B.wrong], ['book', L0.line, 1, 0]);
     const R = await page.evaluate(() => { const b = window.__coach.st.bk, c = document.getElementById('sessionCard'); return { done: b.done, fen: b.g.fen(), title: c.querySelector('h3').textContent, next: !!c.querySelector('[data-act="next"]') }; });
     assert.deepEqual(R, { done: true, fen: L0.fen, title: 'Line complete, no mistakes', next: true }, 'the line comes back complete, Next ready (round 2: with its own outcome, saved)');
-    await page.locator('#sessionCard [data-act="next"]').click();
+    await G.nextBtn(page).click();
     await page.waitForFunction(() => window.__coach.st.ses.finished);
     assert.deepEqual([await page.evaluate(() => window.__coach.st.ses.right), await rawSaved(page)], [1, null], 'Next ends the set with its one result');
     assert.equal((await G.endCard(page, '#sessionCard')).title, 'Session complete', 'round 2, item 1: its end card');
@@ -607,6 +607,10 @@ const cases = [
     const endShown = async (why) => {
       const L = await look(page), E = await G.endCard(page, '#sessionCard');
       assert.deepEqual([L.scr, L.tab, L.board, L.tabs, L.end, E.shown, E.title], ['act', 'path', true, true, '1', true, 'Session complete'], why + ': the board screen with the set’s end card, the tabs back');
+      // U2-D5 (next-step.product.md): the end card is brought into view as its screen opens: its main button is inside the screen
+      await page.waitForTimeout(900);
+      const M = await page.evaluate(() => { const m = document.querySelector('#sessionCard .ec-main').getBoundingClientRect(), n = document.querySelector('.tabs'), fixed = n.getClientRects().length > 0 && getComputedStyle(n).position === 'fixed'; return { top: m.top, bottom: m.bottom, low: fixed ? n.getBoundingClientRect().top : innerHeight, bar: document.getElementById('actBar').getBoundingClientRect().bottom }; });
+      assert.ok(M.top >= M.bar - 0.5 && M.bottom <= M.low + 0.5, why + ': U2-D5: the end card’s main button is inside the screen: ' + JSON.stringify(M));
     };
     // a restart in the wait
     await toLast();
@@ -637,7 +641,7 @@ const cases = [
     await page.reload(); await page.waitForFunction(() => window.__coach && window.Placement);
     await open(page, 'train');
     assert.deepEqual([(await onBoard(page)).done, (await onBoard(page)).i], [true, 1]);
-    await page.locator('#sessionCard [data-act="next"]').click();
+    await G.nextBtn(page).click();
     const E = await G.endCard(page, '#sessionCard'), L = await look(page);
     assert.deepEqual([E.shown, E.title, L.scr, L.tabs], [true, 'Session complete', 'act', true]);
     return page;

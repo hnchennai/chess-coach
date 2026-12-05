@@ -93,6 +93,9 @@ jobs:
           # firebaseMessagingVersion 25.0.1, FCM auto-init off, the push icon and channel in the manifest. The script fails the
           # step if anything did not apply.
           sh scripts/android-friends.sh android
+          # U3 (U3-D2): the normal VIBRATE permission, so the WebView's navigator.vibrate can buzz on a capture. The script fails
+          # the step if it did not apply.
+          sh scripts/android-u3.sh android
           cat android/app/src/main/AndroidManifest.xml android/variables.gradle
 
       # Gradle distributions live on GitHub releases. Unsigned downloads can fail (GitHub incident, 2026-11-08),
@@ -182,6 +185,10 @@ jobs:
       # auto-init off, the push icon and channel, the push service, and the Google services plugin's chess-coach-100 values.
       - name: Check the merged manifest (challenge links and push)
         run: sh scripts/android-friends.sh --check-merged android
+
+      # U3 (U3-D2): the merged manifest still asks for VIBRATE (the buzz on a capture)
+      - name: Check the merged manifest (vibration)
+        run: sh scripts/android-u3.sh --check-merged android
 
       - uses: actions/upload-artifact@v4
         with:

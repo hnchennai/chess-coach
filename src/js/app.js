@@ -1873,7 +1873,7 @@
        old board): it moves on now, so it is never asked again */
     if (first && counted && (s.kind === 'squares' || s.kind === 'reach')) {
       /* round 2, item 1: the last one: the set ends now, on its own board screen with its end card (as its timer would have) */
-      if (s.i + 1 >= s.count) { resetHints(); s.cnt = true; if (s.kind === 'squares') { startSquare(); st.sq.done = true; } else { startReach(); st.rc.done = true; } s.i++; return finishSession(true); } /* fix round 1, fix 6: no second cheer */
+      if (s.i + 1 >= s.count) { resetHints(); s.cnt = true; if (s.kind === 'squares') { startSquare(); st.sq.done = true; } else { startReach(); st.rc.done = true; } s.i++; return finishSession(); } /* the set ends now, on its board screen: its cheer comes now (fix round 2, fix 3) */
       s.i++; counted = false;
     }
     var done = !!(first && counted); /* a counted puzzle, question or opening line comes back finished, showing its result, Next ready */
@@ -1888,12 +1888,12 @@
     else if (s.kind === 'reach') startReach();
     else if (s.kind === 'book') startBook(s.items[s.i], done);
   }
-  function finishSession(resumed) {
+  function finishSession() {
     var s = st.ses; s.finished = true;
     s.late = phone() && !actOpen(); /* round 2, item 1: it ended while its board screen was closed: its card stays until its end card is seen */
     if (s.unit && s.part && (s.pass == null || s.right >= s.pass)) markUnit(s.unit, s.part);
     saveProfile(); renderPath(); render();
-    if (!resumed && !isDaily(s) && Delight.setCheers(s)) cheer(); /* U3-D10, Q5: a passed set (no pass mark: half or more solved); the daily puzzle cheered when solved; a set resumed after its last answer was scored ends without a second cheer */
+    if (!s.cheered && !isDaily(s) && Delight.setCheers(s)) { s.cheered = true; cheer(); } /* U3-D10, Q5: a passed set (no pass mark: half or more solved), once; the daily puzzle cheered when solved. Fix round 2, fix 3: a set resumed after its last answer was scored ends now, so its one cheer comes now */
   }
   function markUnit(id, part) {
     var wasOpen = unlockedByLessons(), wasComplete = Profile.levelComplete(prof, UNITS, unitDone);

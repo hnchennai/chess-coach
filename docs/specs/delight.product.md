@@ -29,6 +29,7 @@ Every player, on the web and on Android. Vibration is on Android only.
 | U3-D9 | The buzz is for any capture on the board in a game, a puzzle or a drill, by either side. Not for review steps or lesson pages | Decided by Claude, told to Suresh |
 | U3-D10 | The cheer and the chime also come when a set of puzzles or a drill is passed, and when the daily puzzle is solved. A set with no pass mark counts as passed when at least half its puzzles were solved. A draw, a loss and "Almost there" get neither | Suresh, 2026-12-05 |
 | U3-D11 | Any win in a friend game cheers: checkmate, resign, time or the friend leaving | Suresh, 2026-12-05 |
+| U3-D12 | The stars may sit over empty space (blank card areas and the background of Rani's bubble), never over a button, a word, a picture or a square | Suresh, 2026-12-05 |
 
 ## New wording (all of it)
 | Where | Text |
@@ -52,7 +53,7 @@ Every player, on the web and on Android. Vibration is on Android only.
 2. A move plays the move sound; a capture plays the capture sound; a move that gives check plays the check sound (check wins over capture). One sound per move, never two at once.
 3. On Android, with Vibration on, every capture in a game, a puzzle or a drill buzzes once, short (about 40 ms). No buzz anywhere else.
 4. A win (checkmate by the player, or the partner resigns in a friend game), a solved puzzle (sets, daily, drills), a passed set or drill and a finished lesson each play the chime and the cheer exactly once, about 0.6 s, and then the screen is as it is today.
-5. The stars sit outside the squares (on the frame and around it), in 2D, in 3D and in full screen. They never take a tap or move a button.
+5. The stars sit around the board, outside the squares, in 2D, in 3D and in full screen, over empty space only (blank card areas and the background of Rani's bubble), never over a button, a word, a picture or a square. They never take a tap or move a button.
 6. In 2D a piece slides in 150 to 200 ms for every single move in U3-D8. Castling slides both the king and the rook. A capture slides the piece onto the square and the taken piece is gone at the end. Taps during a slide are not lost.
 7. With reduce motion on: no slide, no stars, no jump; sounds and the buzz work.
 8. With Sounds off nothing plays; with Vibration off nothing buzzes. The app makes no sound in the background or when the screen is off.

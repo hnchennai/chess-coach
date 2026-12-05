@@ -4,14 +4,14 @@
 // is real) and Delight.log (which sound, buzz, slide and cheer the app asked for). The buzz: a fake navigator.vibrate and a
 // fake Capacitor saying Android. Geometry is measured (bounding boxes and the slide's frames), not read from class names.
 // Run: U3_VP=412x915 node tests/e2e/u3.spec.js   (serves www/ itself; needs Playwright with Chromium). One viewport per process.
-// U3_VP: 360x800 | 412x915 | 1280x900 | 915x412. U3_ONLY=<regex> runs matching cases. U3_SHOTS=<dir> saves the screenshots.
+// U3_VP: 360x800 | 360x640 | 412x915 | 1280x900 | 915x412. U3_ONLY=<regex> runs matching cases. U3_SHOTS=<dir> saves the screenshots.
 // Built on the helpers of g2.spec.js.
 const assert = require('assert/strict');
 const path = require('path');
 const G = require('./g2.spec.js');
 const { newPage, st, hist, idle, goTab, solvePuzzle, finishLesson, prof, club, game, PH, MATE1, NOW, DAY, PKEY } = G;
 
-const ALL = [{ width: 360, height: 800 }, { width: 412, height: 915 }, { width: 1280, height: 900 }, { width: 915, height: 412 }];
+const ALL = [{ width: 360, height: 800 }, { width: 360, height: 640 }, { width: 412, height: 915 }, { width: 1280, height: 900 }, { width: 915, height: 412 }];
 const VIEWPORTS = ALL.filter((v) => !process.env.U3_VP || v.width + 'x' + v.height === process.env.U3_VP);
 const ONLY = process.env.U3_ONLY ? new RegExp(process.env.U3_ONLY) : null;
 const SHOTS = process.env.U3_SHOTS || '';
@@ -90,14 +90,24 @@ function starsFn() {
   const sx = scrollX, sy = scrollY; // buttons in page coordinates: the page scrolling is not a button moving
   const btns = [...document.querySelectorAll('button')].filter((b) => b.getClientRects().length).map((b) => { const r = box(b); return { id: b.id || b.textContent.trim().slice(0, 20), l: r.l + sx, t: r.t + sy, r: r.r + sx, b: r.b + sy }; });
   if (!fx) return { fx: false, btns };
-  const stars = [...fx.querySelectorAll('.star')].map((s) => {
+  const stars = [...fx.querySelectorAll('.star')].filter((s) => getComputedStyle(s).visibility !== 'hidden').map((s) => {
     const r = box(s), cx = (r.l + r.r) / 2, cy = (r.t + r.b) / 2, hit = document.elementFromPoint(cx, cy);
     return Object.assign(r, { pe: getComputedStyle(s).pointerEvents, hit: hit ? (hit.closest('.cheerfx') ? 'star' : 'below') : null });
   });
-  // fix round 1, fix 1: what a star must never draw over (written here on its own, not read from delight.js)
-  const KEEP = 'button, a, [role="switch"], label, #coachStrip, .bub, .who, .caps, .evalbar, #fullTop, #actBar, .modebar, .tabs, h1, h2, h3, p, .pname';
-  const keep = [...document.querySelectorAll(KEEP)].filter((e) => e.getClientRects().length && !e.closest('#board') && !e.closest('.cheerfx') && getComputedStyle(e).visibility !== 'hidden')
-    .map((e) => Object.assign(box(e), { what: e.id || e.className || e.tagName })).filter((k) => k.r > k.l && k.b > k.t && k.b > 0 && k.t < innerHeight);
+  // fix round 2 (Q6, U3-D12): what a star must never draw over, written here on its own (not read from delight.js): buttons,
+  // links, switches and fields, the eval bar, every picture (img, svg, canvas, the colour swatches), every word (the text's own
+  // rects, so the blank part of a card or of Rani's bubble is free), and the board's squares
+  const KEEP = 'button, a, [role="switch"], input, select, .evalbar, img, svg, canvas, .swatch';
+  const vis = (e) => e.getClientRects().length && !e.closest('#board') && !e.closest('.cheerfx') && getComputedStyle(e).visibility !== 'hidden';
+  const keep = [...document.querySelectorAll(KEEP)].filter(vis).map((e) => Object.assign(box(e), { what: e.id || String(e.className && e.className.baseVal != null ? e.className.baseVal : e.className) || e.tagName }));
+  const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+    if (!n.nodeValue.trim() || !n.parentElement || !vis(n.parentElement)) continue;
+    const rg = document.createRange(); rg.selectNodeContents(n);
+    for (const r of rg.getClientRects()) keep.push({ l: r.left, t: r.top, r: r.right, b: r.bottom, what: 'text "' + n.nodeValue.trim().slice(0, 20) + '"' });
+  }
+  keep.push(Object.assign(box(document.getElementById('board')), { what: 'the squares' }));
+  keep.splice(0, keep.length, ...keep.filter((k) => k.r > k.l && k.b > k.t && k.b > 0 && k.t < innerHeight));
   return { fx: true, pe: getComputedStyle(fx).pointerEvents, stars, board: box(document.getElementById('board')), vw: innerWidth, vh: innerHeight, btns, keep };
 }
 const starsNow = (page) => page.evaluate(starsFn);
@@ -123,7 +133,7 @@ function starsOk(s, what) {
   assert.equal(s.pe, 'none', what + ': the stars never take a tap');
   for (const x of s.stars) {
     assert.equal(overlap(x, s.board), 0, what + ': a star covers the board: ' + JSON.stringify(x) + ' board ' + JSON.stringify(s.board));
-    assert.equal(x.pe, 'none'); assert.equal(x.hit, 'below', what + ': a tap on a star goes to what is under it');
+    assert.equal(x.pe, 'none'); assert.notEqual(x.hit, 'star', what + ': a tap on a star goes to what is under it'); // null: scrolled off the screen
   }
 }
 const sameBtns = (a, b, what) => { const k = (x) => x.id + ':' + [x.l, x.t, x.r, x.b].map(Math.round).join(','); assert.deepEqual(b.map(k), a.map(k), what + ': no button moved'); };
@@ -433,6 +443,59 @@ const cases = [
     }
     return page;
   }],
+  ['Fix round 2, Q6: upright phones get at least 4 stars after a win (2D light and dark, 3D), none over a button, a word, a picture or a square', async (vp) => {
+    if (vp.height < vp.width || vp.width > 860) return open(vp, club());
+    const tag = vp.width + 'x' + vp.height;
+    for (const look of [{ name: '2d-light' }, { name: '2d-dark', dark: true }, { name: '3d', v3d: true }]) {
+      const page = await open(vp, club(), { game: MATE1, v3d: !!look.v3d });
+      if (look.dark) await page.emulateMedia({ colorScheme: 'dark' });
+      await openGame(page, vp);
+      if (look.v3d) await page.waitForFunction(() => window.Board3D && window.Board3D.debug && window.Board3D.debug.ready() && !document.querySelector('.b3d.loading'), null, { timeout: 30000 });
+      await watchStars(page);
+      if (look.v3d) { await page.locator('#board .sq[data-sq="h5"]').press('Enter'); await page.locator('#board .sq[data-sq="f7"]').press('Enter'); }
+      else { await page.locator('#board .sq[data-sq="h5"]').click(); await page.locator('#board .sq[data-sq="f7"]').click(); }
+      await page.waitForFunction(() => window.__starsAt, null, { timeout: 8000 });
+      if ((tag === '360x640' || tag === '412x915') && !look.v3d) await shot(page, 'win-' + look.name + '-' + tag + '_fix2');
+      if (tag === '360x800' && look.v3d) await shot(page, 'win-3d-360x800_fix2');
+      const all = await burstOk(page, tag + ' ' + look.name);
+      const n = Math.max(...all.map((v) => (v.stars || []).length));
+      assert.ok(n >= 4, tag + ' ' + look.name + ': at least 4 stars: ' + n);
+      if (look.name !== '3d') await page.context().close(); else return page;
+    }
+  }],
+  ['Fix round 2, fix 2: the page scrolls 120 px mid-burst: no star overlaps a button, a word, a picture or a square after it', async (vp) => {
+    const page = await open(vp, club(), { game: MATE1 });
+    await openGame(page, vp);
+    await page.locator('#board .sq[data-sq="h5"]').click();
+    await page.evaluate((src) => {
+      const f = (0, eval)('(' + src + ')'); window.__after = null;
+      const o = new MutationObserver(() => { if (document.querySelector('.cheerfx')) { o.disconnect(); setTimeout(() => { window.__y0 = scrollY; window.scrollBy(0, 120); }, 100); setTimeout(() => { window.__after = Object.assign(f(), { dy: scrollY - window.__y0 }); }, 260); } });
+      o.observe(document.body, { childList: true });
+    }, starsFn.toString());
+    await page.locator('#board .sq[data-sq="f7"]').click();
+    await page.waitForFunction(() => window.__after, null, { timeout: 8000 });
+    const a = await page.evaluate(() => window.__after);
+    if (a.fx) starsOk(a, 'after a scroll of ' + a.dy + ' px');
+    // a harder one on phones: the page scrolls until the stars below the board reach the sticky Close bar
+    if (!PH(vp) || vp.width > vp.height) return page;
+    await page.context().close();
+    const p2 = await open(vp, club(), { game: MATE1 });
+    await openGame(p2, vp);
+    await p2.locator('#board .sq[data-sq="h5"]').click();
+    await p2.evaluate((src) => {
+      const f = (0, eval)('(' + src + ')'); window.__after = null;
+      const o = new MutationObserver(() => { if (document.querySelector('.cheerfx')) { o.disconnect(); setTimeout(() => {
+        const st = [...document.querySelectorAll('.cheerfx .star')].map((e) => e.getBoundingClientRect().top), bar = document.getElementById('actBar').getBoundingClientRect().bottom;
+        window.__y0 = scrollY; if (st.length) window.scrollBy(0, Math.max(...st) - bar + 4);
+      }, 120); setTimeout(() => { window.__after = Object.assign(f(), { dy: scrollY - window.__y0 }); }, 300); } });
+      o.observe(document.body, { childList: true });
+    }, starsFn.toString());
+    await p2.locator('#board .sq[data-sq="f7"]').click();
+    await p2.waitForFunction(() => window.__after, null, { timeout: 8000 });
+    const b = await p2.evaluate(() => window.__after);
+    if (b.fx) starsOk(b, 'after a scroll of ' + b.dy + ' px (stars at the Close bar)');
+    return p2;
+  }],
   ['AC5: a solved puzzle in full screen (it stays in full screen): the stars keep off the board and every button; buttons stay put', async (vp) => {
     const page = await open(vp, club({ puz: DUE('m0') }), vp.width === 360 ? { size: { width: 360, height: 640 } } : {});
     await page.evaluate(() => window.__coach.trainStart('review'));
@@ -581,13 +644,15 @@ const cases = [
     return page;
   }],
   // ---------- fix round 1, fix 6: a resumed set does not cheer again ----------
-  ['Fix 6: a board drill resumed after its last square was scored ends without a second cheer', async (vp) => {
+  ['Fix round 2, fix 3: a passed board drill resumed after its last square was scored (the app closed before the set ended) cheers once, and never again', async (vp) => {
     if (!PH(vp)) return open(vp, club());
     const entry = { k: 'set', kind: 'squares', title: 'Name the square', unit: 'board', part: 'practice', count: 12, pass: 10, rated: false, theme: null, review: false, i: 11, right: 12, wrong: 0, counted: true, ok: true, items: [] };
     const page = await open(vp, club(), { ls: { 'suresh-chess-coach.resume.v1': JSON.stringify({ v: 1, learn: entry, train: null }) } });
     await goTab(page, 'path'); await page.locator('#resumePath .rs-go').click();
     await page.waitForFunction(() => window.__coach.st.ses && window.__coach.st.ses.finished, null, { timeout: 10000 }); await settle(page, 900);
-    assert.deepEqual(await kinds(page, ['chime', 'cheer']), [], 'its cheer belonged to the last answer');
+    assert.deepEqual(await kinds(page, ['chime', 'cheer']), ['chime', 'cheer'], 'the set ends now, passed: its one cheer (none came before the app closed)');
+    await page.evaluate(() => window.__coach.closeAct()); await goTab(page, 'path'); await settle(page, 600);
+    assert.deepEqual(await kinds(page, ['chime', 'cheer']), ['chime', 'cheer'], 'never again');
     return page;
   }],
   // ---------- fix round 1, fix 7: loudness ----------

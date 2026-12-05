@@ -135,11 +135,10 @@ test('Fix 2: a move sound during another starts at once and cuts the old one sho
   const logged = D.log.filter((x) => SOUNDS3.includes(x.kind));
   assert.ok(logged.every((x) => x.delay <= 0.03), 'every logged sound started at once');
 });
-test('Fix 2: the chime follows the move that earned it (never cut), and a move sound during the chime is skipped, not cut into it', () => {
+test('Fix 2: a move sound during the chime is skipped, never cut into it', () => {
   const e = env(); D.unlock();
   D.play('check'); const n = e.a.rec.oscs.length; D.play('chime');
   const chime = e.a.rec.oscs.slice(n);
-  for (const o of e.a.rec.oscs.slice(0, n)) assert.ok(o.end >= o.t0 + 0.17, 'the check sound is heard whole: ' + o.end);
   D._ctx().currentTime = 0.4; assert.equal(D.play('move'), false, 'skipped while the chime rings');
   for (const o of chime) assert.ok(o.end >= o.t0 + 0.3, 'the chime is not cut');
   D._ctx().currentTime = 1.2; assert.equal(D.play('move'), true, 'after it, as usual');
@@ -171,6 +170,15 @@ test('Fix 1: no star (at its largest, flying out) overlaps a button or text bloc
     for (const a of some) assert.ok(!hits(fly, a), JSON.stringify(s));
   }
 });
+test('Fix round 2, Q6: the stars find the free gaps between buttons and words (candidates every star or so), and never crowd each other', () => {
+  const r = { left: 0, top: 108, right: 360, bottom: 468, width: 360, height: 360 }, size = 16;
+  const avoid = [{ left: 0, top: 60, right: 120, bottom: 100 }, { left: 240, top: 60, right: 360, bottom: 100 }, { left: 60, top: 480, right: 360, bottom: 530 }];
+  const spots = D.starSpots(r, 360, 800, size, avoid);
+  assert.ok(spots.some((x) => x.y < r.top && x.x > 120 && x.x < 240), 'a star in the gap above: ' + JSON.stringify(spots));
+  assert.ok(spots.length >= 4, 'at least 4: ' + spots.length);
+  assert.ok(spots.length <= D.MAX_STARS, 'never more than ' + D.MAX_STARS);
+  for (const a of spots) for (const b of spots) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= size * D.REACH, 'stars apart');
+});
 test('Fix 5: no buzz before the first tap (the browser would block it and say so)', () => {
   const e = env(); navigator.userActivation = { hasBeenActive: false };
   assert.equal(D.buzz(), false); assert.deepEqual(e.vib, []);
@@ -199,12 +207,14 @@ test('AC2: each sound plays once per call, through one AudioContext, made on the
   assert.equal(D.play('wrong'), false, 'U3-D3: no other sound exists (a wrong answer has none)');
 });
 
-test('AC4: the chime waits for the move sound before it, so two sounds never play at once', () => {
+test('AC4, fix round 2 fix 4: the chime starts about 120 ms after the winning move sound, cutting its tail; never two at once; ends by about 0.75 s', () => {
   const e = env(); D.unlock();
-  D.play('check'); const n = e.a.rec.starts.length;
+  D.play('check'); const n = e.a.rec.oscs.length, start = Math.min(...e.a.rec.starts);
   D.play('chime');
-  const chimeStarts = e.a.rec.starts.slice(n);
-  assert.ok(Math.min(...chimeStarts) >= D.LEN.check - 0.001, 'the chime starts after the check sound ends: ' + chimeStarts + ' vs ' + D.LEN.check);
+  const chime = e.a.rec.oscs.slice(n), c0 = Math.min(...chime.map((o) => o.t0));
+  assert.ok(c0 - start <= 0.121 && c0 - start >= 0.1, 'the chime starts about 120 ms after the move sound: ' + (c0 - start));
+  for (const o of e.a.rec.oscs.slice(0, n)) assert.ok(o.end <= c0 + 0.02, 'the check sound is faded out as the chime starts: ' + o.end);
+  assert.ok(Math.max(...chime.map((o) => o.end)) - start <= 0.75, 'over by about 0.75 s: ' + (Math.max(...chime.map((o) => o.end)) - start));
   assert.ok(D.LEN.chime >= 0.45 && D.LEN.chime <= 0.75, 'about 0.6 s: ' + D.LEN.chime);
   assert.ok(D.LEN.move <= 0.2 && D.LEN.capture <= 0.2 && D.LEN.check <= 0.35, 'move sounds are short');
 });

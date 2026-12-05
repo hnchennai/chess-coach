@@ -27,7 +27,8 @@ Every player, on the web and on Android. Vibration is on Android only.
 | U3-D7 | The sounds are made by the app's own code (no sound files, nothing to license). They are original | Decided by Claude, told to Suresh |
 | U3-D8 | Both sides' moves sound and slide: the player's, the partner's (engine or friend), a puzzle's reply, a lesson's shown move, and a review step. A jump of many moves at once (review start or end, a new puzzle, a take back) has no slide and no sound | Decided by Claude, told to Suresh |
 | U3-D9 | The buzz is for any capture on the board in a game, a puzzle or a drill, by either side. Not for review steps or lesson pages | Decided by Claude, told to Suresh |
-| U3-D10 | The cheer and the chime also come when a set of puzzles or a drill is passed ("Session complete"), and when the daily puzzle is solved. A draw, a loss and "Almost there" get neither | Decided by Claude, for Suresh's yes |
+| U3-D10 | The cheer and the chime also come when a set of puzzles or a drill is passed, and when the daily puzzle is solved. A set with no pass mark counts as passed when at least half its puzzles were solved. A draw, a loss and "Almost there" get neither | Suresh, 2026-12-05 |
+| U3-D11 | Any win in a friend game cheers: checkmate, resign, time or the friend leaving | Suresh, 2026-12-05 |
 
 ## New wording (all of it)
 | Where | Text |
@@ -65,3 +66,6 @@ Music, voice, sounds on Home and in menus, a buzz on taps, a volume slider, a se
 - Sound on the web starts only after the player's first tap (a browser rule). The first move always follows a tap, so this does not show. Told to Suresh.
 - Vibration on Android needs the normal VIBRATE permission. It is not a dangerous permission, needs no prompt and does not change the Data safety form. Told to Suresh.
 - Coach Gaja cheers the same way in the coach picture, when chosen. Told to Suresh.
+- A wrong puzzle move makes the normal move sound; there is no fail sound (Suresh, 2026-12-05).
+- Review Prev is silent and does not slide (Suresh, 2026-12-05).
+- Single drill answers do not cheer; only the passed set does (Suresh, 2026-12-05).

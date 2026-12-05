@@ -90,10 +90,10 @@ test('AC5: every star is outside the board, on every side that has room, and on 
 /* ---------- the sound engine, through a fake AudioContext (criteria 2, 8, 9) ---------- */
 function fakeAudio(o) {
   o = o || {};
-  const rec = { made: 0, starts: [], resumes: 0, suspends: 0 };
-  class Param { setValueAtTime() {} exponentialRampToValueAtTime() {} linearRampToValueAtTime() {} }
+  const rec = { made: 0, starts: [], oscs: [], resumes: 0, suspends: 0 };
+  class Param { setValueAtTime() {} exponentialRampToValueAtTime() {} linearRampToValueAtTime() {} cancelScheduledValues(t) { this.cut = t; } setTargetAtTime() {} }
   class Node { constructor() { this.gain = new Param(); this.frequency = new Param(); this.Q = new Param(); } connect() {} }
-  class Osc extends Node { start(t) { rec.starts.push(t); } stop() {} }
+  class Osc extends Node { start(t) { this.t0 = t; rec.starts.push(t); rec.oscs.push(this); } stop(t) { this.end = t; } }
   class Ctx {
     constructor() { if (o.throws) throw new Error('no audio'); rec.made++; this.state = o.state || 'running'; this.currentTime = 0; this.destination = new Node(); }
     createOscillator() { return new Osc(); } createGain() { return new Node(); } createBiquadFilter() { return new Node(); }
@@ -106,7 +106,7 @@ function env(o) {
   const a = fakeAudio(o), vib = [];
   const doc = { hidden: !!o.hidden, visibilityState: o.hidden ? 'hidden' : 'visible', ls: {}, addEventListener(n, f) { (this.ls[n] = this.ls[n] || []).push(f); } };
   globalThis.document = doc;
-  Object.defineProperty(globalThis, 'navigator', { value: o.noVibrate ? {} : { vibrate(ms) { vib.push(ms); return true; } }, configurable: true, writable: true });
+  Object.defineProperty(globalThis, 'navigator', { value: Object.assign(o.noVibrate ? {} : { vibrate(ms) { vib.push(ms); return true; } }, { userActivation: { hasBeenActive: !o.untouched } }), configurable: true, writable: true });
   delete globalThis.AudioContext; delete globalThis.webkitAudioContext;
   if (!o.noAudio) globalThis.AudioContext = a.Ctx;
   const set = { sound: o.sound !== false, buzz: o.buzz !== false, android: o.android !== false, still: !!o.still };
@@ -116,8 +116,69 @@ function env(o) {
 }
 const kinds = () => D.log.map((x) => x.kind);
 
+/* ---------- fix round 1, fix 2: a new move sound replaces the one playing; nothing is ever delayed ---------- */
+test('Fix 2: a move sound during another starts at once and cuts the old one short (about 10 ms fade); never queued', () => {
+  const e = env(); D.unlock(); const c = () => e.a.rec;
+  const ctx = { set t(v) { D._ctx().currentTime = v; } };
+  D.play('check'); const first = c().oscs.slice();
+  ctx.t = 0.05; D.play('move');
+  const second = c().oscs.slice(first.length);
+  assert.ok(Math.min(...second.map((o) => o.t0)) <= 0.05 + 0.03, 'starts within 30 ms: ' + second.map((o) => o.t0));
+  for (const o of first) assert.ok(o.end <= 0.05 + 0.03, 'the check sound is cut: ends ' + o.end);
+  // twelve fast steps: each starts at once, and the last ends soon after the last step
+  const n0 = c().oscs.length;
+  for (let i = 0; i < 12; i++) { ctx.t = 0.1 + i * 0.04; D.play(i % 3 ? 'move' : 'capture'); }
+  const all = c().oscs.slice(n0);
+  for (let i = 0; i < all.length; i++) assert.ok(all[i].t0 <= 0.1 + 0.04 * 11 + 0.03 + 0.06);
+  const last = 0.1 + 11 * 0.04;
+  assert.ok(Math.max(...all.map((o) => o.end)) <= last + 0.2, 'nothing plays 0.2 s after the last step: ' + Math.max(...all.map((o) => o.end)));
+  const logged = D.log.filter((x) => SOUNDS3.includes(x.kind));
+  assert.ok(logged.every((x) => x.delay <= 0.03), 'every logged sound started at once');
+});
+test('Fix 2: the chime follows the move that earned it (never cut), and a move sound during the chime is skipped, not cut into it', () => {
+  const e = env(); D.unlock();
+  D.play('check'); const n = e.a.rec.oscs.length; D.play('chime');
+  const chime = e.a.rec.oscs.slice(n);
+  for (const o of e.a.rec.oscs.slice(0, n)) assert.ok(o.end >= o.t0 + 0.17, 'the check sound is heard whole: ' + o.end);
+  D._ctx().currentTime = 0.4; assert.equal(D.play('move'), false, 'skipped while the chime rings');
+  for (const o of chime) assert.ok(o.end >= o.t0 + 0.3, 'the chime is not cut');
+  D._ctx().currentTime = 1.2; assert.equal(D.play('move'), true, 'after it, as usual');
+});
+const SOUNDS3 = ['move', 'capture', 'check'];
+
+/* ---------- fix round 1, Q5: which sets cheer ---------- */
+test('Q5: a set with no pass mark cheers when at least half was solved; a pass-mark set when passed; never "Almost there"', () => {
+  assert.equal(D.setCheers({ right: 0, count: 10, pass: null }), false, '0 of 10');
+  assert.equal(D.setCheers({ right: 4, count: 10, pass: null }), false, '4 of 10');
+  assert.equal(D.setCheers({ right: 5, count: 10, pass: null }), true, '5 of 10');
+  assert.equal(D.setCheers({ right: 1, count: 1 }), true);
+  assert.equal(D.setCheers({ right: 0, count: 1 }), false);
+  assert.equal(D.setCheers({ right: 8, count: 10, pass: 8 }), true, 'passed');
+  assert.equal(D.setCheers({ right: 7, count: 10, pass: 8 }), false, '"Almost there"');
+  assert.equal(D.setCheers({ right: 0, count: 0, pass: null }), false, 'an empty set');
+});
+
+/* ---------- fix round 1, fix 1: the stars keep off every button and text near the board ---------- */
+test('Fix 1: no star (at its largest, flying out) overlaps a button or text block given to avoid; fewer stars, or none, if need be', () => {
+  const r = { left: 0, top: 108, right: 360, bottom: 468, width: 360, height: 360 }, size = 18;
+  const avoid = [{ left: 0, top: 60, right: 360, bottom: 100 }, { left: 0, top: 476, right: 360, bottom: 540 }];
+  assert.deepEqual(D.starSpots(r, 360, 800, size, avoid), [], 'a full row above and the bubble below: no stars');
+  const some = [{ left: 0, top: 60, right: 200, bottom: 100 }];
+  const spots = D.starSpots(r, 360, 800, size, some);
+  assert.ok(spots.length > 0, 'room at the right of the top row and under the board');
+  for (const s of spots) {
+    const b = boxOf(s, size * D.REACH), fly = { l: b.l - D.FLY, t: b.t - D.FLY, r: b.r + D.FLY, b: b.b + D.FLY };
+    for (const a of some) assert.ok(!hits(fly, a), JSON.stringify(s));
+  }
+});
+test('Fix 5: no buzz before the first tap (the browser would block it and say so)', () => {
+  const e = env(); navigator.userActivation = { hasBeenActive: false };
+  assert.equal(D.buzz(), false); assert.deepEqual(e.vib, []);
+  navigator.userActivation.hasBeenActive = true; assert.equal(D.buzz(), true);
+});
+
 test('AC9: before the first tap nothing is made and nothing plays (the browser\u2019s autoplay rule: no warning)', () => {
-  let e = env();
+  let e = env({ untouched: true });
   assert.equal(D.play('move'), false); assert.equal(e.a.rec.made, 0);
   // a browser that reports user activation: made only once the page has been touched
   e = env(); navigator.userActivation = { hasBeenActive: false };
@@ -130,8 +191,8 @@ test('AC2: each sound plays once per call, through one AudioContext, made on the
   assert.equal(e.a.rec.made, 0, 'nothing is made before a tap');
   D.unlock();
   assert.equal(e.a.rec.made, 1);
-  ['move', 'capture', 'check', 'chime'].forEach((k) => assert.equal(D.play(k), true, k));
-  D.unlock(); D.play('move');
+  ['move', 'capture', 'check', 'chime'].forEach((k, i) => { D._ctx().currentTime = i; assert.equal(D.play(k), true, k); });
+  D._ctx().currentTime = 9; D.unlock(); D.play('move');
   assert.equal(e.a.rec.made, 1, 'one AudioContext only');
   assert.deepEqual(kinds(), ['move', 'capture', 'check', 'chime', 'move']);
   assert.ok(e.a.rec.starts.length >= 5, 'oscillators started');

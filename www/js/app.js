@@ -463,7 +463,11 @@
     if (st.sel && interactive()) g.moves({ square: st.sel, verbose: true }).forEach(function (m) { targets[m.to] = m.captured ? 'cap' : 'q'; });
     if (g.in_check()) piecesOf(g, g.turn()).forEach(function (p) { if (p.type === 'k') checkSq = p.sq; });
     var mv = seenMove(g), taken = null; /* U3: one move since the last drawing (U3-D8), and the piece it takes, as drawn now */
-    if (mv) { var tq = Delight.takenSq(mv), op = tq && sqEls[tq] ? sqEls[tq].querySelector('.pc') : null; if (op && op.innerHTML) taken = { html: op.innerHTML, cls: op.className }; }
+    var mover = null; /* fix round 1, fix 8: a promoting pawn as drawn, so it slides as a pawn */
+    if (mv) {
+      var tq = Delight.takenSq(mv), op = tq && sqEls[tq] ? sqEls[tq].querySelector('.pc') : null; if (op && op.innerHTML) taken = { html: op.innerHTML, cls: op.className };
+      var fp = mv.promotion && sqEls[mv.from] ? sqEls[mv.from].querySelector('.pc') : null; if (fp && fp.innerHTML) mover = { html: fp.innerHTML };
+    }
     $('board').classList.toggle('nocoord', st.mode === 'squares');
     Object.keys(sqEls).forEach(function (s) {
       var el = sqEls[s], p = g.get(s), pc = el.querySelector('.pc');
@@ -482,7 +486,7 @@
       el.setAttribute('aria-label', s + (p ? ' ' + (p.color === 'w' ? 'white ' : 'black ') + PNAME[p.type] + (nm ? ' (' + nm + ')' : '') : ''));
       el.title = nm ? nm + ' (' + PNAME[p.type] + ')' : '';
     });
-    if (mv) moveDelight(mv, taken);
+    if (mv) moveDelight(mv, taken, mover);
     var pt = $('pvTag'); pt.hidden = !st.pv; if (st.pv) pt.textContent = st.pv.label;
     renderStrip(); renderName();
     if (st.v3d && window.Board3D) sync3d(g, last, targets, checkSq);
@@ -534,11 +538,11 @@
     if (!booted || p.k !== k || k === 'pv' || k === 'squares' || k === 'reach') return null; /* a new activity or a preview is a jump */
     return Delight.oneMove(Chess, p.fen, fen);
   }
-  function moveDelight(mv, taken) {
+  function moveDelight(mv, taken, mover) {
     var hand = dropped; dropped = false;
     Delight.play(Delight.soundOf(mv)); /* criterion 2: check, else capture, else move: one sound */
     if (Delight.buzzes(st.mode, mv)) Delight.buzz(); /* U3-D9 */
-    if (!st.v3d && !stillMotion() && !hand) Delight.slide(sqEls, mv, taken); /* U3-D5: 3D keeps its own animation; a dragged piece is already there */
+    if (!st.v3d && !stillMotion() && !hand) Delight.slide(sqEls, mv, taken, mover); /* U3-D5: 3D keeps its own animation; a dragged piece is already there */
   }
   /* U3-D4, D10: a win, a solved puzzle, a passed set or drill and a finished lesson: the chime and Rani's cheer, once, after the
      screen has been drawn for it */
@@ -1869,7 +1873,7 @@
        old board): it moves on now, so it is never asked again */
     if (first && counted && (s.kind === 'squares' || s.kind === 'reach')) {
       /* round 2, item 1: the last one: the set ends now, on its own board screen with its end card (as its timer would have) */
-      if (s.i + 1 >= s.count) { resetHints(); s.cnt = true; if (s.kind === 'squares') { startSquare(); st.sq.done = true; } else { startReach(); st.rc.done = true; } s.i++; return finishSession(); }
+      if (s.i + 1 >= s.count) { resetHints(); s.cnt = true; if (s.kind === 'squares') { startSquare(); st.sq.done = true; } else { startReach(); st.rc.done = true; } s.i++; return finishSession(true); } /* fix round 1, fix 6: no second cheer */
       s.i++; counted = false;
     }
     var done = !!(first && counted); /* a counted puzzle, question or opening line comes back finished, showing its result, Next ready */
@@ -1884,12 +1888,12 @@
     else if (s.kind === 'reach') startReach();
     else if (s.kind === 'book') startBook(s.items[s.i], done);
   }
-  function finishSession() {
+  function finishSession(resumed) {
     var s = st.ses; s.finished = true;
     s.late = phone() && !actOpen(); /* round 2, item 1: it ended while its board screen was closed: its card stays until its end card is seen */
     if (s.unit && s.part && (s.pass == null || s.right >= s.pass)) markUnit(s.unit, s.part);
     saveProfile(); renderPath(); render();
-    if ((s.pass == null || s.right >= s.pass) && !isDaily(s)) cheer(); /* U3-D10: "Session complete" (the daily puzzle cheered when solved) */
+    if (!resumed && !isDaily(s) && Delight.setCheers(s)) cheer(); /* U3-D10, Q5: a passed set (no pass mark: half or more solved); the daily puzzle cheered when solved; a set resumed after its last answer was scored ends without a second cheer */
   }
   function markUnit(id, part) {
     var wasOpen = unlockedByLessons(), wasComplete = Profile.levelComplete(prof, UNITS, unitDone);
@@ -3940,7 +3944,7 @@
     var s = FR.store(), add = false;
     if (ok) Friends.toRecord(s).forEach(function (id) {
       var e = Friends.entry(s.games[id], s.skew); if (!e) return;
-      if (!prof.games.some(function (x) { return x && x.id === e.id; })) { prof.games.unshift(e); prof.games = prof.games.slice(0, 30); dayRec(e.d).games++; add = true; if (e.r === 'W' && st.mode === 'friend' && st.fid === id && /^(mate|resign)$/.test((Friends.outcome(s.games[id]) || {}).why)) cheer(); } /* U3 (criterion 4): a win on the open friend board, by my mate or the friend resigning (a time-out win is a question for Suresh) */
+      if (!prof.games.some(function (x) { return x && x.id === e.id; })) { prof.games.unshift(e); prof.games = prof.games.slice(0, 30); dayRec(e.d).games++; add = true; if (e.r === 'W' && st.mode === 'friend' && st.fid === id) cheer(); } /* U3-D11: any win on the open friend board (mate, resign, time, the friend leaving) */
       FR.record(id);
     });
     if (add) saveProfile();

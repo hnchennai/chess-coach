@@ -437,6 +437,7 @@
   /* ---------- board ---------- */
   function sqName(row, col) { return orientWhite() ? FILES[col] + (8 - row) : FILES[7 - col] + (row + 1); }
   function buildGrid() {
+    Delight.endSlides(); /* U3: a slide in progress ends with its old squares */
     gridEl.innerHTML = ''; sqEls = {};
     for (var r = 0; r < 8; r++) for (var c = 0; c < 8; c++) {
       var s = sqName(r, c), el = document.createElement('div'), x = fr(s);
@@ -461,6 +462,8 @@
     var g = viewGame(), hist = g.history({ verbose: true }), last = hist[hist.length - 1], targets = {}, checkSq = null;
     if (st.sel && interactive()) g.moves({ square: st.sel, verbose: true }).forEach(function (m) { targets[m.to] = m.captured ? 'cap' : 'q'; });
     if (g.in_check()) piecesOf(g, g.turn()).forEach(function (p) { if (p.type === 'k') checkSq = p.sq; });
+    var mv = seenMove(g), taken = null; /* U3: one move since the last drawing (U3-D8), and the piece it takes, as drawn now */
+    if (mv) { var tq = Delight.takenSq(mv), op = tq && sqEls[tq] ? sqEls[tq].querySelector('.pc') : null; if (op && op.innerHTML) taken = { html: op.innerHTML, cls: op.className }; }
     $('board').classList.toggle('nocoord', st.mode === 'squares');
     Object.keys(sqEls).forEach(function (s) {
       var el = sqEls[s], p = g.get(s), pc = el.querySelector('.pc');
@@ -479,6 +482,7 @@
       el.setAttribute('aria-label', s + (p ? ' ' + (p.color === 'w' ? 'white ' : 'black ') + PNAME[p.type] + (nm ? ' (' + nm + ')' : '') : ''));
       el.title = nm ? nm + ' (' + PNAME[p.type] + ')' : '';
     });
+    if (mv) moveDelight(mv, taken);
     var pt = $('pvTag'); pt.hidden = !st.pv; if (st.pv) pt.textContent = st.pv.label;
     renderStrip(); renderName();
     if (st.v3d && window.Board3D) sync3d(g, last, targets, checkSq);
@@ -512,6 +516,44 @@
     if (st.mode === 'lesson') { $('navFirst').hidden = $('navLast').hidden = true; $('navPrev').disabled = st.ls.i === 0; $('navNext').textContent = st.ls.i === st.ls.unit.lesson.length - 1 ? 'Finish ✓' : 'Next ›'; $('navPos').textContent = (st.ls.i + 1) + ' / ' + st.ls.unit.lesson.length; }
     else { $('navFirst').hidden = $('navLast').hidden = false; $('navPrev').disabled = false; $('navNext').textContent = 'Next ›'; }
     if (st.fs || $('coachStrip').classList.contains('more')) fsFade(); /* FS1 fix 6: after the rows above are set, so the bubble's room is final */
+  }
+  /* ---------- U3: Delight (docs/specs/delight.product.md). Sounds, the buzz, the 2D slide and Rani's cheer (delight.js). ----------
+     U3-D8: a single move on the board (the player's, the partner's, a puzzle's reply, a lesson's shown move, a review step) sounds
+     and slides; a jump of many moves (review start or end, a new puzzle, a take back, another activity) does neither. */
+  function soundOn() { return prof.sound !== false; } /* U3-D1: on unless turned off */
+  function buzzOn() { return prof.buzz !== false; } /* U3-D2 */
+  function onAndroid() { try { var C = window.Capacitor; return !!(C && typeof C.isNativePlatform === 'function' && C.isNativePlatform() && typeof C.getPlatform === 'function' && C.getPlatform() === 'android'); } catch (e) { return false; } }
+  var RMQ = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  function stillMotion() { return !!(RMQ && RMQ.matches); } /* U3-D6: no slide, no stars, Rani still; sounds and the buzz stay */
+  Delight.configure({ sound: soundOn, buzz: buzzOn, android: onAndroid, still: stillMotion });
+  var seen = { k: null, fen: null }, dropped = false;
+  function seenMove(g) {
+    var k = st.pv ? 'pv' : st.mode, fen = g.fen(), p = seen;
+    if (p.k === k && p.fen === fen) return null;
+    seen = { k: k, fen: fen };
+    if (!booted || p.k !== k || k === 'pv' || k === 'squares' || k === 'reach') return null; /* a new activity or a preview is a jump */
+    return Delight.oneMove(Chess, p.fen, fen);
+  }
+  function moveDelight(mv, taken) {
+    var hand = dropped; dropped = false;
+    Delight.play(Delight.soundOf(mv)); /* criterion 2: check, else capture, else move: one sound */
+    if (Delight.buzzes(st.mode, mv)) Delight.buzz(); /* U3-D9 */
+    if (!st.v3d && !stillMotion() && !hand) Delight.slide(sqEls, mv, taken); /* U3-D5: 3D keeps its own animation; a dragged piece is already there */
+  }
+  /* U3-D4, D10: a win, a solved puzzle, a passed set or drill and a finished lesson: the chime and Rani's cheer, once, after the
+     screen has been drawn for it */
+  var cheerWait = 0;
+  function cheer() { if (!booted || cheerWait) return; cheerWait = setTimeout(function () { cheerWait = 0; cheerNow(); }, 0); }
+  function cheerNow() { Delight.cheer({ board: $('board'), strip: $('coachStrip') }); }
+  /* Settings: Sounds for everyone, Vibration on Android only (U3 wording: these two words only) */
+  function renderSound() {
+    var el = $('soundSet'); if (!el) return;
+    var row = function (act, on, label) { return '<button class="switchrow" type="button" role="switch" aria-checked="' + on + '" data-act="' + act + '"><span><b>' + label + '</b></span><i class="sw" aria-hidden="true"></i></button>'; };
+    var h = row('sound', soundOn(), 'Sounds') + (onAndroid() ? row('buzz', buzzOn(), 'Vibration') : '');
+    if (el._h === h) return;
+    var a = document.activeElement, keep = a && el.contains(a) && a.dataset ? a.dataset.act : null;
+    el._h = h; el.innerHTML = h;
+    if (keep) { var f = el.querySelector('[data-act="' + keep + '"]'); if (f) try { f.focus({ preventScroll: true }); } catch (e) {} }
   }
   /* F-D28: Hint is the filled (main) button only while a game, puzzle or drill is in progress on its own tab. On Home, and
      when an end card or a decided lesson goal holds the screen's main button, it is a plain button. */
@@ -1710,7 +1752,7 @@
     var s = summarize(st.ann, st.tags, st.user, G.history());
     prof.games.unshift({ id: 'g' + Date.now(), d: Date.now(), r: r.r, user: st.user, level: st.level, acc: s.acc, counts: s.counts, tags: s.tags, sans: G.history(), ann: st.ann });
     prof.games = prof.games.slice(0, 30); dayRec().games++;
-    if (r.r === 'W' && booted) rateHappy = true; /* D2 (DP-D4): a won game is a happy moment, asked after its end card */
+    if (r.r === 'W' && booted) { rateHappy = true; cheer(); } /* D2 (DP-D4): a won game is a happy moment, asked after its end card. U3: and a cheer */
     st.think = null; saveProfile();
     /* F-D19: the saved game must say it is recorded, or the next app start records it again (the player's own last move
        was saved before this ran; an app start never saved it). The game's time stamp stays, so a merge still sees its real age. */
@@ -1847,6 +1889,7 @@
     s.late = phone() && !actOpen(); /* round 2, item 1: it ended while its board screen was closed: its card stays until its end card is seen */
     if (s.unit && s.part && (s.pass == null || s.right >= s.pass)) markUnit(s.unit, s.part);
     saveProfile(); renderPath(); render();
+    if ((s.pass == null || s.right >= s.pass) && !isDaily(s)) cheer(); /* U3-D10: "Session complete" (the daily puzzle cheered when solved) */
   }
   function markUnit(id, part) {
     var wasOpen = unlockedByLessons(), wasComplete = Profile.levelComplete(prof, UNITS, unitDone);
@@ -1926,7 +1969,7 @@
       P.done = true;
       if (!P.counted) { P.counted = true; s.cnt = true; s.ok = true; s.right++; if (isDaily(s)) dailyResult(s, P.p.id, true); recordPuzzle(P.p, true); }
       s.msg = { title: alt ? 'Solved (another way!)' : 'Solved!', text: puzzleLesson(P.p) };
-      s.canNext = true; render(); return;
+      s.canNext = true; render(); cheer(); return; /* U3: a solved puzzle (sets, the daily puzzle) */
     }
     P.step++;
     var reply = P.p.sol[P.step]; P.wait = true;
@@ -2142,7 +2185,7 @@
     s.end = { passed: end === 'win' || end === 'held' }; /* F1: the drill's end card (renderSession) */
     s.late = phone() && !actOpen(); /* round 2, item 1 */
     renderPath();
-    render(); return true;
+    render(); if (s.end.passed) cheer(); /* U3: a drill passed */ return true;
   }
 
   /* opening book */
@@ -2205,7 +2248,7 @@
   }
   function lessonNav(d) {
     var L = st.ls;
-    if (d > 0 && L.i === L.unit.lesson.length - 1) { var id = L.unit.id; markUnit(id, 'learn'); clearSession(); st.mode = 'play'; resetHints(); st.unitOpen = null; st.end = { unit: id }; render(); renderPath(); return; } /* F1: the Learn part's end card, over the course */
+    if (d > 0 && L.i === L.unit.lesson.length - 1) { var id = L.unit.id; markUnit(id, 'learn'); clearSession(); st.mode = 'play'; resetHints(); st.unitOpen = null; st.end = { unit: id }; render(); renderPath(); cheer(); return; } /* U3: a finished lesson */ /* F1: the Learn part's end card, over the course */
     L.i = Math.max(0, Math.min(L.unit.lesson.length - 1, L.i + d)); showLessonStep(); boardUp();
   }
 
@@ -2572,7 +2615,7 @@
   var setOpener = null;
   function openSettings() {
     var sh = $('settingsSheet'); if (!sh || !sh.hidden) return;
-    setOpener = document.activeElement; renderLevelCard(); renderLook(); adDebug(); renderRemind(); remindPerm(); renderFriendSet();
+    setOpener = document.activeElement; renderLevelCard(); renderLook(); renderSound(); adDebug(); renderRemind(); remindPerm(); renderFriendSet();
     sh.hidden = false; document.documentElement.classList.add('sheet-open'); adSync(); /* A-D12 */
     var pn = sh.querySelector('.sheet-panel'); if (pn) pn.focus({ preventScroll: true });
     frSetShown(); /* FC6a: an unfinished delete is tried again */
@@ -3108,7 +3151,7 @@
     var d = drag; drag = null; d.ghost.remove(); d.pc.classList.remove('drag');
     if (!d.moved || !e) return;
     var to = sqFromPoint(e.clientX, e.clientY);
-    if (to && to !== d.from && canMove(d.from, to)) userMove(d.from, to);
+    if (to && to !== d.from && canMove(d.from, to)) { dropped = true; userMove(d.from, to); dropped = false; } /* U3: the hand moved it: no slide */
   }
   gridEl.addEventListener('pointerup', endDrag);
   gridEl.addEventListener('pointercancel', function () { endDrag(null); });
@@ -3287,6 +3330,8 @@
     if (d.act === 'recheck') { closeSettings(); openPlacement(true); return; }
     if (d.act === 'showall') { prof.showAll = !prof.showAll; saveProfile(); refreshUI(); renderLevelCard('[data-act="showall"]'); return; }
     if (d.act === 'tags') { prof.pieceTags = !tagsOn(); saveProfile(); render(); renderLook(); return; }
+    if (d.act === 'sound') { prof.sound = !soundOn(); saveProfile(); renderSound(); if (soundOn()) Delight.unlock(); return; } /* U3-D1 */
+    if (d.act === 'buzz') { prof.buzz = !buzzOn(); saveProfile(); renderSound(); return; } /* U3-D2 */
     if (d.act === 'settings') { openSettings(); return; }
     if (d.act === 'settingsclose') { closeSettings(); return; }
     if (d.act === 'privchoices') { adChoices(); return; }
@@ -3895,7 +3940,7 @@
     var s = FR.store(), add = false;
     if (ok) Friends.toRecord(s).forEach(function (id) {
       var e = Friends.entry(s.games[id], s.skew); if (!e) return;
-      if (!prof.games.some(function (x) { return x && x.id === e.id; })) { prof.games.unshift(e); prof.games = prof.games.slice(0, 30); dayRec(e.d).games++; add = true; }
+      if (!prof.games.some(function (x) { return x && x.id === e.id; })) { prof.games.unshift(e); prof.games = prof.games.slice(0, 30); dayRec(e.d).games++; add = true; if (e.r === 'W' && st.mode === 'friend' && st.fid === id && /^(mate|resign)$/.test((Friends.outcome(s.games[id]) || {}).why)) cheer(); } /* U3 (criterion 4): a win on the open friend board, by my mate or the friend resigning (a time-out win is a question for Suresh) */
       FR.record(id);
     });
     if (add) saveProfile();
@@ -4254,5 +4299,6 @@
     fr: function () { return FR ? Friends.safeCopy(FR.store()) : null; }, /* FC3: the friend store without the refresh token (e2e, fix 8) */
     frTick: function () { frTick(); }, /* FC4: the 60 s timer's work, at once (e2e) */
     newGame: function () { newGame(false); }, /* FC4 fix round 2: what Start new game and Home's game steps do (e2e) */
+    cheer: function () { cheerNow(); }, /* U3: the cheer as the events start it (e2e: where the stars go in 3D and full screen) */
     nextLabel: function () { return nextAction(currentStage()).label; } /* today's Next step, for the e2e check that the Continue card follows it */ };
 })();

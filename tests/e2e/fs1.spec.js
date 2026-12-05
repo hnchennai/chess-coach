@@ -59,7 +59,8 @@ const geo = (page) => page.evaluate(() => {
 });
 // What is on screen in full screen that is not the top line, the board, the bubble (or the name line in its place) or the bottom row
 const strays = (page) => page.evaluate(() => {
-  const OK = '#fullTop, #board, #coachStrip, #pieceLine, #playControls, #navControls, #quizControls, #friendBar', out = [];
+  // U3 (U3-D4, criterion 5): the gold stars of Rani's cheer burst around the board for about 0.6 s, full screen too (.cheerfx)
+  const OK = '#fullTop, #board, #coachStrip, #pieceLine, #playControls, #navControls, #quizControls, #friendBar, .cheerfx', out = [];
   for (const e of document.querySelectorAll('body *')) {
     if (!e.getClientRects().length || getComputedStyle(e).visibility === 'hidden') continue;
     const b = e.getBoundingClientRect();

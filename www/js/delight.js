@@ -1,0 +1,226 @@
+/* ---------- Delight (U3, docs/specs/delight.product.md): soft sounds, a short buzz on a capture (Android), the 2D piece slide
+   and Rani's cheer with gold stars around the board. The sounds are made here with Web Audio (U3-D7: no sound files, original).
+   Pure parts (which sound, which moves, which pieces slide, where the stars go) need no DOM and are tested in tests/u3.test.js.
+   Everything fails silently: a browser without sound or vibration just has none (scenario 9). ---------- */
+(function (root, factory) {
+  var D = factory();
+  if (typeof module === 'object' && module.exports) module.exports = D; else root.Delight = D;
+})(typeof window !== 'undefined' ? window : this, function () {
+  'use strict';
+  function W() { return typeof window !== 'undefined' ? window : globalThis; }
+  function doc() { return W().document || null; }
+  function noop() {}
+
+  /* ---------- the pure rules ---------- */
+  /* Criterion 2: one sound per move. Check wins over capture, capture over a plain move (castling is a plain move). */
+  function soundOf(m) {
+    if (!m) return null;
+    if (/[+#]/.test(m.san || '')) return 'check';
+    if (m.captured || /[ce]/.test(m.flags || '')) return 'capture';
+    return 'move';
+  }
+  /* U3-D8: the one legal move that turns position a into position b, by the side to move in a (only the pieces of b are
+     compared, so a lesson step written with either side to move counts), or null: no change, a jump of many moves, a take
+     back, a step back, a new position. */
+  function placement(f) { return String(f || '').split(' ')[0]; }
+  function oneMove(Chess, a, b) {
+    if (!Chess || !a || !b) return null;
+    var to = placement(b); if (!to || placement(a) === to) return null;
+    try {
+      var g = new Chess(); if (!g.load(String(a))) return null;
+      var ms = g.moves({ verbose: true });
+      for (var i = 0; i < ms.length; i++) { g.move(ms[i]); var hit = placement(g.fen()) === to; g.undo(); if (hit) return ms[i]; }
+    } catch (e) {}
+    return null;
+  }
+  /* U3-D9: a capture buzzes in a game, a puzzle or a drill (by either side); not in a review step or on a lesson page. */
+  var BUZZ_MODES = { play: 1, friend: 1, puzzle: 1, drill: 1, book: 1, placement: 1 };
+  function buzzes(mode, m) { return !!(m && BUZZ_MODES[mode] && (m.captured || /[ce]/.test(m.flags || ''))); }
+  /* Criterion 6: the pieces that slide: the piece, and the rook too when castling */
+  function slidePairs(m) {
+    var out = [[m.from, m.to]], r = m.to[1], f = m.flags || '';
+    if (f.indexOf('k') > -1) out.push(['h' + r, 'f' + r]);
+    else if (f.indexOf('q') > -1) out.push(['a' + r, 'd' + r]);
+    return out;
+  }
+  /* The square the taken piece stood on (en passant: the pawn beside the target square) */
+  function takenSq(m) { if (!m || !(m.captured || /[ce]/.test(m.flags || ''))) return null; return (m.flags || '').indexOf('e') > -1 ? m.to[0] + m.from[1] : m.to; }
+  /* Criterion 5 (U3-D4): where the stars go. Centres outside the board's box, on each side with room for a whole star, inside
+     the screen. A star grows to 1.1 and turns up to 24 degrees as it bursts, so it can reach REACH x size across: every centre
+     keeps half of that plus 2px clear of the board. dx, dy: the way it flies (outward only). r: a DOMRect-like box. */
+  var REACH = 1.35;
+  function starSpots(r, vw, vh, size) {
+    var h = size * REACH / 2, off = h + 2, need = 2 * h + 2, out = [];
+    var room = { t: r.top >= need, b: vh - r.bottom >= need, l: r.left >= need, r: vw - r.right >= need };
+    var nx = Math.max(3, Math.min(7, Math.round(r.width / 64))), ny = Math.max(3, Math.min(7, Math.round(r.height / 64)));
+    function add(x, y, dx, dy) { if (x - h < 0 || y - h < 0 || x + h > vw || y + h > vh) return; out.push({ x: x, y: y, dx: dx, dy: dy }); }
+    var i;
+    for (i = 0; i < nx; i++) {
+      var x = r.left + (i + 0.5) * r.width / nx, sx = x < (r.left + r.right) / 2 ? -1 : 1;
+      if (room.t) add(x, r.top - off, sx * 0.5, -1);
+      if (room.b) add(x, r.bottom + off, sx * 0.5, 1);
+    }
+    for (i = 0; i < ny; i++) {
+      var y = r.top + (i + 0.5) * r.height / ny, sy = y < (r.top + r.bottom) / 2 ? -1 : 1;
+      if (room.l) add(r.left - off, y, -1, sy * 0.5);
+      if (room.r) add(r.right + off, y, 1, sy * 0.5);
+    }
+    if (room.t && room.l) add(r.left - off, r.top - off, -1, -1);
+    if (room.t && room.r) add(r.right + off, r.top - off, 1, -1);
+    if (room.b && room.l) add(r.left - off, r.bottom + off, -1, 1);
+    if (room.b && room.r) add(r.right + off, r.bottom + off, 1, 1);
+    return out;
+  }
+
+  /* ---------- settings and the app's facts (app.js sets them) ---------- */
+  var cfg = { sound: function () { return true; }, buzz: function () { return true; }, android: function () { return false; }, still: function () { return false; } };
+  var log = []; /* what was played, buzzed and cheered (the e2e tests read it): { kind, at } */
+  function note(o) { o.at = Date.now(); log.push(o); if (log.length > 200) log.splice(0, log.length - 200); }
+  function hidden() { var d = doc(); return !!(d && (d.hidden || d.visibilityState === 'hidden')); }
+
+  /* ---------- sound (U3-D1, D3, D7): one AudioContext, made and resumed on a tap; soft; nothing in the background ---------- */
+  var ctx = null, out = null, broken = false, busyTil = 0, tapped = false;
+  /* The browser lets sound start only after the player has touched the page (its autoplay rule). Before that no AudioContext
+     is made at all, so a partner who moves before the first tap is silent, with no warning. */
+  function touched() { try { var ua = W().navigator && W().navigator.userActivation; if (ua && typeof ua.hasBeenActive === 'boolean') return ua.hasBeenActive; } catch (e) {} return tapped; }
+  var LEN = { move: 0.1, capture: 0.15, check: 0.3, chime: 0.6 };
+  function make() {
+    if (ctx || broken) return ctx;
+    if (!touched()) return null;
+    try {
+      var w = W(), C = w.AudioContext || w.webkitAudioContext; if (!C) { broken = true; return null; }
+      ctx = new C(); out = ctx.createGain(); out.gain.value = 0.45;
+      var soft = ctx.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = 4200; /* no sharp edges */
+      out.connect(soft); soft.connect(ctx.destination);
+    } catch (e) { broken = true; ctx = null; }
+    return ctx;
+  }
+  function wake() { try { if (ctx && ctx.state === 'suspended' && !hidden()) { var p = ctx.resume(); if (p && p.catch) p.catch(noop); } } catch (e) {} }
+  /* A tap or a key: the browser lets sound start now (the first move always follows a tap) */
+  function unlock() { tapped = true; if (!cfg.sound() || hidden()) return; if (make()) wake(); }
+  /* one soft note: wave type, start and end pitch (Hz), length (s), peak level */
+  function tone(t, type, f0, f1, len, peak) {
+    var o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(f0, t); if (f1) o.frequency.exponentialRampToValueAtTime(f1, t + len * 0.8);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    o.connect(g); g.connect(out); o.start(t); o.stop(t + len + 0.02);
+  }
+  var SOUND = {
+    /* move: a small wooden tock, a triangle wave falling from 620 to 280 Hz in 0.1 s */
+    move: function (t) { tone(t, 'triangle', 620, 280, 0.1, 0.5); },
+    /* capture: a firmer, lower double tock (480 to 170 Hz, then a softer 240 to 120 Hz 40 ms later) */
+    capture: function (t) { tone(t, 'triangle', 480, 170, 0.12, 0.6); tone(t + 0.04, 'sine', 240, 120, 0.11, 0.35); },
+    /* check: two gentle bell notes rising, G5 then D6 */
+    check: function (t) { tone(t, 'sine', 784, 0, 0.17, 0.26); tone(t + 0.1, 'sine', 1175, 0, 0.2, 0.22); },
+    /* chime: a happy rising arpeggio, C6 E6 G6 C7, 80 ms apart, each ringing out for 0.32 s (about 0.6 s in all) */
+    chime: function (t) { [1047, 1319, 1568, 2093].forEach(function (f, i) { tone(t + i * 0.08, 'sine', f, 0, 0.32, 0.2); }); }
+  };
+  function play(kind) {
+    if (!SOUND[kind] || !cfg.sound() || hidden()) return false;
+    try {
+      var c = make(); if (!c) return false;
+      if (c.state !== 'running') { wake(); return false; } /* never queued to play late */
+      var now = c.currentTime + 0.005, t = busyTil > now && busyTil - now < 0.7 ? busyTil : now; /* never two sounds at once */
+      SOUND[kind](t); busyTil = t + LEN[kind];
+      note({ kind: kind });
+      return true;
+    } catch (e) { return false; }
+  }
+  /* ---------- the buzz (U3-D2, criterion 3): Android only, about 40 ms ---------- */
+  function buzz() {
+    if (!cfg.buzz() || !cfg.android() || hidden()) return false;
+    try { var n = W().navigator; if (!n || typeof n.vibrate !== 'function') return false; n.vibrate(40); note({ kind: 'buzz', ms: 40 }); return true; } catch (e) { return false; }
+  }
+
+  /* ---------- the 2D slide (U3-D5, criterion 6): transform only, 170 ms ease-out ---------- */
+  var SLIDE_MS = 170, slides = [];
+  function endSlides() {
+    slides.slice().forEach(endOne);
+  }
+  /* sqEls: square name -> square element (each with its .pc). taken: { html, cls } of the taken piece, shown under the moving
+     piece until it lands (criterion 6), on the square it stood on. */
+  function slide(sqEls, m, taken) {
+    endSlides();
+    var s = { els: [], ghost: null, timer: 0, pairs: slidePairs(m) }; slides.push(s);
+    try {
+      var tq = takenSq(m);
+      if (taken && tq && sqEls[tq]) {
+        var gh = (doc() || {}).createElement('span'); gh.className = String(taken.cls || '').replace(/\bpc\b/, 'pcgone'); gh.setAttribute('aria-hidden', 'true'); gh.innerHTML = taken.html;
+        sqEls[tq].appendChild(gh); s.ghost = gh;
+      }
+      s.pairs.forEach(function (p) {
+        var a = sqEls[p[0]], b = sqEls[p[1]], pc = b && b.querySelector('.pc'); if (!a || !pc) return;
+        var ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+        pc.style.transition = 'none'; pc.style.zIndex = '2'; pc.style.translate = (ra.left - rb.left) + 'px ' + (ra.top - rb.top) + 'px';
+        s.els.push(pc);
+      });
+      if (s.els[0]) s.els[0].getBoundingClientRect(); /* the start position is drawn before the slide */
+      s.els.forEach(function (pc) { pc.style.transition = 'translate ' + SLIDE_MS + 'ms ease-out'; pc.style.translate = '0px 0px'; });
+      s.timer = setTimeout(function () { endOne(s); }, SLIDE_MS + 20);
+      note({ kind: 'slide', pairs: s.pairs, ms: SLIDE_MS, ghost: !!s.ghost });
+    } catch (e) { endSlides(); }
+  }
+  function endOne(s) {
+    clearTimeout(s.timer);
+    var i = slides.indexOf(s); if (i > -1) slides.splice(i, 1);
+    s.els.forEach(function (e) { e.style.transition = ''; e.style.translate = ''; e.style.zIndex = ''; });
+    if (s.ghost && s.ghost.parentNode) s.ghost.parentNode.removeChild(s.ghost);
+  }
+
+  /* ---------- the cheer (U3-D4, criterion 4): the chime, then (unless reduce motion) Rani jumps and claps in her bubble and
+     gold stars burst around the board's frame for about 0.6 s. The stars sit outside the squares and never take a tap. ---------- */
+  var STAR = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.2 12.6 7l6.3.6-4.8 4.2 1.4 6.2L10 14.8 4.5 18l1.4-6.2L1.1 7.6 7.4 7z" fill="#F2C744" stroke="#B5851A" stroke-width="1.1" stroke-linejoin="round"/></svg>';
+  var fx = null, fxTimer = 0, cheerTimer = 0;
+  function stars(board) {
+    var d = doc(); if (!d || !board || !board.getClientRects().length) return 0;
+    if (fx && fx.parentNode) fx.parentNode.removeChild(fx);
+    clearTimeout(fxTimer);
+    var r = board.getBoundingClientRect(), w = W(), size = Math.max(14, Math.min(22, Math.round(r.width / 22)));
+    var spots = starSpots(r, w.innerWidth, w.innerHeight, size);
+    fx = d.createElement('div'); fx.className = 'cheerfx'; fx.setAttribute('aria-hidden', 'true');
+    fx.innerHTML = spots.map(function (s, i) {
+      return '<i class="star" style="left:' + (s.x - size / 2).toFixed(1) + 'px;top:' + (s.y - size / 2).toFixed(1) + 'px;width:' + size + 'px;height:' + size + 'px;--dx:' + (s.dx * 10).toFixed(1) + 'px;--dy:' + (s.dy * 10).toFixed(1) + 'px;animation-delay:' + ((i * 37) % 120) + 'ms">' + STAR + '</i>';
+    }).join('');
+    d.body.appendChild(fx);
+    /* the stars stay with the board if the page scrolls under them (an end card coming into view) */
+    var el = fx, raf = w.requestAnimationFrame;
+    function follow() {
+      if (fx !== el || !el.parentNode) return;
+      var n = board.getBoundingClientRect(); el.style.transform = 'translate(' + (n.left - r.left) + 'px, ' + (n.top - r.top) + 'px)';
+      raf(follow);
+    }
+    if (raf) raf(follow);
+    fxTimer = setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); if (fx === el) fx = null; }, 760);
+    return spots.length;
+  }
+  /* o: { board, strip } elements (either may be missing or off screen) */
+  function cheer(o) {
+    o = o || {};
+    play('chime');
+    var moving = !cfg.still(), n = 0;
+    if (moving) {
+      n = stars(o.board);
+      var s = o.strip;
+      if (s && s.classList) { s.classList.remove('cheer'); void s.offsetWidth; s.classList.add('cheer'); clearTimeout(cheerTimer); cheerTimer = setTimeout(function () { s.classList.remove('cheer'); }, 650); }
+      try { var C = W().Coach3D; if (C && C.cheer) C.cheer(); } catch (e) {}
+    }
+    note({ kind: 'cheer', moving: moving, stars: n });
+  }
+
+  /* ---------- wiring (browser only) ---------- */
+  function reset(c) { cfg = Object.assign({}, cfg, c || {}); ctx = null; out = null; broken = false; busyTil = 0; tapped = false; listen(); }
+  var listening = null;
+  function listen() {
+    var d = doc(); if (!d || listening === d || !d.addEventListener) return; listening = d;
+    d.addEventListener('pointerdown', unlock, true); d.addEventListener('keydown', unlock, true); d.addEventListener('touchend', unlock, true);
+    /* criterion 8: nothing plays in the background or with the screen off; the context sleeps until the app is back */
+    d.addEventListener('visibilitychange', function () {
+      try { if (!ctx) return; if (hidden()) { var p = ctx.suspend(); if (p && p.catch) p.catch(noop); } else if (cfg.sound()) wake(); } catch (e) {}
+    });
+  }
+  listen();
+
+  return { soundOf: soundOf, oneMove: oneMove, buzzes: buzzes, slidePairs: slidePairs, takenSq: takenSq, starSpots: starSpots,
+    reset: reset, configure: function (c) { cfg = Object.assign({}, cfg, c || {}); }, unlock: unlock, play: play, buzz: buzz,
+    slide: slide, endSlides: endSlides, REACH: REACH, sliding: function () { return slides.length > 0; }, cheer: cheer, LEN: LEN, SLIDE_MS: SLIDE_MS, log: log };
+});

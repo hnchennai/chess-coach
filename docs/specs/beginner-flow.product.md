@@ -192,7 +192,7 @@ Status: approved by Suresh (2026-11-08). Applies to a Beginner with Show everyth
 | D38 | Beginner Home hides the board where Home sits under it (one-column layout, up to 860px wide), so Rani, the Continue card and the second button fit on the first screen. Desktop keeps the board left and Home right. Learn and Play show the board as today | Confirmed by Suresh |
 | D39 | After Foundations, a Beginner who has beaten Rani's partner (said "Not yet", or has not answered the offer) gets "Keep practising": the Continue card offers 10 puzzles at their level. Home never sends a Beginner into Tactics lessons; they stay open in Learn. The weekly offer (D13, D21) is unchanged | Confirmed by Suresh |
 | D40 | With Show everything on, a Beginner sees the full Home (stage, Today's steps, stage detail, roadmap, coach and pieces, methods) with the board, like an Improver at their stage | Confirmed by Suresh |
-| D41 | Settings gets a "Coach and pieces" section for every level (same choices as Home's card today). Improver and Club Home keep their card; Beginner Home has none | Confirmed by Suresh |
+| D41 | Settings gets a "Coach and pieces" section for every level (same choices as Home's card today). Improver and Club Home keep their card; Beginner Home has none. Changed by U4-D1 (home-sets.product.md) | Confirmed by Suresh |
 | D42 | Rani's lines on Beginner Home: copy below | Confirmed by Suresh |
 | D43 | Streak chip on Beginner Home from 1 day ("1 day", "3 days"); hidden at 0 | Confirmed by Suresh |
 | D44 | With an unfinished game, the second button reads "Back to my game" and opens it on Play; nothing is abandoned. With no game going, "Just play a game" starts a new game against Rani's practice partner on Play | Confirmed by Suresh |

@@ -2403,35 +2403,61 @@
     st.theme = id; lsSet('suresh-chess-coach.pieces', id); prof.theme = id; saveProfile(); decorateChips(true);
     render(); renderLook();
   }
-  /* D41: the same markup on Home's card (Improver, Club, Show everything) and in Settings (every level), with no container ids.
-     A re-render keeps focus on the same choice in its own container (keyboard users in the sheet). */
+  /* D41: "Coach and pieces" in Settings (every level). U4 (U4-D1): on Home (Improver, Club, Show everything) it is one row,
+     the title with the coach and set under it; a tap opens Settings at the section. A re-render keeps focus on the same
+     choice in its own container (keyboard users in the sheet). */
   var TAGSW = '<!--tagsw-->';
+  /* U4: the arrows. GOI: Home's row opens Settings. FOLDI: a folded card's title row; it turns when the card opens (CSS). */
+  var GOI = '<svg class="go" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5 L16 12 L9 19"/></svg>';
+  var FOLDI = '<svg class="chev" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9 L12 16 L19 9"/></svg>';
   function renderLook() {
-    /* G1 (G-D15): the "Piece tags" switch is in Settings only (G-D7: Home's card does not change). It turns the tags on
-       themed pieces on and off in both board views; the name line for a tapped piece stays either way. */
-    var base = lookHtml(), sw = '<button class="switchrow tagsw" type="button" role="switch" aria-checked="' + tagsOn() + '" data-act="tags"><span><b>Piece tags</b></span><i class="sw" aria-hidden="true"></i></button>';
-    [['lookCard', 'lc-'], ['lookSet', 'ls-']].forEach(function (c) {
-      var el = $(c[0]); if (!el) return;
-      /* the piece previews' gradient ids get a prefix per container: no duplicate ids, and a preview never paints from a
-         gradient inside a hidden board or panel (D38 hides the board on Beginner Home) */
-      var html = base.replace(/(id="|url\(#)tk/g, '$1' + c[1] + 'tk').replace(TAGSW, c[0] === 'lookSet' ? sw : '');
-      var a = document.activeElement, keep = a && el.contains(a) && a.dataset ? (a.dataset.coach ? '[data-coach="' + a.dataset.coach + '"]' : a.dataset.set ? '[data-set="' + a.dataset.set + '"]' : a.dataset.act ? '[data-act="' + a.dataset.act + '"]' : null) : null;
-      if (el._h === html) return; el._h = html; el.innerHTML = html;
-      if (keep) { var f = el.querySelector(keep); if (f) try { f.focus({ preventScroll: true }); } catch (e) {} }
-    });
+    /* G1 (G-D15): the "Piece tags" switch is in Settings only. It turns the tags on themed pieces on and off in both board
+       views; the name line for a tapped piece stays either way. */
+    var sw = '<button class="switchrow tagsw" type="button" role="switch" aria-checked="' + tagsOn() + '" data-act="tags"><span><b>Piece tags</b></span><i class="sw" aria-hidden="true"></i></button>';
+    /* a fallback preview's gradient ids get a prefix: no duplicate ids, and a preview never paints from a gradient inside a
+       hidden board or panel (D38 hides the board on Beginner Home) */
+    var el = $('lookSet'), html = lookHtml().replace(/(id="|url\(#)tk/g, '$1ls-tk').replace(TAGSW, sw);
+    lookRow();
+    if (!el || el._h === html) return;
+    var a = document.activeElement, keep = a && el.contains(a) && a.dataset ? (a.dataset.coach ? '[data-coach="' + a.dataset.coach + '"]' : a.dataset.set ? '[data-set="' + a.dataset.set + '"]' : a.dataset.act ? '[data-act="' + a.dataset.act + '"]' : null) : null;
+    el._h = html; el.innerHTML = html;
+    if (keep) { var f = el.querySelector(keep); if (f) try { f.focus({ preventScroll: true }); } catch (e) {} }
+  }
+  /* U4-D1: Home's row. The words are the section's title and the coach's and set's own names (no new words). A change only
+     rewrites the coach and set line, so the row stays the same button: closing Settings brings focus back to it. */
+  function lookRow() {
+    var el = $('lookCard'); if (!el) return;
+    var S = Avatar.SETS[st.theme] || Avatar.SETS.classic, t = Avatar.coachName() + ' · ' + S.name, sm = el.querySelector('.lookrow small');
+    if (sm) { if (sm.textContent !== t) sm.textContent = t; return; }
+    el.innerHTML = '<button class="lookrow" type="button" data-act="lookopen"><span><b>Coach and pieces</b><small>' + esc(t) + '</small></span>' + GOI + '</button>';
+  }
+  /* U4 (U4-D3, U4-D7, U4-D8): one grid of every set, two columns, in today's order (the old headings' order, then the order
+     the sets were added), no headings. A tile: a picture made once from the app's own 3D pieces (scripts/set-pictures.js,
+     img/sets/<id>.webp, inside the app so it works offline), the set's name and its group. The note is the tooltip, and a
+     screen reader reads it as the tile's description. A picture that cannot load is remembered and its tile shows the flat
+     emblems as before (scenario 7). The picked tile is marked by a check as well as its colour (criterion 5). */
+  var SET_GROUPS = ['Classic', 'Indian epics', 'Indian history', 'Fables', 'World myths', 'Fantasy'], picBad = {};
+  var CHECK = '<span class="setck" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 L10 17 L19 7.5"/></svg></span>';
+  function picSrc(id) { return 'img/sets/' + id + '.webp'; }
+  function setIds() {
+    var gi = function (id) { var i = SET_GROUPS.indexOf(Avatar.SETS[id].group || 'More'); return i < 0 ? 99 : i; };
+    return Object.keys(Avatar.SETS).map(function (id, i) { return [gi(id), i, id]; }).sort(function (x, y) { return x[0] - y[0] || x[1] - y[1]; }).map(function (x) { return x[2]; });
   }
   function lookHtml() {
-    var groups = [], by = {};
-    Object.keys(Avatar.SETS).forEach(function (id) { var gname = Avatar.SETS[id].group || 'More'; if (!by[gname]) { by[gname] = []; groups.push(gname); } by[gname].push(id); });
-    var ORDER = ['Classic', 'Indian epics', 'Indian history', 'Fables', 'World myths', 'Fantasy']; groups.sort(function (x, y) { var i = ORDER.indexOf(x), j = ORDER.indexOf(y); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j); });
     var cc = Coach3D.get(), tg = tagsOn();
-    return '<p class="eyebrow">Choose your coach</p><div class="sets coachpick">' + [['rani', 'Queen Rani', '3D animated queen. Reacts to every move.'], ['gaja', 'Coach Gaja', 'Flat elephant drawing. Lighter on old phones.']].map(function (o) { return '<button class="setbtn' + (cc === o[0] ? ' on' : '') + '" type="button" data-coach="' + o[0] + '" aria-pressed="' + (cc === o[0]) + '"><b>' + o[1] + '</b><small>' + o[2] + '</small></button>'; }).join('') + '</div><p class="eyebrow" style="margin-top:14px">Choose your pieces</p>' + TAGSW + groups.map(function (gname) {
-      return '<p class="setgrp">' + esc(gname) + '</p><div class="sets">' + by[gname].map(function (id) {
-        var S = Avatar.SETS[id], pv = ['k', 'q', 'n'].map(function (t) { var tk = Avatar.piece(id, 'w', t, tg); return '<span>' + (tk || GLYPH[t] + VS) + '</span>'; }).join('') + '<span>' + (Avatar.piece(id, 'b', 'k', tg) || GLYPH.k + VS) + '</span>';
-        return '<button class="setbtn' + (st.theme === id ? ' on' : '') + '" type="button" data-set="' + id + '" aria-pressed="' + (st.theme === id) + '"><div class="pv">' + pv + '</div><b>' + esc(S.name) + '</b><small>' + esc(S.note) + '</small></button>';
-      }).join('') + '</div>';
-    }).join('') + '<p class="setnote">Every themed piece carries a small chess symbol. Tap a piece to see its name and how it moves.</p>';
+    return '<p class="eyebrow">Choose your coach</p><div class="sets coachpick">' + [['rani', 'Queen Rani', '3D animated queen. Reacts to every move.'], ['gaja', 'Coach Gaja', 'Flat elephant drawing. Lighter on old phones.']].map(function (o) { return '<button class="setbtn' + (cc === o[0] ? ' on' : '') + '" type="button" data-coach="' + o[0] + '" aria-pressed="' + (cc === o[0]) + '"><b>' + o[1] + '</b><small>' + o[2] + '</small></button>'; }).join('') + '</div><p class="eyebrow" style="margin-top:14px">Choose your pieces</p>' + TAGSW + '<div class="sets setgrid">' + setIds().map(function (id) {
+      var S = Avatar.SETS[id], on = st.theme === id, pic;
+      if (picBad[id]) pic = '<div class="pv">' + ['k', 'q', 'n'].map(function (t) { var tk = Avatar.piece(id, 'w', t, tg); return '<span>' + (tk || GLYPH[t] + VS) + '</span>'; }).join('') + '<span>' + (Avatar.piece(id, 'b', 'k', tg) || GLYPH.k + VS) + '</span></div>';
+      else pic = '<img class="setpic" src="' + picSrc(id) + '" alt="" width="160" height="120" decoding="async" draggable="false" data-pic="' + id + '">';
+      return '<button class="setbtn settile' + (on ? ' on' : '') + '" type="button" data-set="' + id + '" aria-pressed="' + on + '" title="' + esc(S.note) + '">' + pic + '<b>' + esc(S.name) + '</b><small>' + esc(S.group || '') + '</small>' + (on ? CHECK : '') + '</button>';
+    }).join('') + '</div><p class="setnote">Every themed piece carries a small chess symbol. Tap a piece to see its name and how it moves.</p>';
   }
+  /* scenario 7: a picture that cannot load (an error event does not bubble, so it is caught on the way down) */
+  document.addEventListener('error', function (e) {
+    var t = e.target, id = t && t.tagName === 'IMG' && t.dataset ? t.dataset.pic : null;
+    if (!id || picBad[id]) return;
+    picBad[id] = 1; renderLook();
+  }, true);
 
 
   /* ---------- level: check, Settings controls, Rani's note ---------- */
@@ -2570,11 +2596,14 @@
   }
   /* ---------- Settings sheet (gear in the header) ---------- */
   var setOpener = null;
-  function openSettings() {
+  /* at 'look' (U4-D1, Home's row): the sheet opens scrolled to "Coach and pieces", with focus on its heading */
+  function openSettings(at) {
     var sh = $('settingsSheet'); if (!sh || !sh.hidden) return;
     setOpener = document.activeElement; renderLevelCard(); renderLook(); adDebug(); renderRemind(); remindPerm(); renderFriendSet();
     sh.hidden = false; document.documentElement.classList.add('sheet-open'); adSync(); /* A-D12 */
-    var pn = sh.querySelector('.sheet-panel'); if (pn) pn.focus({ preventScroll: true });
+    var pn = sh.querySelector('.sheet-panel'), ls = at === 'look' ? sh.querySelector('.lookset') : null, lh = $('lookSetTitle');
+    if (pn && ls && lh) { pn.scrollTop = Math.max(0, pn.scrollTop + ls.getBoundingClientRect().top - pn.getBoundingClientRect().top - 8); lh.focus({ preventScroll: true }); }
+    else if (pn) { pn.scrollTop = 0; pn.focus({ preventScroll: true }); } /* the gear: at the top, as before U4 */
     frSetShown(); /* FC6a: an unfinished delete is tried again */
   }
   function closeSettings(noFocus) {
@@ -2785,6 +2814,23 @@
   }
   /* ---------- S2b: Beginner Home (prototype A): Rani, one Continue card, a second button ---------- */
   var HOME_CARDS = ['contCard', 'stageHero', 'today', 'stageCard', 'roadCard', 'lookCard', 'methodsCard'];
+  /* U4 (U4-D2, U4-D5, U4-D6): "Your stage in detail" and "The most beginner-friendly ways to learn" are folded. The card's own
+     title row is the button (aria-expanded, aria-controls); the inside is hidden while closed, so neither the keyboard nor a
+     screen reader reaches it. folds: the open cards; it lives while Home is open (a redraw keeps it) and is emptied each time
+     Home is opened (switchTab). */
+  var folds = {};
+  function foldHtml(k, head, body) {
+    var on = !!folds[k];
+    return '<h3 class="foldh"><button class="foldbtn" type="button" data-fold="' + k + '" aria-expanded="' + on + '" aria-controls="' + k + 'Body"><span class="foldt">' + head + '</span>' + FOLDI + '</button></h3>' +
+      '<div class="foldbody" id="' + k + 'Body"' + (on ? '' : ' hidden') + '>' + body + '</div>';
+  }
+  /* A tap, Enter or Space on the title row: only the button and the inside change, so focus stays on the button */
+  function toggleFold(k) {
+    folds[k] = !folds[k];
+    var b = document.querySelector('[data-fold="' + k + '"]'), body = $(k + 'Body');
+    if (b) b.setAttribute('aria-expanded', String(folds[k]));
+    if (body) body.hidden = !folds[k];
+  }
   /* D44: an unfinished game, the same test as Today's Play step */
   function gameOn() { return !!(G.history().length && !G.game_over()); }
   /* D46 / D39: same win test as D30 in stageMiles */
@@ -2894,18 +2940,19 @@
     renderToday(); renderLook();
     var V = RM[(st.stageView || S.stage) - 1], vm = stageMiles(V), cur = V.stage === S.stage;
     var us = UNITS.filter(function (u) { return u.level === V.level; });
-    $('stageCard').innerHTML = '<p class="eyebrow">' + (cur ? 'Your stage in detail' : 'Stage ' + V.stage + ' preview') + '</p><h3 style="margin:2px 0 4px;font-family:var(--f-display);font-size:22px">' + V.stage + '. ' + esc(V.name) + '</h3><p class="goal" style="margin:0;color:var(--muted)">' + (pl ? '' : esc(V.band) + ' · ') + (stageDone(V) ? 'complete' : cur ? 'in progress' : V.stage < S.stage ? 'complete' : 'coming up') + '</p>' +
+    $('stageCard').innerHTML = foldHtml('stage', '<span class="eyebrow">' + (cur ? 'Your stage in detail' : 'Stage ' + V.stage + ' preview') + '</span><span class="fname">' + V.stage + '. ' + esc(V.name) + '</span>',
+      '<p class="goal" style="margin:0;color:var(--muted)">' + (pl ? '' : esc(V.band) + ' · ') + (stageDone(V) ? 'complete' : cur ? 'in progress' : V.stage < S.stage ? 'complete' : 'coming up') + '</p>' +
       '<div class="sect"><h4>1. Theory to learn</h4><div class="unitchips">' + us.map(function (u) { return '<button class="puz' + (unitDone(u) ? ' done' : '') + '" type="button" data-unit="' + u.id + '">' + esc(u.title) + '</button>'; }).join('') + '</div></div>' +
       '<div class="sect"><h4>2. How to train at this stage</h4><ul>' + V.method.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>' +
       '<div class="sect"><h4>3. Daily and weekly routine</h4><ul>' + V.routine.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>' +
       '<div class="sect"><h4>4. Milestones to move on</h4><div class="miles">' + vm.map(function (m) { return '<div class="mile' + (m.ok ? ' done' : '') + '"><span class="ck">' + (m.ok ? '✓' : '') + '</span><span>' + esc(m.t) + '</span><em>' + esc(m.v) + '</em></div>'; }).join('') + '</div></div>' +
-      '<div class="sect"><h4>5. Outside this app</h4><ul class="reslist">' + V.resources.map(function (r) { return '<li>' + (r[1] ? '<a href="' + esc(r[1]) + '" target="_blank" rel="noopener">' + esc(r[0]) + '</a>' : esc(r[0])) + '</li>'; }).join('') + '</ul></div>';
+      '<div class="sect"><h4>5. Outside this app</h4><ul class="reslist">' + V.resources.map(function (r) { return '<li>' + (r[1] ? '<a href="' + esc(r[1]) + '" target="_blank" rel="noopener">' + esc(r[0]) + '</a>' : esc(r[0])) + '</li>'; }).join('') + '</ul></div>');
     $('roadCard').innerHTML = '<p class="eyebrow">The road to Expert</p><div class="road">' + RM.map(function (R) {
       /* stages before the player's starting stage were skipped, not done */
       var d = stageDone(R) || (R.stage < S.stage && R.stage >= fs), c = R.stage === S.stage;
       return '<button class="roadrow' + (d ? ' done' : '') + (c ? ' cur' : '') + (V.stage === R.stage ? ' sel' : '') + '" type="button" data-stage="' + R.stage + '"><div><b>' + R.stage + '. ' + esc(R.name) + '</b>' + (pl ? '' : '<small>' + esc(R.band) + '</small>') + '</div><span class="tag2">' + (c ? 'You are here' : d ? 'Done' : '') + '</span></button>';
     }).join('') + '</div>' + (pl ? '' : '<p style="margin:12px 0 0;font-size:13px;color:var(--muted)">Ratings are rough guides on the US Chess scale, where Expert is 2000 to 2199. Most adults need a few years of steady practice to get there. Each stage is a solid step on its own.</p>');
-    $('methodsCard').innerHTML = '<p class="eyebrow">The most beginner-friendly ways to learn</p><div class="methods">' + COURSE.METHODS.map(function (m) { return '<div class="method"><div><b>' + esc(m.name) + '</b><p>' + esc(m.how) + '</p><small>In this app: ' + esc(m.here) + '</small></div></div>'; }).join('') + '</div>';
+    $('methodsCard').innerHTML = foldHtml('methods', '<span class="eyebrow">The most beginner-friendly ways to learn</span>', '<div class="methods">' + COURSE.METHODS.map(function (m) { return '<div class="method"><div><b>' + esc(m.name) + '</b><p>' + esc(m.how) + '</p><small>In this app: ' + esc(m.here) + '</small></div></div>'; }).join('') + '</div>');
   }
   function checkReviews() { if ((prof.reviewed || []).length >= 3 && UNIT.analysis && !(prof.course.analysis || {}).apply) markUnit('analysis', 'apply'); }
   /* ---------- Train tab ---------- */
@@ -2965,6 +3012,7 @@
   function switchTab(name) {
     if (!tabOpen(name) || !$('panel-' + name)) name = 'coach'; /* S2a: a Beginner's Train and Progress stay out of reach until unlocked */
     if (st.tab !== name && visits[name] != null) visits[name]++; /* F-D12: a new visit to Home or Progress picks a new tip */
+    if (st.tab !== name && name === 'coach') folds = {}; /* U4-D5: the folded cards are closed each time Home is opened */
     if (name !== 'play') unask();
     st.tab = name; syncHomeMode(); fixScreen();
     ['coach', 'path', 'play', 'train', 'progress'].forEach(function (t) { $('tab-' + t).setAttribute('aria-selected', t === name ? 'true' : 'false'); $('panel-' + t).hidden = t !== name; });
@@ -3280,7 +3328,8 @@
     if (d.apply) { startPart(d.apply, 'apply'); return; }
     if (t.hasAttribute('data-review')) { var g = prof.games[+d.review]; if (g) enterReview(g); return; }
     if (d.lnav) { lessonNav(+d.lnav); return; }
-    if (d.stage) { st.stageView = +d.stage; renderCoach(); var sc = $('stageCard'); if (sc && sc.scrollIntoView) sc.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+    if (d.fold) { toggleFold(d.fold); return; } /* U4-D6 */
+    if (d.stage) { st.stageView = +d.stage; folds.stage = true; /* U4-D5: and it opens */ renderCoach(); var sc = $('stageCard'); if (sc && sc.scrollIntoView) sc.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
     if (d.go === 'next') { goNext(); return; }
     if (d.set) { setTheme(d.set); return; }
     if (d.lvset) { chooseLevel(d.lvset); return; }
@@ -3288,6 +3337,7 @@
     if (d.act === 'showall') { prof.showAll = !prof.showAll; saveProfile(); refreshUI(); renderLevelCard('[data-act="showall"]'); return; }
     if (d.act === 'tags') { prof.pieceTags = !tagsOn(); saveProfile(); render(); renderLook(); return; }
     if (d.act === 'settings') { openSettings(); return; }
+    if (d.act === 'lookopen') { openSettings('look'); return; } /* U4-D1: Home's row */
     if (d.act === 'settingsclose') { closeSettings(); return; }
     if (d.act === 'privchoices') { adChoices(); return; }
     if (d.act === 'notedone') { hideNote(); return; }

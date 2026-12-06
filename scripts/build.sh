@@ -11,6 +11,9 @@ cd "$(dirname "$0")/.."
 S=src; O=${CC_WWW_OUT:-www}
 mkdir -p $O/js
 cp $S/js/*.js $O/js/
+# U4 (U4-D7): the set picker's pictures, made by hand with scripts/set-pictures.js and kept in src/img/sets
+mkdir -p $O/img/sets
+cp $S/img/sets/*.webp $O/img/sets/
 if [ "$CC_TEST_BUILD" = 1 ]; then T=true; else T=false; fi
 printf '/* Written by scripts/build.sh. Do not edit: a test build is CC_TEST_BUILD=1 (FC3 fix round 1). */\nwindow.CC_BUILD = Object.freeze({ test: %s });\n' "$T" > $O/js/buildflags.js
 {

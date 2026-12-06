@@ -33,7 +33,7 @@ Builds on: `flow-rework.product.md` (F-D1 to F-D33), `beginner-flow.product.md` 
 | G-D4 | Close saves and leaves at once, with no question. The player lands on the tab the activity belongs to (Learn, Train or Play) | Suresh, 2026-11-21 |
 | G-D5 | An unfinished game shows a "Resume game" card first on the Play tab and on Home, under the Continue card. An unfinished lesson or puzzle set shows a Resume card first on its own tab | Suresh, 2026-11-21 (mockup screens 1 and 2) |
 | G-D6 | The Play tab is a start page: Resume game (when there is one), New game (colour, opponent, Start new game), then the last three finished games. The full list stays on Progress | Suresh, 2026-11-21 (mockup screen 2) |
-| G-D7 | Home for Improver and Club keeps today's cards in today's order (F-D8), without the board above them. Beginner Home is unchanged | Follows from G-D1 |
+| G-D7 | Home for Improver and Club keeps today's cards in today's order (F-D8), without the board above them. Beginner Home is unchanged. Changed by U4-D1 (home-sets.product.md) | Follows from G-D1 |
 | G-D8 | End cards (F1) show on the activity screen, under the board, as today. When an end card is on screen the bottom tabs come back, so the player can go anywhere | Delegated to Claude |
 | G-D9 | The phone's back button does the same as Close on the activity screen | Delegated to Claude |
 | G-D10 | Tablets and wide screens (board left, panel right) do not change, apart from the piece tags | Suresh, 2026-11-21 |

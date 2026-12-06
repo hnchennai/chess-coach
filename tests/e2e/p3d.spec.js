@@ -170,7 +170,7 @@ const cases = [
   ['S5 the Panchatantra row in Settings says the new note', async (vp) => {
     const page = await newPage(vp, { set: 'panchatantra' });
     await page.evaluate(() => window.__coach.openSettings());
-    const txt = await page.evaluate(() => { const b = document.querySelector('#lookSet [data-set="panchatantra"]'); return b ? b.textContent : ''; });
+    const txt = await page.evaluate(() => { const b = document.querySelector('#lookSet [data-set="panchatantra"]'); return b ? b.title : ''; }); // U4-D8: the note is the tile's tooltip (and its description), no longer on the tile
     assert.ok(txt.includes(NOTE), 'the row shows the note: ' + txt);
     return page;
   }],

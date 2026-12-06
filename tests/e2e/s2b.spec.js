@@ -24,8 +24,9 @@ const BEFORE = require('./s2b-home-before.json'); // Improver and Club Home text
 // compare without those parts. D1 (DP-D9): the Daily puzzle card is new under the Continue card; it is left out too.
 // U4 (U4-D1, U4-D2): "Your stage in detail" and the methods card are folded, and Home's "Coach and pieces" is one row (its
 // words are checked in u4.spec.js). The text is compared with both folded cards open and without the old Coach and pieces
-// card, and line breaks are not compared (the folded cards' title rows are buttons now).
-const u4Text = (t) => t.replace(/\nCHOOSE YOUR COACH\n[\s\S]*?\n(?=THE MOST BEGINNER-FRIENDLY WAYS TO LEARN\n)/, '\n').replace(/\n{2,}/g, '\n');
+// card, and line breaks are not compared (the folded cards' title rows are buttons now). U4 fix round 1: the methods card's
+// title is styled as a row title now, no longer in capitals; its words are the same.
+const u4Text = (t) => t.replace(/\nCHOOSE YOUR COACH\n[\s\S]*?\n(?=THE MOST BEGINNER-FRIENDLY WAYS TO LEARN\n)/, '\n').replace('THE MOST BEGINNER-FRIENDLY WAYS TO LEARN', 'The most beginner-friendly ways to learn').replace(/\n{2,}/g, '\n');
 const beforeText = (key) => u4Text(BEFORE[key].replace(/\nNext step: [^\n]* ›\n\n[^\n]*/, ''));
 async function homeText(page) {
   assert.ok(/^Continue/.test((await page.locator('#contCard .bh-kick').textContent()).trim()), 'the Continue card has its kicker');

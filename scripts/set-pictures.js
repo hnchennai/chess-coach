@@ -49,10 +49,10 @@ async function shoot(o) {
   const floor = new T.Mesh(new T.PlaneGeometry(10, 10), new T.ShadowMaterial({ opacity: 0.28 })); floor.rotation.x = -Math.PI / 2; floor.position.y = 0.002; floor.receiveShadow = true; g.add(floor);
   const rim = new T.DirectionalLight(0xfff4e6, 0.9); rim.position.set(3, 4, -6); g.add(rim); // a light from behind: the dark king's edge shows on a dark tile
   const az = o.az, el = o.el, dir = new T.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
-  o.pieces.forEach((p) => {
+  const ms = o.pieces.map((p) => {
     const m = window.__B3D.buildPiece(o.set, p[0], p[1]); m.position.set(p[2], 0, p[3]);
     if (m.userData.bill) m.rotation.y = Math.atan2(dir.x, dir.z) + (p[4] || 0); // figures face the player, as placeCam() turns them
-    g.add(m);
+    g.add(m); return m;
   });
   g.updateMatrixWorld(true);
   // every vertex of the pieces, in the world
@@ -72,9 +72,36 @@ async function shoot(o) {
   const w = W * SS, h = H * SS;
   cam.setViewOffset(w, h, (s.x0 + s.x1) / 2 * w / 2, -(s.y0 + s.y1) / 2 * h / 2 + o.dy * h, w, h);
   R.setPixelRatio(1); R.setSize(w, h, false); R.setClearColor(0x000000, 0);
+  const grab = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(R.domElement, 0, 0); return c; };
   R.render(scene, cam);
+  let src = grab();
+  // o.glow (U4 fix round 1, Classic): a soft light outline around one piece's dark body, drawn behind the picture. The
+  // marble set's black king is near black, and on the dark theme's tile its body was lost; the outline shows its shape there.
+  // On the light tile it is light on light and hardly shows. The piece is drawn alone in plain white, kept where the picture
+  // is dark and grey, grown a little, blurred, and laid under the picture.
+  if (o.glow) {
+    const vis = g.children.map((c) => c.visible);
+    g.children.forEach((c) => { c.visible = c === ms[o.glow.piece]; });
+    scene.overrideMaterial = new T.MeshBasicMaterial({ color: o.glow.color });
+    R.render(scene, cam);
+    scene.overrideMaterial = null; g.children.forEach((c, i) => { c.visible = vis[i]; });
+    const sil = grab(), c = document.createElement('canvas'); c.width = w; c.height = h;
+    if (o.glow.dark) { // only the piece's dark grey body (its glass crown, gold band and gold cross show already)
+      const sx = sil.getContext('2d'), m = sx.getImageData(0, 0, w, h), p = src.getContext('2d').getImageData(0, 0, w, h).data;
+      for (let i = 0; i < p.length; i += 4) if ((0.2126 * p[i] + 0.7152 * p[i + 1] + 0.0722 * p[i + 2]) / 255 > o.glow.dark || Math.max(p[i], p[i + 1], p[i + 2]) - Math.min(p[i], p[i + 1], p[i + 2]) > 40 || p[i + 2] < p[i] * 0.8) m.data[i + 3] = 0;
+      sx.putImageData(m, 0, 0);
+    }
+    const x = c.getContext('2d');
+    o.glow.layers.forEach((l) => { // [grow, blur, strength]: the piece's shape grown by `grow` picture pixels, then blurred
+      const t = document.createElement('canvas'); t.width = w; t.height = h; const tx = t.getContext('2d'), r = l[0] * SS;
+      for (let k = 0; k < (r ? 24 : 1); k++) tx.drawImage(sil, Math.cos(k * Math.PI / 12) * r, Math.sin(k * Math.PI / 12) * r);
+      x.filter = 'blur(' + l[1] * SS + 'px)'; x.globalAlpha = l[2]; x.drawImage(t, 0, 0);
+    });
+    x.filter = 'none'; x.globalAlpha = 1; x.drawImage(src, 0, 0);
+    src = c;
+  }
   // scale down in halves, smoothly, to the picture's size
-  let src = R.domElement, cw = w, ch = h;
+  let cw = w, ch = h;
   while (cw > W) { const nw = Math.max(W, Math.round(cw / 2)), nh = Math.max(H, Math.round(ch / 2)), c = document.createElement('canvas'); c.width = nw; c.height = nh; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, cw, ch, 0, 0, nw, nh); src = c; cw = nw; ch = nh; }
   const url = src.toDataURL('image/webp', o.q);
   scene.remove(g);
@@ -101,6 +128,9 @@ async function shoot(o) {
       // the white king front left, the white knight front right, the black king behind them; seen a little from the right and above
       const o = { set: id, W, H, SS, az: 0.25, el: 0.36, fov: 24, mx: 0.04, my: 0.04, dy: 0, q: Q,
         pieces: [['w', 'k', -0.46, 0.3], ['w', 'n', 0.5, 0.36], ['b', 'k', -0.1, -0.72]] };
+      // Classic (U4 fix round 1): the black marble king's dark body gets a soft white outline, 1.5 picture pixels wide, blurred
+      // by 1.1 and at 55%; only its parts darker than 0.3 and grey. The themed sets' dark pieces have colour and need none.
+      if (id === 'classic') o.glow = { piece: 2, color: 0xffffff, layers: [[1.5, 1.1, 0.55]], dark: 0.3 };
       const buf = Buffer.from(await page.evaluate(shoot, o), 'base64');
       fs.writeFileSync(path.join(OUT, id + '.webp'), buf);
       total += buf.length;

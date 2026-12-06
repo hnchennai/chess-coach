@@ -2418,10 +2418,31 @@
        hidden board or panel (D38 hides the board on Beginner Home) */
     var el = $('lookSet'), html = lookHtml().replace(/(id="|url\(#)tk/g, '$1ls-tk').replace(TAGSW, sw);
     lookRow();
-    if (!el || el._h === html) return;
-    var a = document.activeElement, keep = a && el.contains(a) && a.dataset ? (a.dataset.coach ? '[data-coach="' + a.dataset.coach + '"]' : a.dataset.set ? '[data-set="' + a.dataset.set + '"]' : a.dataset.act ? '[data-act="' + a.dataset.act + '"]' : null) : null;
-    el._h = html; el.innerHTML = html;
-    if (keep) { var f = el.querySelector(keep); if (f) try { f.focus({ preventScroll: true }); } catch (e) {} }
+    if (!el) return;
+    /* U4 fix round 1: the markup has nothing picked, so a pick (coach or set) leaves it as it is and only marks the tiles in
+       place (lookPick): the tiles and their pictures stay the same elements, nothing flashes, focus stays where it is. The
+       markup is made again only when it changes (the tags switch, a picture that cannot load). */
+    if (el._h !== html) {
+      var a = document.activeElement, keep = a && el.contains(a) && a.dataset ? (a.dataset.coach ? '[data-coach="' + a.dataset.coach + '"]' : a.dataset.set ? '[data-set="' + a.dataset.set + '"]' : a.dataset.act ? '[data-act="' + a.dataset.act + '"]' : null) : null;
+      el._h = html; el.innerHTML = html;
+      if (keep) { var f = el.querySelector(keep); if (f) try { f.focus({ preventScroll: true }); } catch (e) {} }
+    }
+    lookPick(el);
+  }
+  /* The picked coach and set: the tile's colour (on), aria-pressed and the check in its corner (criterion 5); and the picked
+     set's note in the line under the grid (U4-D8; a screen reader has it as the tile's description, so the line is hidden
+     from it: aria-hidden) */
+  function lookPick(el) {
+    var cc = Coach3D.get(), S = Avatar.SETS[st.theme] || Avatar.SETS.classic;
+    [].forEach.call(el.querySelectorAll('[data-coach], [data-set]'), function (b) {
+      var on = b.dataset.coach ? b.dataset.coach === cc : b.dataset.set === st.theme, ck = b.querySelector('.setck');
+      if (b.classList.contains('on') !== on) b.classList.toggle('on', on);
+      if (b.getAttribute('aria-pressed') !== String(on)) b.setAttribute('aria-pressed', String(on));
+      if (b.dataset.set && on && !ck) b.insertAdjacentHTML('beforeend', CHECK);
+      if (ck && !on) ck.parentNode.removeChild(ck);
+    });
+    var ln = el.querySelector('.setpicked');
+    if (ln && ln.textContent !== (S.note || '')) ln.textContent = S.note || '';
   }
   /* U4-D1: Home's row. The words are the section's title and the coach's and set's own names (no new words). A change only
      rewrites the coach and set line, so the row stays the same button: closing Settings brings focus back to it. */
@@ -2433,9 +2454,12 @@
   }
   /* U4 (U4-D3, U4-D7, U4-D8): one grid of every set, two columns, in today's order (the old headings' order, then the order
      the sets were added), no headings. A tile: a picture made once from the app's own 3D pieces (scripts/set-pictures.js,
-     img/sets/<id>.webp, inside the app so it works offline), the set's name and its group. The note is the tooltip, and a
-     screen reader reads it as the tile's description. A picture that cannot load is remembered and its tile shows the flat
-     emblems as before (scenario 7). The picked tile is marked by a check as well as its colour (criterion 5). */
+     img/sets/<id>.webp, inside the app so it works offline), the set's name and its group (U4-D10: not when the group is
+     the same word as the name, as Classic). The note is the tooltip, and a screen reader reads it as the tile's
+     description; the picked set's note is also in a line under the grid. A picture that cannot load is remembered and
+     its tile shows the flat emblems as before (scenario 7). The picked tile is marked by a check as well as its colour
+     (criterion 5), in place by lookPick. The pictures load with the page (not lazily): the sheet is hidden until opened,
+     and the picker then works offline even when the player goes offline before opening it (criterion 7). */
   var SET_GROUPS = ['Classic', 'Indian epics', 'Indian history', 'Fables', 'World myths', 'Fantasy'], picBad = {};
   var CHECK = '<span class="setck" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 L10 17 L19 7.5"/></svg></span>';
   function picSrc(id) { return 'img/sets/' + id + '.webp'; }
@@ -2444,13 +2468,14 @@
     return Object.keys(Avatar.SETS).map(function (id, i) { return [gi(id), i, id]; }).sort(function (x, y) { return x[0] - y[0] || x[1] - y[1]; }).map(function (x) { return x[2]; });
   }
   function lookHtml() {
-    var cc = Coach3D.get(), tg = tagsOn();
-    return '<p class="eyebrow">Choose your coach</p><div class="sets coachpick">' + [['rani', 'Queen Rani', '3D animated queen. Reacts to every move.'], ['gaja', 'Coach Gaja', 'Flat elephant drawing. Lighter on old phones.']].map(function (o) { return '<button class="setbtn' + (cc === o[0] ? ' on' : '') + '" type="button" data-coach="' + o[0] + '" aria-pressed="' + (cc === o[0]) + '"><b>' + o[1] + '</b><small>' + o[2] + '</small></button>'; }).join('') + '</div><p class="eyebrow" style="margin-top:14px">Choose your pieces</p>' + TAGSW + '<div class="sets setgrid">' + setIds().map(function (id) {
-      var S = Avatar.SETS[id], on = st.theme === id, pic;
+    var tg = tagsOn();
+    return '<p class="eyebrow">Choose your coach</p><div class="sets coachpick">' + [['rani', 'Queen Rani', '3D animated queen. Reacts to every move.'], ['gaja', 'Coach Gaja', 'Flat elephant drawing. Lighter on old phones.']].map(function (o) { return '<button class="setbtn" type="button" data-coach="' + o[0] + '" aria-pressed="false"><b>' + o[1] + '</b><small>' + o[2] + '</small></button>'; }).join('') + '</div><p class="eyebrow" style="margin-top:14px">Choose your pieces</p>' + TAGSW + '<div class="sets setgrid">' + setIds().map(function (id) {
+      var S = Avatar.SETS[id], pic;
       if (picBad[id]) pic = '<div class="pv">' + ['k', 'q', 'n'].map(function (t) { var tk = Avatar.piece(id, 'w', t, tg); return '<span>' + (tk || GLYPH[t] + VS) + '</span>'; }).join('') + '<span>' + (Avatar.piece(id, 'b', 'k', tg) || GLYPH.k + VS) + '</span></div>';
       else pic = '<img class="setpic" src="' + picSrc(id) + '" alt="" width="160" height="120" decoding="async" draggable="false" data-pic="' + id + '">';
-      return '<button class="setbtn settile' + (on ? ' on' : '') + '" type="button" data-set="' + id + '" aria-pressed="' + on + '" title="' + esc(S.note) + '">' + pic + '<b>' + esc(S.name) + '</b><small>' + esc(S.group || '') + '</small>' + (on ? CHECK : '') + '</button>';
-    }).join('') + '</div><p class="setnote">Every themed piece carries a small chess symbol. Tap a piece to see its name and how it moves.</p>';
+      var grp = S.group && S.group.toLowerCase() !== S.name.toLowerCase() ? '<small>' + esc(S.group) + '</small>' : '';
+      return '<button class="setbtn settile" type="button" data-set="' + id + '" aria-pressed="false" title="' + esc(S.note) + '">' + pic + '<b>' + esc(S.name) + '</b>' + grp + '</button>';
+    }).join('') + '</div><p class="setpicked" aria-hidden="true"></p><p class="setnote">Every themed piece carries a small chess symbol. Tap a piece to see its name and how it moves.</p>';
   }
   /* scenario 7: a picture that cannot load (an error event does not bubble, so it is caught on the way down) */
   document.addEventListener('error', function (e) {
@@ -2596,14 +2621,15 @@
   }
   /* ---------- Settings sheet (gear in the header) ---------- */
   var setOpener = null;
-  /* at 'look' (U4-D1, Home's row): the sheet opens scrolled to "Coach and pieces", with focus on its heading */
+  /* at 'look' (U4-D1, Home's row): the sheet opens scrolled to "Coach and pieces", just under the title bar (which stays at
+     the top while the sheet scrolls, U4-D11), with focus on its heading. The gear opens Settings at the top. */
   function openSettings(at) {
     var sh = $('settingsSheet'); if (!sh || !sh.hidden) return;
     setOpener = document.activeElement; renderLevelCard(); renderLook(); adDebug(); renderRemind(); remindPerm(); renderFriendSet();
     sh.hidden = false; document.documentElement.classList.add('sheet-open'); adSync(); /* A-D12 */
-    var pn = sh.querySelector('.sheet-panel'), ls = at === 'look' ? sh.querySelector('.lookset') : null, lh = $('lookSetTitle');
-    if (pn && ls && lh) { pn.scrollTop = Math.max(0, pn.scrollTop + ls.getBoundingClientRect().top - pn.getBoundingClientRect().top - 8); lh.focus({ preventScroll: true }); }
-    else if (pn) { pn.scrollTop = 0; pn.focus({ preventScroll: true }); } /* the gear: at the top, as before U4 */
+    var pn = sh.querySelector('.sheet-panel'), ls = at === 'look' ? sh.querySelector('.lookset') : null, lh = $('lookSetTitle'), bar = sh.querySelector('.sheet-top');
+    if (pn && ls && lh) { pn.scrollTop = Math.max(0, pn.scrollTop + ls.getBoundingClientRect().top - (bar ? bar.getBoundingClientRect().bottom : pn.getBoundingClientRect().top) - 8); lh.focus({ preventScroll: true }); }
+    else if (pn) { pn.scrollTop = 0; pn.focus({ preventScroll: true }); } /* the gear: Settings opens at the top, every time */
     frSetShown(); /* FC6a: an unfinished delete is tried again */
   }
   function closeSettings(noFocus) {
@@ -2824,12 +2850,13 @@
     return '<h3 class="foldh"><button class="foldbtn" type="button" data-fold="' + k + '" aria-expanded="' + on + '" aria-controls="' + k + 'Body"><span class="foldt">' + head + '</span>' + FOLDI + '</button></h3>' +
       '<div class="foldbody" id="' + k + 'Body"' + (on ? '' : ' hidden') + '>' + body + '</div>';
   }
-  /* A tap, Enter or Space on the title row: only the button and the inside change, so focus stays on the button */
+  /* A tap, Enter or Space on the title row: only the button and the inside change, so focus stays on the button. The inside
+     fades in when the player opens it (class fadein); a redraw of an open card draws it without, so it does not fade again. */
   function toggleFold(k) {
     folds[k] = !folds[k];
     var b = document.querySelector('[data-fold="' + k + '"]'), body = $(k + 'Body');
     if (b) b.setAttribute('aria-expanded', String(folds[k]));
-    if (body) body.hidden = !folds[k];
+    if (body) { body.hidden = !folds[k]; body.classList.toggle('fadein', folds[k]); }
   }
   /* D44: an unfinished game, the same test as Today's Play step */
   function gameOn() { return !!(G.history().length && !G.game_over()); }
@@ -2952,7 +2979,7 @@
       var d = stageDone(R) || (R.stage < S.stage && R.stage >= fs), c = R.stage === S.stage;
       return '<button class="roadrow' + (d ? ' done' : '') + (c ? ' cur' : '') + (V.stage === R.stage ? ' sel' : '') + '" type="button" data-stage="' + R.stage + '"><div><b>' + R.stage + '. ' + esc(R.name) + '</b>' + (pl ? '' : '<small>' + esc(R.band) + '</small>') + '</div><span class="tag2">' + (c ? 'You are here' : d ? 'Done' : '') + '</span></button>';
     }).join('') + '</div>' + (pl ? '' : '<p style="margin:12px 0 0;font-size:13px;color:var(--muted)">Ratings are rough guides on the US Chess scale, where Expert is 2000 to 2199. Most adults need a few years of steady practice to get there. Each stage is a solid step on its own.</p>');
-    $('methodsCard').innerHTML = foldHtml('methods', '<span class="eyebrow">The most beginner-friendly ways to learn</span>', '<div class="methods">' + COURSE.METHODS.map(function (m) { return '<div class="method"><div><b>' + esc(m.name) + '</b><p>' + esc(m.how) + '</p><small>In this app: ' + esc(m.here) + '</small></div></div>'; }).join('') + '</div>');
+    $('methodsCard').innerHTML = foldHtml('methods', '<b class="rowt">The most beginner-friendly ways to learn</b>', '<div class="methods">' + COURSE.METHODS.map(function (m) { return '<div class="method"><div><b>' + esc(m.name) + '</b><p>' + esc(m.how) + '</p><small>In this app: ' + esc(m.here) + '</small></div></div>'; }).join('') + '</div>');
   }
   function checkReviews() { if ((prof.reviewed || []).length >= 3 && UNIT.analysis && !(prof.course.analysis || {}).apply) markUnit('analysis', 'apply'); }
   /* ---------- Train tab ---------- */
@@ -3012,7 +3039,7 @@
   function switchTab(name) {
     if (!tabOpen(name) || !$('panel-' + name)) name = 'coach'; /* S2a: a Beginner's Train and Progress stay out of reach until unlocked */
     if (st.tab !== name && visits[name] != null) visits[name]++; /* F-D12: a new visit to Home or Progress picks a new tip */
-    if (st.tab !== name && name === 'coach') folds = {}; /* U4-D5: the folded cards are closed each time Home is opened */
+    if (st.tab !== name && name === 'coach') { folds = {}; st.stageView = 0; } /* U4-D5: the folded cards are closed each time Home is opened; U4-D12: and the stage card shows the player's own stage */
     if (name !== 'play') unask();
     st.tab = name; syncHomeMode(); fixScreen();
     ['coach', 'path', 'play', 'train', 'progress'].forEach(function (t) { $('tab-' + t).setAttribute('aria-selected', t === name ? 'true' : 'false'); $('panel-' + t).hidden = t !== name; });
@@ -3329,7 +3356,13 @@
     if (t.hasAttribute('data-review')) { var g = prof.games[+d.review]; if (g) enterReview(g); return; }
     if (d.lnav) { lessonNav(+d.lnav); return; }
     if (d.fold) { toggleFold(d.fold); return; } /* U4-D6 */
-    if (d.stage) { st.stageView = +d.stage; folds.stage = true; /* U4-D5: and it opens */ renderCoach(); var sc = $('stageCard'); if (sc && sc.scrollIntoView) sc.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+    if (d.stage) { /* U4-D5: the stage card opens on that stage and comes into view; focus goes to its title row (the road's row is drawn again) */
+      st.stageView = +d.stage; folds.stage = true; renderCoach();
+      var sc = $('stageCard'), sb = sc && sc.querySelector('button[aria-expanded]');
+      if (sb) try { sb.focus({ preventScroll: true }); } catch (e2) {}
+      if (sc && sc.scrollIntoView) sc.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+      return;
+    }
     if (d.go === 'next') { goNext(); return; }
     if (d.set) { setTheme(d.set); return; }
     if (d.lvset) { chooseLevel(d.lvset); return; }

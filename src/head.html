@@ -376,7 +376,6 @@ header { justify-content: space-between; align-items: center; }
 .setbtn.on { border-color: var(--accent); background: var(--accent-soft); }
 .setbtn:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .setbtn .pv { display: flex; gap: 3px; }
-.setgrp { margin: 12px 0 6px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .setbtn .pv span { width: 34px; height: 34px; display: grid; place-items: center; font-family: var(--f-piece); font-size: 30px; line-height: 1; }
 .setbtn .pv svg { width: 34px; height: 34px; }
 .setbtn b { font-size: 14px; }
@@ -391,25 +390,32 @@ header { justify-content: space-between; align-items: center; }
 .settile .pv { display: flex; flex-wrap: wrap; align-content: center; justify-content: center; }
 .settile b, .settile small { padding: 0 4px; line-height: 1.3; overflow-wrap: anywhere; }
 .setck { position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; }
+/* U4-D8: the picked set's note, a small line under the grid that wraps when the note is long (aria-hidden: the picked
+   tile's description has it) */
+.setpicked { margin: 8px 2px 0; font-size: 13px; line-height: 1.4; color: var(--muted); }
+.setpicked:empty { display: none; }
 /* Home's "Coach and pieces" row (U4-D1): the card is one button that opens Settings at the section */
 #lookCard, #stageCard, #methodsCard { padding: 0; }
 .lookrow, .foldbtn { appearance: none; font: inherit; color: var(--ink); background: none; border: 0; border-radius: 12px; width: 100%; min-height: 44px; box-sizing: border-box; padding: 12px 16px; display: flex; align-items: center; gap: 12px; text-align: left; cursor: pointer; }
 .lookrow > span, .foldt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.lookrow b { font-size: 15px; font-weight: 600; }
+.lookrow b, .foldbtn .rowt { font-size: 15px; font-weight: 600; } /* the methods card's title is a row title too */
 .lookrow small { font-size: 13px; color: var(--muted); }
 .lookrow svg, .foldbtn svg { flex: none; color: var(--muted); }
 .lookrow:focus-visible, .foldbtn:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-/* The folded cards (U4-D2, U4-D6): the title row is the button; its arrow turns when the card opens, the inside fades in */
+/* The folded cards (U4-D2, U4-D6): the title row is the button; its arrow turns when the card opens, the inside fades in when
+   the player opens it (fadein, not on a redraw). A road stage brings the stage card to the top, clear of a phone's notch. */
 .foldh { margin: 0; font: inherit; }
 .foldbtn .eyebrow { margin: 0; }
 .fname { margin-top: 2px; font-family: var(--f-display); font-size: 22px; font-weight: 700; line-height: 1.2; }
 .foldbtn .chev { transition: transform .2s ease; }
 .foldbtn[aria-expanded="true"] .chev { transform: rotate(180deg); }
-.foldbody { padding: 0 16px 14px; animation: foldIn .2s ease-out; }
+.foldbody { padding: 0 16px 14px; }
+.foldbody.fadein { animation: foldIn .2s ease-out; }
+#stageCard { scroll-margin-top: calc(env(safe-area-inset-top) + 8px); }
 @keyframes foldIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 #lookSetTitle:focus { outline: none; }
 #lookSetTitle:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
-@media (prefers-reduced-motion: reduce) { .foldbtn .chev { transition: none; } .foldbody { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .foldbtn .chev { transition: none; } .foldbody.fadein { animation: none; } }
 
 @media (prefers-reduced-motion: reduce) { .evalbar .fill { transition: none; } }
 /* ---------- 3D view ---------- */
@@ -607,6 +613,10 @@ html.sheet-open, html.sheet-open body { overflow: hidden; }
 .sheet-top { display: flex; align-items: center; justify-content: space-between; min-height: 52px; }
 .sheet-top h2 { margin: 0; font-family: var(--f-display); font-size: 24px; }
 .sheet-top .pl-x { margin: 0 -10px 0 0; }
+/* U4-D11: Settings' title bar (the title and Close) stays at the top while the sheet scrolls; it covers what scrolls under it,
+   to the panel's edges. Keyboard focus scrolls a control clear of it (scroll-padding). */
+#settingsSheet .sheet-panel { padding-top: 0; scroll-padding-top: 72px; }
+#settingsSheet .sheet-top { position: sticky; top: 0; z-index: 2; background: var(--bg); min-height: 60px; margin: 0 -16px; padding: 8px 16px 0; }
 @keyframes sheetUp { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (min-width: 861px) and (min-height: 500px) { .sheet { align-items: center; } .sheet-panel { border-radius: 16px; } }
 @media (prefers-reduced-motion: reduce) { .sheet-panel { animation: none; } }

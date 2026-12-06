@@ -63,7 +63,9 @@ const row = (page) => page.evaluate(() => {
 const picker = (page) => page.evaluate(() => {
   const sec = document.querySelector('#settingsSheet .lookset'), tiles = [...document.querySelectorAll('#lookSet [data-set]')];
   const on = (e) => !!e && e.getClientRects().length > 0;
-  return { h: sec.getBoundingClientRect().height, heads: [...document.querySelectorAll('#lookSet .setgrp, #lookSet h3, #lookSet h4')].filter(on).length,
+  const ln = document.querySelector('#lookSet .setpicked'), gb = document.querySelector('#lookSet .setgrid').getBoundingClientRect();
+  const line = ln ? { text: ln.textContent, hidden: ln.getAttribute('aria-hidden'), below: ln.getBoundingClientRect().top >= gb.bottom, shown: on(ln), color: getComputedStyle(ln).color, size: parseFloat(getComputedStyle(ln).fontSize) } : null;
+  return { line, h: sec.getBoundingClientRect().height, heads: [...document.querySelectorAll('#lookSet .setgrp, #lookSet h3, #lookSet h4')].filter(on).length,
     grids: new Set(tiles.map((t) => t.parentElement)).size,
     tiles: tiles.map((t) => { const r = t.getBoundingClientRect(), img = t.querySelector('img'), ck = [...t.querySelectorAll('svg, .setck')].filter((e) => on(e) && !e.closest('.pv') && e.tagName !== 'IMG');
       return { id: t.dataset.set, x: Math.round(r.left), y: Math.round(r.top), w: r.width, h: r.height, pressed: t.getAttribute('aria-pressed'), on: t.classList.contains('on'), title: t.getAttribute('title'),
@@ -87,6 +89,20 @@ async function ax(page, sel) {
 }
 // Waits until the page stops scrolling (a smooth scrollIntoView)
 const settle = async (page) => { let y = -1; for (let i = 0; i < 40; i++) { const n = await page.evaluate(() => window.scrollY); if (n === y) return; y = n; await page.waitForTimeout(80); } };
+// The Settings sheet: its title bar (U4-D11), the Close button and the "Coach and pieces" section, measured in one step
+const sheetAt = (page) => page.evaluate(() => {
+  const pn = document.querySelector('#settingsSheet .sheet-panel'), sec = document.querySelector('#settingsSheet .lookset'), h = document.getElementById('lookSetTitle');
+  const bar = document.querySelector('#settingsSheet .sheet-top'), x = document.querySelector('#settingsSheet [data-act="settingsclose"]');
+  const p = pn.getBoundingClientRect(), s = sec.getBoundingClientRect(), t = h.getBoundingClientRect(), b = bar.getBoundingClientRect(), xr = x.getBoundingClientRect();
+  const hit = document.elementFromPoint(xr.left + xr.width / 2, xr.top + xr.height / 2);
+  return { sec: s.top - b.bottom, headTop: t.top, headBottom: t.bottom, barTop: b.top - p.top, barBottom: b.bottom, panelBottom: p.bottom, text: h.textContent, scrolled: pn.scrollTop,
+    xIn: xr.top >= Math.max(0, p.top) - 0.5 && xr.bottom <= Math.min(window.innerHeight, p.bottom) + 0.5 && xr.width >= 44 && xr.height >= 44, xTap: !!hit && (hit === x || x.contains(hit)), bg: getComputedStyle(bar).backgroundColor };
+});
+const barRules = (g, how) => {
+  assert.ok(Math.abs(g.barTop) <= 1, how + ': the title bar is at the top of the sheet: ' + JSON.stringify(g));
+  assert.ok(g.xIn && g.xTap, how + ': Close is fully in view and takes the tap: ' + JSON.stringify(g));
+  assert.match(g.bg, /^rgb\(/, how + ': the title bar is opaque, nothing shows through it: ' + g.bg);
+};
 const openGear = async (page) => { await page.locator(GEAR).first().click(); await page.waitForFunction(() => !document.getElementById('settingsSheet').hidden); };
 // A tile's picture is drawn: every set (criterion 7)
 const picsLoaded = (page) => page.waitForFunction(() => [...document.querySelectorAll('#lookSet [data-set] img')].every((i) => i.complete), null, { timeout: 10000 });
@@ -139,27 +155,26 @@ const cases = [
     return page;
   }],
   // ---------- scenario 2, criterion 2: the row opens Settings at Coach and pieces ----------
-  ['S2 / C2: a tap on the row opens Settings with "Coach and pieces" at the top of the view and focus on its heading; Esc and Close bring focus back to the row', async (vp) => {
+  ['S2 / C2 / U4-D11: a tap on the row opens Settings with "Coach and pieces" just under the title bar and focus on its heading; the title bar and Close stay in view; Esc and Close bring focus back to the row', async (vp) => {
     const page = await newPage(vp, club(), { set: 'ramayana', tab: 'coach' });
-    const at = () => page.evaluate(() => {
-      const pn = document.querySelector('#settingsSheet .sheet-panel'), sec = document.querySelector('#settingsSheet .lookset'), h = document.getElementById('lookSetTitle');
-      const p = pn.getBoundingClientRect(), s = sec.getBoundingClientRect(), t = h.getBoundingClientRect();
-      return { sec: s.top - p.top, head: t.top - p.top, headBottom: t.bottom, panelBottom: p.bottom, text: h.textContent, scrolled: pn.scrollTop };
-    });
     const check = async (how) => {
       await page.waitForFunction(() => !document.getElementById('settingsSheet').hidden);
       await page.waitForTimeout(300); // the sheet slides up (220ms)
       const f = await active(page);
       assert.equal(f.id, 'lookSetTitle', how + ': focus is on the "Coach and pieces" heading: ' + JSON.stringify(f));
-      const g = await at();
+      const g = await sheetAt(page);
       assert.equal(g.text, 'Coach and pieces');
-      assert.ok(g.sec >= -1 && g.sec <= 24, how + ': the section is at the top of the view: ' + JSON.stringify(g));
+      barRules(g, how);
+      assert.ok(g.sec >= -0.5 && g.sec <= 24 && g.headTop >= g.barBottom, how + ': the section and its heading are just under the title bar, not behind it: ' + JSON.stringify(g));
       assert.ok(g.headBottom <= g.panelBottom, how + ': its heading is on screen');
       assert.ok(g.scrolled > 0, how + ': the sheet scrolled past "Your level" to get there');
     };
     await page.locator(ROW).click();
     await check('tap');
     await shot(page, 'row-opens-settings');
+    // U4-D11: scrolled to the end, the title bar and Close are still there
+    await page.evaluate(() => { const pn = document.querySelector('#settingsSheet .sheet-panel'); pn.scrollTop = pn.scrollHeight; });
+    barRules(await sheetAt(page), 'scrolled to the end');
     await page.keyboard.press('Escape');
     assert.equal(await sheetOpen(page), false);
     assert.equal(await focused(page, ROW), true, 'Esc: focus is back on the row');
@@ -171,9 +186,23 @@ const cases = [
     await page.keyboard.press('Space');
     await check('Space');
     await page.keyboard.press('Escape');
-    // the gear still opens Settings at the top, as before
+    // the gear opens Settings at the top, with the title bar where it always was
     await openGear(page); await page.waitForTimeout(300);
     assert.equal(await page.evaluate(() => document.querySelector('#settingsSheet .sheet-panel').scrollTop), 0, 'the gear opens Settings at the top');
+    barRules(await sheetAt(page), 'gear');
+    await shot(page, 'settings-gear_fix1');
+    await page.keyboard.press('Escape');
+    // a short phone (360x640) and both themes: the row opens Settings with the title bar and the heading in view
+    for (const [h, scheme] of vp.width === 360 ? [[800, 'light'], [800, 'dark'], [640, 'light'], [640, 'dark']] : []) {
+      await page.setViewportSize({ width: 360, height: h }); await page.emulateMedia({ colorScheme: scheme });
+      await page.locator(ROW).scrollIntoViewIfNeeded(); await page.locator(ROW).click();
+      await check('360x' + h + ' ' + scheme);
+      await shot(page, 'settings-from-row-' + h + '-' + scheme + '_fix1');
+      await page.evaluate(() => { const pn = document.querySelector('#settingsSheet .sheet-panel'); pn.scrollTop = pn.scrollHeight; });
+      barRules(await sheetAt(page), '360x' + h + ' ' + scheme + ', scrolled to the end');
+      await page.keyboard.press('Escape');
+    }
+    await page.setViewportSize(vp); await page.emulateMedia({ colorScheme: 'light' });
     return page;
   }],
   ['C2: the row follows the coach and the set at once', async (vp) => {
@@ -245,6 +274,8 @@ const cases = [
     await page.locator('#lookSet [data-coach="gaja"]').click();
     await page.keyboard.press('Escape');
     for (const k of Object.keys(FOLD)) assert.equal((await fold(page, FOLD[k])).expanded, 'true', k + ': still open after Home is drawn again');
+    // fix round 1: a redraw does not play the fade-in again (it is for an open by the player only)
+    for (const k of Object.keys(FOLD)) assert.equal(await page.evaluate((s) => getComputedStyle(document.getElementById(document.querySelector(s + ' button[aria-expanded]').getAttribute('aria-controls'))).animationName, FOLD[k]), 'none', k + ': no fade-in again on a redraw');
     await goTab(page, 'path');
     await goTab(page, 'coach');
     for (const k of Object.keys(FOLD)) { const f = await fold(page, FOLD[k]); assert.deepEqual([f.expanded, f.bodyShown], ['false', false], k + ': closed when Home is opened again'); }
@@ -271,8 +302,32 @@ const cases = [
       assert.ok(/4\. Strategy and openings/.test(f.text) && /Stage 4 preview/i.test(f.text), how + ': on stage 4: ' + f.text);
       const box = await page.locator('#stageCard').boundingBox(), vh = vp.height;
       assert.ok(box.y >= -1 && box.y < vh / 2, how + ': the stage card is brought into view: top at ' + box.y);
+      assert.equal(await focused(page, FOLD.stage + ' button[aria-expanded]'), true, how + ': focus moves to the stage card’s title row: ' + JSON.stringify(await active(page)));
     }
     await shot(page, 'home-stage4');
+    // the card stops a little under the top edge (and under a phone's status bar): a scroll margin with the safe area in it
+    assert.ok(parseFloat(await page.evaluate(() => getComputedStyle(document.getElementById('stageCard')).scrollMarginTop)) >= 4, 'a scroll margin on the stage card');
+    // reduce motion: the page jumps to the card, no smooth scroll
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight)); await settle(page);
+    const r3 = page.locator('#roadCard [data-stage="3"]');
+    await r3.scrollIntoViewIfNeeded();
+    const ys = await page.evaluate(async () => { document.querySelector('#roadCard [data-stage="3"]').click(); const a = window.scrollY; await new Promise((r) => setTimeout(r, 400)); return [a, window.scrollY, document.getElementById('stageCard').getBoundingClientRect().top]; });
+    assert.equal(ys[0], ys[1], 'reduce motion: the scroll is done at once: ' + ys);
+    assert.ok(ys[2] >= 0 && ys[2] <= 40, 'and the stage card is at the top: ' + ys);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    return page;
+  }],
+  ['Q3 / U4-D12: each time Home opens, the stage card shows the player’s own stage again', async (vp) => {
+    const page = await newPage(vp, improver(), { set: 'ramayana', tab: 'coach' });
+    const r5 = page.locator('#roadCard [data-stage="5"]');
+    await r5.scrollIntoViewIfNeeded(); await r5.click(); await settle(page);
+    assert.ok(/Stage 5 preview/i.test((await fold(page, FOLD.stage)).text), 'stage 5 is shown');
+    await goTab(page, 'path'); await goTab(page, 'coach');
+    const f = await fold(page, FOLD.stage);
+    assert.ok(/Your stage in detail/i.test(f.text) && /2\. Tactics/.test(f.text) && !/preview/i.test(f.text), 'Home opened again: the player’s own stage: ' + f.text);
+    assert.equal(f.expanded, 'false', 'and folded');
+    assert.equal(await page.evaluate(() => document.querySelector('#roadCard .roadrow.sel').dataset.stage), '2', 'the road marks the player’s own stage');
     return page;
   }],
   // ---------- scenario 5, criterion 5: the picker ----------
@@ -295,10 +350,19 @@ const cases = [
       assert.equal(t.img.alt, '', t.id + ': the picture is not read out (the name is)');
       assert.ok(t.img.w >= 100 && t.img.h >= 70, t.id + ': the picture is not tiny: ' + t.img.w + 'x' + t.img.h);
       assert.equal(t.name, S[t.id].name, t.id + ': its name');
-      assert.equal(t.group, S[t.id].group, t.id + ': its group in small text');
+      // Q1 / U4-D10: a group that is the same word as the name (Classic) is not repeated
+      assert.equal(t.group, S[t.id].group.toLowerCase() === S[t.id].name.toLowerCase() ? '' : S[t.id].group, t.id + ': its group in small text');
       assert.ok(!t.text.includes(S[t.id].note), t.id + ': the note is not on the tile (U4-D8)');
       assert.equal(t.pv, false, t.id + ': no flat emblems while the picture loads');
     });
+    assert.equal(P.tiles.find((t) => t.id === 'classic').text, 'Classic', 'Q1 / U4-D10: the Classic tile says its name once');
+    assert.equal(P.tiles.filter((t) => t.id !== 'classic' && t.group === S[t.id].group).length, 11, 'the other 11 keep their group');
+    // Q4 / U4-D8: one line under the grid says the picked set's note; it is not read twice (the picked tile carries it)
+    const muted = await page.evaluate(() => getComputedStyle(document.querySelector('#lookSet [data-set] small')).color);
+    assert.ok(P.line && P.line.shown && P.line.below, 'Q4: a line under the grid: ' + JSON.stringify(P.line));
+    assert.equal(P.line.text, S.ramayana.note, 'Q4: the picked set’s note');
+    assert.equal(P.line.hidden, 'true', 'Q4: hidden from screen readers, which hear the note on the picked tile');
+    assert.ok(P.line.color === muted && P.line.size <= 13, 'Q4: small, muted text: ' + JSON.stringify(P.line));
     const rows = [...new Set(P.tiles.map((t) => t.y))];
     assert.equal(rows.length, Math.ceil(ORDER.length / 2), 'rows of two');
     const on = P.tiles.filter((t) => t.pressed === 'true');
@@ -321,6 +385,7 @@ const cases = [
       assert.equal(await page.locator(sel).getAttribute('title'), S[id].note, id + ': the tooltip is the note');
       assert.equal(a.role, 'button');
       assert.ok(a.name.includes(S[id].name) && a.name.includes(S[id].group), id + ': the name and group are read: ' + a.name);
+      if (id === 'classic') assert.equal((a.name.match(/Classic/g) || []).length, 1, 'Q1 / U4-D10: "Classic" is read once: ' + a.name);
       assert.equal(a.description, S[id].note, id + ': and then the note');
       assert.equal(a.pressed, id === 'classic' ? 'true' : 'false', id + ': and whether it is picked');
     }
@@ -334,13 +399,22 @@ const cases = [
     await page.waitForFunction(() => window.Board3D && Board3D.debug && Board3D.debug.ready(), null, { timeout: 30000 });
     assert.ok(await page.evaluate(() => Board3D.debug.pieces().every((p) => !p.figure)), 'Classic: the marble set');
     await openGear(page);
+    const S = await SETS(page);
+    assert.equal((await picker(page)).line.text, S.classic.note, 'Q4: the line under the grid has the Classic note');
+    // fix round 1: a pick changes the picked state in place; the tiles and their pictures are the same elements
+    await page.evaluate(() => document.querySelectorAll('#lookSet [data-set], #lookSet [data-set] img').forEach((e, i) => { e.dataset.u4n = String(i); }));
     await page.locator('#lookSet [data-set="wizard"]').click();
     const P = await picker(page);
     assert.deepEqual(P.tiles.filter((t) => t.pressed === 'true').map((t) => t.id), ['wizard'], 'that tile is marked');
+    assert.equal(P.line.text, S.wizard.note, 'Q4: the line under the grid follows the pick');
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#lookSet [data-set], #lookSet [data-set] img')].map((e) => e.dataset.u4n || 'new').filter((n) => n === 'new').length), 0, 'no tile or picture was made again');
     assert.equal(await sheetOpen(page), true, 'Settings stays open');
     assert.equal((await active(page)).set, 'wizard', 'focus is on the picked tile');
     assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('suresh-chess-coach.pieces'))), 'wizard', 'saved on the device');
     assert.equal(await page.evaluate(() => window.__coach.getProf().theme), 'wizard', 'and in the profile');
+    await page.locator('#lookSet [data-coach="gaja"]').click();
+    assert.equal(await page.evaluate(() => [...document.querySelectorAll('#lookSet [data-set] img')].filter((e) => e.dataset.u4n).length), 12, 'nor on a coach change');
+    await page.locator('#lookSet [data-coach="rani"]').click();
     // a keyboard pick
     await page.locator('#lookSet [data-set="dragon"]').focus(); await page.keyboard.press('Enter');
     assert.equal((await active(page)).set, 'dragon', 'Enter picks and keeps focus');
@@ -397,6 +471,31 @@ const cases = [
     note('Classic picture tones: ' + JSON.stringify(tone));
     // the black king stands behind the white pieces, so it is the smaller part (about 5% of the pieces' pixels)
     assert.ok(tone.n > 5000 && tone.light > 0.15 && tone.dark > 0.03, 'the Classic picture has light and dark pieces: ' + JSON.stringify(tone));
+    // fix round 1: on the dark theme the black king's outline shows. The picture is set on the dark tile and read where the
+    // king's dark grey body (opaque, near black, not the gold) meets the see-through background: the step in brightness from
+    // the body to 2px outside it. Before the fix the step was about 1.2:1 (the body was lost on the tile).
+    await page.emulateMedia({ colorScheme: 'dark' });
+    const edge = await page.evaluate(() => {
+      const t = document.querySelector('#lookSet [data-set="classic"]'), img = t.querySelector('img'), bg = getComputedStyle(document.querySelector('#lookSet .settile:not(.on)')).backgroundColor.match(/[\d.]+/g).slice(0, 3).map(Number);
+      const W = img.naturalWidth, H = img.naturalHeight, c = document.createElement('canvas'); c.width = W; c.height = H;
+      const x = c.getContext('2d'); x.drawImage(img, 0, 0); const d = x.getImageData(0, 0, W, H).data;
+      const lin = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+      const L = (i) => { const a = d[i + 3] / 255, ch = [0, 1, 2].map((k) => d[i + k] * a + bg[k] * (1 - a)); return 0.2126 * lin(ch[0]) + 0.7152 * lin(ch[1]) + 0.0722 * lin(ch[2]); };
+      const at = (px, py) => (py * W + px) * 4, body = (px, py) => { const i = at(px, py); return d[i + 3] >= 250 && L(i) < 0.04 && Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]) < 28; };
+      const cs = [];
+      for (let py = 3; py < H - 3; py++) for (let px = 3; px < W - 3; px++) {
+        if (!body(px, py)) continue;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          if (d[at(px + dx, py + dy) + 3] >= 250) continue;
+          const a = L(at(px, py)), b = L(at(px + 2 * dx, py + 2 * dy)); cs.push((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)); break;
+        }
+      }
+      cs.sort((a, b) => a - b);
+      return { bg: bg.join(','), edges: cs.length, median: +(cs[cs.length >> 1] || 0).toFixed(2), shows: +(cs.filter((v) => v >= 1.5).length / (cs.length || 1)).toFixed(2) };
+    });
+    note('Classic picture, the dark king on the dark tile: ' + JSON.stringify(edge));
+    assert.ok(edge.edges > 25 && edge.median >= 1.6 && edge.shows >= 0.6, 'dark: the black king’s outline shows on the dark tile: ' + JSON.stringify(edge));
+    await page.emulateMedia({ colorScheme: 'light' });
     await page.locator('#lookSet [data-set="egypt"]').click();
     assert.equal(await st(page, 'theme'), 'egypt', 'a pick works offline');
     await page.context().setOffline(false);
@@ -409,6 +508,7 @@ const cases = [
     let a = await arrow(FOLD.stage);
     assert.ok(a.t !== '0s', 'with motion, the arrow turns: ' + a.t);
     await page.locator(FOLD.stage + ' button[aria-expanded]').click();
+    assert.equal((await arrow(FOLD.stage)).anim, 'foldIn', 'with motion, the inside fades in when the player opens it');
     const turned = (await arrow(FOLD.stage)).tr;
     await page.locator(FOLD.stage + ' button[aria-expanded]').click();
     assert.notEqual(turned, (await arrow(FOLD.stage)).tr, 'the arrow turns when the card opens');
@@ -419,6 +519,13 @@ const cases = [
     a = await arrow(FOLD.stage);
     assert.equal(a.anim, 'none', 'reduce motion: the inside just appears');
     await page.emulateMedia({ reducedMotion: 'no-preference' });
+    // fix round 1: the folded methods card's title looks like the "Coach and pieces" row's title (a row to tap, not a label)
+    const look = (sel) => page.evaluate((s) => { const e = [...document.querySelector(s).querySelectorAll('*')].filter((n) => !n.children.length && n.textContent.trim())[0], c = getComputedStyle(e), b = e.closest('button').getBoundingClientRect();
+      return { text: e.textContent.trim(), size: c.fontSize, weight: c.fontWeight, transform: c.textTransform, family: c.fontFamily, color: c.color, spacing: c.letterSpacing, h: b.height }; }, sel);
+    const mt = await look(FOLD.methods + ' button[aria-expanded]'), lt = await look(ROW);
+    assert.equal(mt.text, 'The most beginner-friendly ways to learn', 'the same words');
+    assert.deepEqual([mt.size, mt.weight, mt.transform, mt.family, mt.color, mt.spacing], [lt.size, lt.weight, lt.transform, lt.family, lt.color, lt.spacing], 'the methods title is styled as the row title: ' + JSON.stringify([mt, lt]));
+    assert.ok(mt.h >= 44, 'at least 44px: ' + mt.h);
     for (const scheme of ['light', 'dark']) {
       await page.emulateMedia({ colorScheme: scheme });
       if (!(await sheetOpen(page))) await openGear(page);
@@ -445,7 +552,48 @@ const cases = [
     assert.equal((await fold(page, FOLD.stage)).expanded, 'false', 'and the folded stage card');
     return page;
   }],
+  ['C8: the request log: Home and the picker ask nothing of any other site (the pictures are files of the app)', async (vp) => {
+    const page = await newPage(vp, club(), { set: 'ramayana', tab: 'coach' });
+    await page.locator(FOLD.stage + ' button[aria-expanded]').click();
+    await page.locator(ROW).click(); await page.waitForFunction(() => !document.getElementById('settingsSheet').hidden);
+    await picsLoaded(page);
+    await page.locator('#lookSet [data-set="norse"]').click();
+    await page.keyboard.press('Escape');
+    const log = await page.evaluate(() => ({ origin: location.origin, urls: performance.getEntriesByType('resource').map((e) => e.name) }));
+    const away = log.urls.filter((u) => !u.startsWith(log.origin + '/') && !/^(data|blob):/.test(u) && !/fonts\.(googleapis|gstatic)\.com/.test(u));
+    assert.deepEqual(away, [], 'every request the page made is to the app itself');
+    assert.deepEqual(page.outside, [], 'and none was even tried');
+    const pics = log.urls.filter((u) => /\/img\/sets\/[a-z]+\.webp$/.test(u)).map((u) => u.split('/').pop()).sort();
+    assert.deepEqual(pics, ORDER.map((id) => id + '.webp').sort(), 'the twelve pictures come from the app');
+    note('requests on Home and the picker: ' + log.urls.length + ', all to ' + log.origin);
+    return page;
+  }],
   // ---------- the screenshots for the review (U4_SHOTS only) ----------
+  ['Shots (fix round 1): folded Home, the picker top and bottom, the Classic tile, light and dark (360 only)', async (vp) => {
+    const page = await newPage(vp, club(), { set: 'classic', tab: 'coach' });
+    if (!SHOTS || vp.width !== 360) return page;
+    await shot(page, 'home-folded_fix1', { fullPage: true });
+    await openGear(page); await picsLoaded(page);
+    for (const scheme of ['light', 'dark']) {
+      await page.emulateMedia({ colorScheme: scheme });
+      for (const [k, end] of [['top', false], ['bottom', true]]) {
+        await page.evaluate((e) => { const pn = document.querySelector('#settingsSheet .sheet-panel'), g = document.querySelector('#lookSet .setgrid'); pn.scrollTop = e ? pn.scrollTop + document.querySelector('#settingsSheet .lookset').getBoundingClientRect().bottom - pn.getBoundingClientRect().bottom + 24 : pn.scrollTop + g.getBoundingClientRect().top - pn.getBoundingClientRect().top - 120; }, end);
+        await shot(page, 'picker-' + k + '-' + scheme + '_fix1');
+      }
+      const t = page.locator('#lookSet [data-set="classic"]'); await t.scrollIntoViewIfNeeded();
+      await shot(page, 'classic-tile-' + scheme + '_fix1', { clip: await t.boundingBox() });
+      // the same tile drawn twice as large (the picture at its own size): picked, not picked, and Ramayana next to it
+      await page.evaluate(() => { const d = document.createElement('div'); d.id = 'u4zoom'; d.style.cssText = 'position:fixed;inset:0;z-index:999;background:var(--bg);display:flex;gap:8px;padding:8px;align-items:flex-start';
+        for (const [id, off] of [['classic', false], ['classic', true], ['ramayana', false]]) { const c = document.querySelector('#lookSet [data-set="' + id + '"]').cloneNode(true); c.style.width = '340px'; c.style.flex = 'none'; if (off) { c.classList.remove('on'); const k = c.querySelector('.setck'); if (k) k.remove(); } d.appendChild(c); }
+        document.body.appendChild(d); });
+      await page.setViewportSize({ width: 1080, height: 360 });
+      await page.waitForFunction(() => [...document.querySelectorAll('#u4zoom img')].every((i) => i.complete));
+      await shot(page, 'classic-tile-zoom-' + scheme + '_fix1');
+      await page.setViewportSize(vp);
+      await page.evaluate(() => document.getElementById('u4zoom').remove());
+    }
+    return page;
+  }],
   ['Shots: every picture at full size, on light and dark', async (vp) => {
     const page = await newPage(vp, club(), { set: 'classic', tab: 'coach' });
     if (!SHOTS || vp.width !== 360) return page;

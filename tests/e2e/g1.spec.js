@@ -568,6 +568,11 @@ const cases = [
     assert.ok(!/[—–]/.test(await page.locator('#lookSet').innerText()), 'no em dash in the card');
     await shot(page, vp, 'switch-on');
     assert.equal((await flatTags(page)).filter((p) => p.tag).length, 32);
+    // U4 (U4-D7): a tile shows its picture; the flat preview (with tags) is what it shows when the picture cannot load, so that is
+    // made to happen here (as in "C8 flat"), and the check below has a preview to look at
+    await page.evaluate(() => document.querySelector('#lookSet [data-set="heroes"] img').dispatchEvent(new Event('error')));
+    await page.waitForFunction(() => document.querySelectorAll('#lookSet [data-set="heroes"] .pv').length === 1);
+    assert.equal(await page.evaluate(() => document.querySelectorAll('#lookSet [data-set="heroes"] .pv .ptag').length), 4, 'switch on: the preview has its four tags');
     await sw.focus();
     await page.keyboard.press('Space');
     assert.equal(await sw.getAttribute('aria-checked'), 'false');
@@ -576,7 +581,7 @@ const cases = [
     const off = await flatTags(page);
     assert.equal(off.length, 32); assert.ok(off.every((p) => p.token && !p.tag), 'flat: tokens without tags');
     assert.equal(await page.evaluate(() => /[♚-♟]/.test(document.getElementById('grid').textContent)), false, 'no chess symbol left on the flat board');
-    assert.equal(await page.evaluate(() => document.querySelectorAll('#lookSet .pv .ptag, #lookCard .pv .ptag').length), 0, 'the previews follow the switch');
+    assert.deepEqual(await page.evaluate(() => [document.querySelectorAll('#lookSet .pv .ptag, #lookCard .pv .ptag').length, document.querySelectorAll('#lookSet [data-set="heroes"] .pv svg.tok').length]), [0, 4], 'the previews follow the switch: the four tokens, no tags');
     await shot(page, vp, 'switch-off');
     await page.keyboard.press('Escape');
     await tap(page, 'g1');

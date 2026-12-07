@@ -64,7 +64,8 @@ const picker = (page) => page.evaluate(() => {
   const sec = document.querySelector('#settingsSheet .lookset'), tiles = [...document.querySelectorAll('#lookSet [data-set]')];
   const on = (e) => !!e && e.getClientRects().length > 0;
   const ln = document.querySelector('#lookSet .setpicked'), gb = document.querySelector('#lookSet .setgrid').getBoundingClientRect();
-  const line = ln ? { text: ln.textContent, hidden: ln.getAttribute('aria-hidden'), below: ln.getBoundingClientRect().top >= gb.bottom, shown: on(ln), color: getComputedStyle(ln).color, size: parseFloat(getComputedStyle(ln).fontSize) } : null;
+  // U5-D6 moved this: the box holds every set's line, only the picked one shows (innerText reads the shown one)
+  const line = ln ? { text: ln.innerText.trim(), hidden: ln.getAttribute('aria-hidden'), below: ln.getBoundingClientRect().top >= gb.bottom, shown: on(ln), color: getComputedStyle(ln).color, size: parseFloat(getComputedStyle(ln).fontSize) } : null;
   return { line, h: sec.getBoundingClientRect().height, heads: [...document.querySelectorAll('#lookSet .setgrp, #lookSet h3, #lookSet h4')].filter(on).length,
     grids: new Set(tiles.map((t) => t.parentElement)).size,
     tiles: tiles.map((t) => { const r = t.getBoundingClientRect(), img = t.querySelector('img'), ck = [...t.querySelectorAll('svg, .setck')].filter((e) => on(e) && !e.closest('.pv') && e.tagName !== 'IMG');
@@ -360,7 +361,7 @@ const cases = [
     // Q4 / U4-D8: one line under the grid says the picked set's note; it is not read twice (the picked tile carries it)
     const muted = await page.evaluate(() => getComputedStyle(document.querySelector('#lookSet [data-set] small')).color);
     assert.ok(P.line && P.line.shown && P.line.below, 'Q4: a line under the grid: ' + JSON.stringify(P.line));
-    assert.equal(P.line.text, S.ramayana.note, 'Q4: the picked set’s note');
+    assert.equal(P.line.text, S.ramayana.name + ': ' + S.ramayana.note, 'Q4: the picked set’s note (U5-D6: after its name)');
     assert.equal(P.line.hidden, 'true', 'Q4: hidden from screen readers, which hear the note on the picked tile');
     assert.ok(P.line.color === muted && P.line.size <= 13, 'Q4: small, muted text: ' + JSON.stringify(P.line));
     const rows = [...new Set(P.tiles.map((t) => t.y))];
@@ -400,13 +401,13 @@ const cases = [
     assert.ok(await page.evaluate(() => Board3D.debug.pieces().every((p) => !p.figure)), 'Classic: the marble set');
     await openGear(page);
     const S = await SETS(page);
-    assert.equal((await picker(page)).line.text, S.classic.note, 'Q4: the line under the grid has the Classic note');
+    assert.equal((await picker(page)).line.text, S.classic.name + ': ' + S.classic.note, 'Q4: the line under the grid has the Classic note (U5-D6: after its name)');
     // fix round 1: a pick changes the picked state in place; the tiles and their pictures are the same elements
     await page.evaluate(() => document.querySelectorAll('#lookSet [data-set], #lookSet [data-set] img').forEach((e, i) => { e.dataset.u4n = String(i); }));
     await page.locator('#lookSet [data-set="wizard"]').click();
     const P = await picker(page);
     assert.deepEqual(P.tiles.filter((t) => t.pressed === 'true').map((t) => t.id), ['wizard'], 'that tile is marked');
-    assert.equal(P.line.text, S.wizard.note, 'Q4: the line under the grid follows the pick');
+    assert.equal(P.line.text, S.wizard.name + ': ' + S.wizard.note, 'Q4: the line under the grid follows the pick (U5-D6: after its name)');
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#lookSet [data-set], #lookSet [data-set] img')].map((e) => e.dataset.u4n || 'new').filter((n) => n === 'new').length), 0, 'no tile or picture was made again');
     assert.equal(await sheetOpen(page), true, 'Settings stays open');
     assert.equal((await active(page)).set, 'wizard', 'focus is on the picked tile');
@@ -560,7 +561,8 @@ const cases = [
     await page.locator('#lookSet [data-set="norse"]').click();
     await page.keyboard.press('Escape');
     const log = await page.evaluate(() => ({ origin: location.origin, urls: performance.getEntriesByType('resource').map((e) => e.name) }));
-    const away = log.urls.filter((u) => !u.startsWith(log.origin + '/') && !/^(data|blob):/.test(u) && !/fonts\.(googleapis|gstatic)\.com/.test(u));
+    // U5 criterion 22: no exception for font sites (the app loads no web fonts; the harness answers them, so one would be in this log)
+    const away = log.urls.filter((u) => !u.startsWith(log.origin + '/') && !/^(data|blob):/.test(u));
     assert.deepEqual(away, [], 'every request the page made is to the app itself');
     assert.deepEqual(page.outside, [], 'and none was even tried');
     const pics = log.urls.filter((u) => /\/img\/sets\/[a-z]+\.webp$/.test(u)).map((u) => u.split('/').pop()).sort();

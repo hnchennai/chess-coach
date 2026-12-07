@@ -26,7 +26,7 @@
 :root {
   --bg: #ECEFED; --surface: #FFFFFF; --ink: #1C2421; --muted: #5B6662; --line: #D3DAD6;
   --accent: #1E6B58; --accent-ink: #FFFFFF; --accent-soft: #D9EAE4;
-  --sq-light: #EAD6B2; --sq-dark: #AE7D53; --coord-light: #8A6240; --coord-dark: #F3E4C8;
+  --sq-light: #EAD6B2; --sq-dark: #AE7D53; --coord-light: #5E3F24; --coord-dark: #24160C; --coord-dark-last: #24160C;
   --last: rgba(246, 205, 72, .55); --sel: rgba(30, 107, 88, .55); --dot: rgba(24, 32, 28, .28);
   --c-best: #17876B; --c-good: #4A8A35; --c-inacc: #B98A10; --c-mist: #D06A16; --c-blund: #C2352B;
   --eval-w: #F4F2EC; --eval-b: #2A302D;
@@ -39,7 +39,7 @@
   :root:not([data-theme="light"]) {
     --bg: #121714; --surface: #1A211E; --ink: #E4EBE7; --muted: #98A49F; --line: #2B3531;
     --accent: #55C2A2; --accent-ink: #0E1A16; --accent-soft: #1F3A32;
-    --sq-light: #D2BD98; --sq-dark: #94673F; --coord-light: #7A5434; --coord-dark: #EEDDBE;
+    --sq-light: #D2BD98; --sq-dark: #94673F; --coord-light: #5A3C22; --coord-dark: #FFFAF2; --coord-dark-last: #1E120A;
     --last: rgba(246, 205, 72, .5); --sel: rgba(85, 194, 162, .55); --dot: rgba(18, 24, 21, .35);
     --c-best: #3FC59F; --c-good: #86C46A; --c-inacc: #E3B53A; --c-mist: #F08A3A; --c-blund: #F0625A;
     --eval-w: #E8E5DD; --eval-b: #0B0E0D;
@@ -49,7 +49,7 @@
 :root[data-theme="dark"] {
   --bg: #121714; --surface: #1A211E; --ink: #E4EBE7; --muted: #98A49F; --line: #2B3531;
   --accent: #55C2A2; --accent-ink: #0E1A16; --accent-soft: #1F3A32;
-  --sq-light: #D2BD98; --sq-dark: #94673F; --coord-light: #7A5434; --coord-dark: #EEDDBE;
+  --sq-light: #D2BD98; --sq-dark: #94673F; --coord-light: #5A3C22; --coord-dark: #FFFAF2; --coord-dark-last: #1E120A;
   --last: rgba(246, 205, 72, .5); --sel: rgba(85, 194, 162, .55); --dot: rgba(18, 24, 21, .35);
   --c-best: #3FC59F; --c-good: #86C46A; --c-inacc: #E3B53A; --c-mist: #F08A3A; --c-blund: #F0625A;
   --eval-w: #E8E5DD; --eval-b: #0B0E0D;
@@ -109,6 +109,7 @@ header p { margin: 0; color: var(--muted); }
 .coord { position: absolute; font-family: var(--f-mono); font-weight: 500; font-size: 2.1cqw; line-height: 1; pointer-events: none; }
 .coord.r { top: 4%; left: 5%; } .coord.f { bottom: 4%; right: 6%; }
 .sq.l .coord { color: var(--coord-light); } .sq.d .coord { color: var(--coord-dark); }
+.sq.d.last .coord { color: var(--coord-dark-last); }
 .arrow { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
 .ghost { position: fixed; z-index: 50; pointer-events: none; font-family: var(--f-piece); line-height: 1; transform: translate(-50%, -55%); }
 
@@ -130,7 +131,8 @@ button, select { font: inherit; font-size: 14px; }
 .eyebrow { font-size: 11px; font-weight: 600; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
 .verdict { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
 .sym { font-family: var(--f-display); font-weight: 700; font-size: 30px; line-height: 1; min-width: 44px; height: 44px; display: grid; place-items: center; border-radius: 10px; color: #fff; background: var(--accent); }
-.verdict h2 { font-family: var(--f-display); font-weight: 700; font-size: 22px; margin: 0; line-height: 1.15; }
+.verdict h2 { font-family: var(--f-display); font-weight: 700; font-size: 22px; margin: 0; line-height: 1.15; overflow-wrap: anywhere; }
+.verdict > div:not(.sym) { min-width: 0; } /* U5 criterion 4: the title's column may be narrower than its longest word */
 .verdict .mv { font-family: var(--f-mono); font-size: 13px; color: var(--muted); }
 .coach p { margin: 6px 0 0; }
 .coach .tip { margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: var(--accent-soft); font-size: 14px; }
@@ -407,6 +409,11 @@ header { justify-content: space-between; align-items: center; }
    tile's description has it) */
 .setpicked { margin: 8px 2px 0; font-size: 13px; line-height: 1.4; color: var(--muted); }
 .setpicked:empty { display: none; }
+/* U5-D6: every set's line (its name, then its note) stands in the same cell, so the line is as high as the longest and a pick
+   moves nothing below it; only the picked set's line shows */
+.setpicked { display: grid; }
+.setpicked > span { grid-area: 1 / 1; visibility: hidden; }
+.setpicked > span.on { visibility: visible; }
 /* Home's "Coach and pieces" row (U4-D1): the card is one button that opens Settings at the section */
 #lookCard, #stageCard, #methodsCard { padding: 0; }
 .lookrow, .foldbtn { appearance: none; font: inherit; color: var(--ink); background: none; border: 0; border-radius: 12px; width: 100%; min-height: 44px; box-sizing: border-box; padding: 12px 16px; display: flex; align-items: center; gap: 12px; text-align: left; cursor: pointer; }
@@ -415,6 +422,7 @@ header { justify-content: space-between; align-items: center; }
 .lookrow small { font-size: 13px; color: var(--muted); }
 .lookrow svg, .foldbtn svg { flex: none; color: var(--muted); }
 .lookrow:focus-visible, .foldbtn:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.foldbtn:focus-visible { outline-offset: -3px; } /* U5 criterion 10: inside the title row, clear of the open card's first line */
 /* The folded cards (U4-D2, U4-D6): the title row is the button; its arrow turns when the card opens, the inside fades in when
    the player opens it (fadein, not on a redraw). A road stage brings the stage card to the top, clear of a phone's notch. */
 .foldh { margin: 0; font: inherit; }
@@ -445,6 +453,8 @@ header { justify-content: space-between; align-items: center; }
    the theme). It takes no taps and does not show while the board loads. (Reset view, FS-D15, is not on the picture: it is
    an icon beside the 2D or 3D switch, see .fsb.) */
 .b3dhint { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 1; pointer-events: none; box-sizing: border-box; max-width: calc(100% - 16px); padding: 6px 12px; border: 1px solid rgba(243, 230, 207, .4); border-radius: 999px; background: rgba(21, 17, 13, .9); color: #f3e6cf; font-size: 13px; font-weight: 600; line-height: 1.3; white-space: nowrap; }
+/* U5 criterion 5: a slimmer line (20px) on the picture's bottom edge, in the space under the near row's file letters */
+.b3dhint { bottom: 0; padding: 2px 10px; font-size: 12px; line-height: 14px; }
 .b3d.loading .b3dhint { display: none; }
 /* ---------- visual moves ---------- */
 .mvc { appearance: none; font: inherit; font-family: var(--f-mono, ui-monospace, monospace); font-size: .92em; font-weight: 600; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px 1px 2px; margin: 1px 1px; display: inline-flex; align-items: center; gap: 4px; vertical-align: middle; cursor: pointer; line-height: 1.5; white-space: nowrap; }
@@ -1087,6 +1097,32 @@ html[data-fs] .boardcol.frb .pbot { align-self: start; padding-top: 6px; }
    button is close above it). Theme colours, no animation. */
 .stripcue { position: fixed; z-index: 44; left: 16px; bottom: 0; width: 44px; height: 44px; margin: 0; padding: 0; box-sizing: border-box; display: flex; align-items: center; justify-content: center; background: var(--surface); color: var(--accent); border: 1px solid var(--line); border-bottom: 0; border-radius: 12px 12px 0 0; box-shadow: 0 -4px 12px -8px rgba(0, 0, 0, .35); cursor: pointer; font: inherit; -webkit-tap-highlight-color: transparent; }
 .stripcue:focus-visible { outline: 3px solid var(--accent); outline-offset: -4px; }
+/* ---------- U5: polish (docs/specs/polish.product.md) ----------
+   - U5-D1: under 400px wide the view button shows "3D" / "2D" (the " view" part is hidden; its name stays the full words).
+   - Criterion 1: under 400px the Close bar's gaps are 6px (the name gets 4px more); a sideways phone's review row is one
+     line, as an upright phone's (U2-D7): its place text gives way, "»" never wraps.
+   - Criterion 7: with reduce motion the eval bar does not animate on a phone's board screen either.
+   - Criterion 21: the mode bar's room is kept at load (below).
+   - Criterion 19 (U5-D5): a hover state for the set tiles, Home's "Coach and pieces" row and the fold buttons, only where the
+     device can hover. As DESIGN.md's hover: the border darkens (the rows have none of their own: a 1px line inside them). */
+@media (max-width: 399.98px) {
+  .v3d .vw { display: none; }
+  .actbar { gap: 6px; }
+  html[data-fs] .fstext { margin-left: 0; } /* the Exit icon has its own 11px of air; the right margin stays for Reset view (-6px) */
+}
+@media (max-height: 499.98px) {
+  html:not([data-fs]) .boardcol > #navControls { flex-wrap: nowrap; }
+  html:not([data-fs]) .boardcol > #navControls > .btn { white-space: nowrap; }
+  html:not([data-fs]) .boardcol > #navControls > .navpos { flex: 0 1 auto; min-width: 0; padding: 0 2px; text-align: center; line-height: 1.25; }
+}
+@media (prefers-reduced-motion: reduce) { .evalbar .fill, html[data-scr] .evalbar .fill { transition: none; } }
+/* Criterion 21: the mode bar has its room from the first paint (renderMode shows it at the first render and sets its class,
+   which ends "boot"), so the board does not move down when the app starts */
+.modebar.boot { visibility: hidden; }
+@media (hover: hover) {
+  .setbtn:not(.on):hover { border-color: var(--muted); }
+  .lookrow:hover, .foldbtn:hover { box-shadow: inset 0 0 0 1px var(--muted); }
+}
 /* ---------- G3 (G-D43, G-D44): on a touch screen every button, chip, row, picker, switch and tab is at least 44px high, and an
    icon-only button 44px wide too. Mouse screens (pointer: fine) keep today's sizes: nothing here applies to them. Last in the
    file on purpose, so no later rule of the same weight can undo it (lesson L24). The move list (.san), the move chips inside
@@ -1114,7 +1150,7 @@ html[data-fs] .boardcol.frb .pbot { align-self: start; padding-top: 6px; }
 
   <div class="app">
     <section class="boardcol" aria-label="Board">
-      <div class="modebar" id="modebar" hidden>
+      <div class="modebar boot" id="modebar">
         <div class="modeinfo"><span class="modetag" id="modeTag">Puzzle</span><span id="modeText"></span></div>
         <button class="btn sm" id="modeExit" type="button">Close</button>
       </div>
@@ -1131,7 +1167,7 @@ html[data-fs] .boardcol.frb .pbot { align-self: start; padding-top: 6px; }
              left, so the switch and the Full screen button never move when it comes or goes. Its spoken label and tooltip are
              set by app.js (V3D_COPY). -->
         <button class="fsb" id="resetView" type="button" hidden><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4.5 V9.5 H9"/><path d="M4.4 9.5 A8 8 0 1 1 6.2 17.6"/></svg></button>
-        <button class="v3d" id="v3dBtn" type="button" aria-pressed="false" title="Switch between the flat board and the 3D board">3D view</button>
+        <button class="v3d" id="v3dBtn" type="button" aria-pressed="false" aria-label="3D view" title="Switch between the flat board and the 3D board">3D<span class="vw"> view</span></button>
         <button class="fsb" id="fullBtn" type="button" data-act="fsenter" aria-label="Full screen" title="Full screen"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9 V4 H9 M15 4 H20 V9 M20 15 V20 H15 M9 20 H4 V15"/></svg></button>
       </div>
       <div class="boardrow">
@@ -1312,7 +1348,7 @@ html[data-fs] .boardcol.frb .pbot { align-self: start; padding-top: 6px; }
         <!-- License credits stay for every level, Beginners too (constitution; D37 is the one exception to D23). -->
         <p class="credit">Chess Coach is free software under the <a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noopener">GNU GPL version 3</a>. Source code: <a href="https://github.com/hnchennai/chess-coach" target="_blank" rel="noopener">github.com/hnchennai/chess-coach</a>. The app’s own code carries an added permission (LICENSE-EXCEPTION in the source) to be combined with Google Mobile Ads, Google User Messaging Platform, Google Play Billing, Google Play In-App Review and Google Play Core Common, Firebase Cloud Messaging and App Check, Google Play Integrity, and the Google Play services libraries they use. Stockfish is separate and unchanged.</p>
         <p class="credit">Analysis by Stockfish 19 (GPLv3, stockfishchess.org) via stockfish.js. Puzzles mined from engine games and verified by Stockfish.</p>
-        <p class="credit">3D marble set and board: “A Beautiful Game” by the MaterialX Project (ASWF), glTF conversion by Ed Mackey, licensed <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Simplified and resized for this app. Three.js (MIT) draws the 3D view.</p>
+        <p class="credit">3D marble set and board: “A Beautiful Game” by the MaterialX Project (ASWF), original assets by Moeen Sayed and Mujtaba Sayed for SideFX, glTF conversion by Ed Mackey, licensed <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Simplified and resized for this app. Three.js (MIT) draws the 3D view.</p>
       </div>
     </aside>
   </div>

@@ -845,8 +845,8 @@ const cases = [
       const w = size.width + ', 130%: ', fit = async (what, card) => {
         const g = await geo(page);
         // the screen's own width (a phone widens its layout to what overflows, so innerWidth would follow the overflow).
-        // card: a review at 320 has the verdict card's "Analyzing…" title, which is wider than the screen at 130 percent
-        // (as on main; not a row: logged in the fix round 2 report). There the rows themselves are checked.
+        // card: an exception the caller can ask for (U5 criterion 4 took away the one it had: the verdict card's "Analyzing…"
+        // title at 320 with 130 percent text now breaks inside the card, so a review is checked as every other screen).
         if (!card) assert.ok(g.sw <= size.width && g.vw <= size.width, w + what + ': no sideways scroll: ' + g.sw + ' / ' + g.vw);
         assert.ok(g.row.x >= -0.5 && g.row.r <= size.width + 0.5, w + what + ': the row is inside the screen: ' + JSON.stringify(g.row));
         for (const x of g.btns) { assert.ok(x.x >= -0.5 && x.r <= size.width + 0.5, w + what + ': ' + x.t + ' is inside the screen: ' + x.x + ' to ' + x.r); assert.equal(x.cut, false, w + what + ': ' + x.t + ' is whole'); assert.ok(x.w >= 44, w + what + ': ' + x.t + ' is 44px wide: ' + x.w); assert.ok(x.w >= x.tw, w + what + ': ' + x.t + ' fits its words'); }
@@ -855,7 +855,7 @@ const cases = [
       await openGame(page, size); await fit('game');
       if (size.width === 360) await shotU(page, '360x800_game_row_130', '_fix2');
       await page.evaluate(() => { window.__coach.st.hintLvl = 3; const f = document.getElementById('flipBtn'); f.click(); f.click(); }); await fit('hint shown');
-      await hit(page, '#reviewBtn'); await page.waitForFunction(() => window.__coach.st.mode === 'review'); await fit('review', size.width === 320);
+      await hit(page, '#reviewBtn'); await page.waitForFunction(() => window.__coach.st.mode === 'review'); await fit('review');
       await startLesson(page); await fit('lesson');
       await page.evaluate(() => window.__coach.closeAct());
       await startSet(page, size, 'safety'); await quizReady(page); await fit('quiz');

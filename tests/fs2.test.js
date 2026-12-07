@@ -15,13 +15,16 @@ const B = vm.runInContext('Board3D', ctx);
 const rule = (sel) => { const m = css.match(new RegExp('(?:^|\\n)' + sel.replace(/[.[\]:]/g, '\\$&') + '\\s*\\{([^}]*)\\}')); assert.ok(m, sel + ' has a rule'); return m[1]; };
 
 test('FS2 wording: "Reset view" and "Drag to turn. Pinch to zoom.", letter for letter, in one place, and nothing else new', () => {
-  const m = app.match(/V3D_COPY = \{ reset: '([^']*)', hint: '([^']*)' \}/);
+  // U5-D8 moved this test: a mouse gets the line without "Pinch to zoom" (its first sentence, the same words), so the copy has a third entry
+  const m = app.match(/V3D_COPY = \{ reset: '([^']*)', hint: '([^']*)', drag: '([^']*)' \}/);
   assert.ok(m, 'the two lines, in one place');
-  assert.deepEqual([m[1], m[2]], ['Reset view', 'Drag to turn. Pinch to zoom.']);
+  assert.deepEqual([m[1], m[2], m[3]], ['Reset view', 'Drag to turn. Pinch to zoom.', 'Drag to turn.']);
+  assert.ok(m[2].startsWith(m[3] + ' '), 'the mouse line is the touch line’s first sentence: no new words');
   for (const t of [m[1], m[2]]) assert.ok(!/\u2014/.test(t), 'no em dash in: ' + t);
   for (const f of [app, body, css, b3d]) for (const t of ['Reset view', 'Drag to turn. Pinch to zoom.']) assert.equal(f.split("'" + t + "'").length - 1 + f.split('>' + t + '<').length - 1 + f.split('"' + t + '"').length - 1, f === app ? 1 : 0, t + ' is written once, in app.js');
   assert.match(app, /b\.setAttribute\('aria-label', V3D_COPY\.reset\); b\.title = V3D_COPY\.reset;/, 'Reset view’s spoken label and tooltip are its words');
-  assert.match(app, /b3hint\.textContent = V3D_COPY\.hint/);
+  assert.match(app, /b3hint\.textContent = hintWords\(\)/);
+  assert.match(app, /function hintWords\(\) \{ return window\.matchMedia && matchMedia\('\(any-pointer: coarse\)'\)\.matches \? V3D_COPY\.hint : V3D_COPY\.drag; \}/, 'U5-D8: "Pinch to zoom" on a touch screen only');
 });
 test('FS-D17, FS-D25: the gesture line is remembered on the device only, under the app’s own prefix, and read out in a polite live region', () => {
   assert.match(app, /K3DHINT = 'suresh-chess-coach\.hint3d'/);
@@ -35,7 +38,7 @@ test('FS-D17, FS-D25: the gesture line is remembered on the device only, under t
   assert.match(css, /\.b3d\.loading \.b3dhint \{ display: none; \}/, 'it does not show while "Loading 3D board" is up');
 });
 test('FS-D15: Reset view is a 44px icon button on the left of the 2D or 3D switch, in the page, not on the 3D picture', () => {
-  const row = body.match(/<button class="fsb" id="resetView" type="button" hidden>(<svg[\s\S]*?<\/svg>)<\/button>\s*<button class="v3d" id="v3dBtn"[^>]*>[^<]*<\/button>\s*<button class="fsb" id="fullBtn"/);
+  const row = body.match(/<button class="fsb" id="resetView" type="button" hidden>(<svg[\s\S]*?<\/svg>)<\/button>\s*<button class="v3d" id="v3dBtn"[^>]*>3D<span class="vw"> view<\/span><\/button>\s*<button class="fsb" id="fullBtn"/); // U5-D1: " view" is hidden under 400px
   assert.ok(row, 'Reset view, the switch, Full screen, in that order in the same row: the tab order is the order on screen');
   assert.match(row[1], /aria-hidden="true"/, 'an icon only: no visible words');
   assert.ok(!/<text|Reset/.test(row[1]));

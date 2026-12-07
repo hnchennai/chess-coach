@@ -62,12 +62,23 @@
       for (var j = 0; j < a.length; j++) if (x - k < a[j].right && x + k > a[j].left && y - k < a[j].bottom && y + k > a[j].top) return false;
       return true;
     }
-    function add(x, y, dx, dy, at, side) { if (x - h < 0 || y - h < 0 || x + h > vw || y + h > vh || !clear(x, y)) return; cand.push({ x: x, y: y, dx: dx, dy: dy, at: at, side: side }); }
+    function fits(x, y) { return x - h >= 0 && y - h >= 0 && x + h <= vw && y + h <= vh && clear(x, y); }
+    function add(x, y, dx, dy, at, side, out1) { if (!fits(x, y)) return false; cand.push({ x: x, y: y, dx: dx, dy: dy, at: at, side: side, out1: out1 }); return true; }
     var W2 = r.width, H2 = r.height, P = 2 * (W2 + H2), nx = Math.max(3, Math.floor(W2 / gap)), ny = Math.max(3, Math.floor(H2 / gap)), i, ring, o;
+    /* U5 criterion 20: a board with no room at its left and right (an upright phone, the board edge to edge) has its stars
+       above and below only: one place per star-width along each side, just outside the board (one star further out where a
+       word or a button is in the way). At the end every other star there moves one star further out, so they stand in two
+       rows, not one. Wide screens and sideways phones are as before. */
+    var up = !room.l && !room.r;
     for (ring = 0; ring < 2; ring++) {
       o = off + ring * gap;
       for (i = 0; i < nx; i++) {
         var x = r.left + (i + 0.5) * W2 / nx, sx = x < (r.left + r.right) / 2 ? -1 : 1, f = (i + 0.5) / nx;
+        if (up) {
+          if (!ring && room.t && !add(x, r.top - off, sx * 0.5, -1, f * W2, 't')) add(x, r.top - off - gap, sx * 0.5, -1, f * W2, 't', 1);
+          if (!ring && room.b && !add(x, r.bottom + off, sx * 0.5, 1, W2 + H2 + (1 - f) * W2, 'b')) add(x, r.bottom + off + gap, sx * 0.5, 1, W2 + H2 + (1 - f) * W2, 'b', 1);
+          continue;
+        }
         if (room.t) add(x, r.top - o, sx * 0.5, -1, f * W2, 't');
         if (room.b) add(x, r.bottom + o, sx * 0.5, 1, W2 + H2 + (1 - f) * W2, 'b');
       }
@@ -94,6 +105,12 @@
     }, []);
     out.sort(function (a, b) { return a.at - b.at; });
     if (out.length > MAX_STARS) { var k = out.length / MAX_STARS, pick = []; for (i = 0; i < MAX_STARS; i++) pick.push(out[Math.floor(i * k)]); out = pick; }
+    if (up) ['t', 'b'].forEach(function (sd) {
+      out.filter(function (c) { return c.side === sd; }).forEach(function (c, n) {
+        var y = c.y + (sd === 't' ? -gap : gap);
+        if (n % 2 && !c.out1 && fits(c.x, y)) c.y = y;
+      });
+    });
     return out.map(function (c) { return { x: c.x, y: c.y, dx: c.dx, dy: c.dy }; });
   }
 

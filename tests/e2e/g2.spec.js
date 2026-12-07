@@ -1332,6 +1332,7 @@ function serve() {
 
 // The runner, shared with g2b.spec.js (which is built on the helpers above). list: [name, fn(vp)] cases.
 async function run(list, vps, only) {
+  let skipped = 0;
   const srv = await serve();
   browser = await chromium.launch();
   try {
@@ -1342,6 +1343,8 @@ async function run(list, vps, only) {
       let page;
       try {
         page = await fn(vp);
+        // a case that has nothing to check at this size returns { skip: 'why' }: it is listed as skipped, never as ok (fs2.spec.js)
+        if (page && typeof page.skip === 'string') { skipped++; results.push('skip ' + label + '\n     ' + page.skip); page = null; continue; }
         assert.deepEqual(page.errors, [], 'console errors or warnings');
         assert.deepEqual(page.outside, [], 'no request leaves the page origin');
         assert.deepEqual(page.dialogs, [], 'no dialog was ever opened');
@@ -1353,7 +1356,7 @@ async function run(list, vps, only) {
     }
   } finally { await browser.close(); srv.close(); }
   console.log(results.join('\n'));
-  console.log('\n' + (results.length - failures) + ' passed, ' + failures + ' failed');
+  console.log('\n' + (results.length - failures - skipped) + ' passed, ' + failures + ' failed' + (skipped ? ', ' + skipped + ' skipped' : ''));
   process.exit(failures ? 1 : 0);
 }
 if (require.main === module) run(cases, VIEWPORTS, ONLY);

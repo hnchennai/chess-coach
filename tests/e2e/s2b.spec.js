@@ -22,17 +22,23 @@ const BEFORE = require('./s2b-home-before.json'); // Improver and Club Home text
 // F1 (F-D8, F-D10): the Continue card now comes first and the stage card lost its "Next step" button and sub line.
 // F2 (F-D3): the tip slot is new at the bottom. Everything else on Improver and Club Home is still the text from before S2b:
 // compare without those parts. D1 (DP-D9): the Daily puzzle card is new under the Continue card; it is left out too.
-const beforeText = (key) => BEFORE[key].replace(/\nNext step: [^\n]* ›\n\n[^\n]*/, '');
+// U4 (U4-D1, U4-D2): "Your stage in detail" and the methods card are folded, and Home's "Coach and pieces" is one row (its
+// words are checked in u4.spec.js). The text is compared with both folded cards open and without the old Coach and pieces
+// card, and line breaks are not compared (the folded cards' title rows are buttons now). U4 fix round 1: the methods card's
+// title is styled as a row title now, no longer in capitals; its words are the same.
+const u4Text = (t) => t.replace(/\nCHOOSE YOUR COACH\n[\s\S]*?\n(?=THE MOST BEGINNER-FRIENDLY WAYS TO LEARN\n)/, '\n').replace('THE MOST BEGINNER-FRIENDLY WAYS TO LEARN', 'The most beginner-friendly ways to learn').replace(/\n{2,}/g, '\n');
+const beforeText = (key) => u4Text(BEFORE[key].replace(/\nNext step: [^\n]* ›\n\n[^\n]*/, ''));
 async function homeText(page) {
   assert.ok(/^Continue/.test((await page.locator('#contCard .bh-kick').textContent()).trim()), 'the Continue card has its kicker');
   assert.equal(await page.locator('#contCard button').count(), 1, 'and one button');
   // F2 (F-D3): the tip slot is new at the bottom of Home; it is a note with the coach's label, one tip and no button
   const slot = page.locator('#homeSlot');
   if (await slot.isVisible()) { assert.ok(/^(Rani|Gaja)’s tip: .+/.test(await slot.getAttribute('aria-label'))); assert.equal(await slot.locator('button, a').count(), 0); }
-  return page.evaluate(() => {
+  return u4Text(await page.evaluate(() => {
     const c = document.getElementById('contCard'), s = document.getElementById('homeSlot'), dp = document.getElementById('dailyCard'), sh = s.hidden, dh = dp.hidden; c.hidden = true; s.hidden = true; dp.hidden = true;
-    const t = document.getElementById('panel-coach').innerText; c.hidden = false; s.hidden = sh; dp.hidden = dh; return t;
-  });
+    const lk = document.getElementById('lookCard'), fb = ['stageBody', 'methodsBody'].map((id) => document.getElementById(id)), fh = fb.map((b) => b.hidden), lh = lk.hidden; lk.hidden = true; fb.forEach((b) => { b.hidden = false; });
+    const t = document.getElementById('panel-coach').innerText; c.hidden = false; s.hidden = sh; dp.hidden = dh; lk.hidden = lh; fb.forEach((b, i) => { b.hidden = fh[i]; }); return t;
+  }));
 }
 const HOME_CARDS = ['#stageHero', '#today', '#stageCard', '#roadCard', '#lookCard', '#methodsCard'];
 const FOUND = ['rules', 'special', 'board', 'values', 'mate', 'opening', 'blunder'];
@@ -501,7 +507,7 @@ const cases = [
     assert.ok((await sheet.innerText()).includes('Coach and pieces'));
     await shot(page, vp, 'settings_look_club');
     await sheet.locator('[data-coach="gaja"]').click();
-    assert.equal(await page.locator('#lookCard [data-coach="gaja"]').getAttribute('aria-pressed'), 'true', 'Home’s card follows at once');
+    assert.deepEqual(await page.evaluate(() => document.querySelector('#lookCard').innerText.split('\n').map((x) => x.trim()).filter(Boolean)), ['Coach and pieces', 'Coach Gaja \u00B7 Classic'], 'Home’s card follows at once (U4-D1: one row, the coach and the set)');
     assert.equal(await page.locator('#stageHero svg.gaja').count(), 1, 'the hero shows Gaja at once');
     return page;
   }],

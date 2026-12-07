@@ -193,7 +193,7 @@ const cases = [
   ['S5 the Ancient Egypt row in Settings says the new note', async (vp) => {
     const page = await newPage(vp, { set: 'egypt' });
     await page.evaluate(() => window.__coach.openSettings());
-    const txt = await page.evaluate(() => { const b = document.querySelector('#lookSet [data-set="egypt"]'); return b ? b.textContent : ''; });
+    const txt = await page.evaluate(() => { const b = document.querySelector('#lookSet [data-set="egypt"]'); return b ? b.title : ''; }); // U4-D8: the note is the tile's tooltip (and its description), no longer on the tile
     assert.ok(txt.includes(NOTE), 'the row shows the note: ' + txt);
     assert.equal((txt.match(/Full 3D characters/g) || []).length, 1, 'the 3D line once');
     return page;

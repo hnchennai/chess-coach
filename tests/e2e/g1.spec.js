@@ -154,6 +154,9 @@ const cases = [
   ['C8 flat: the tag is the same on a dragged piece, and the set previews in "Coach and pieces" keep it', async (vp) => {
     const page = await newPage(vp, club(), { set: 'heroes' });
     await page.locator(GEAR).click();
+    // U4 (U4-D7): a tile shows its 3D picture; the flat previews are what a tile shows when its picture cannot load
+    await page.evaluate(() => ['heroes', 'classic'].forEach((id) => document.querySelector('#lookSet [data-set="' + id + '"] img').dispatchEvent(new Event('error'))));
+    await page.waitForFunction(() => document.querySelectorAll('#lookSet [data-set="heroes"] .pv, #lookSet [data-set="classic"] .pv').length === 2);
     const pv = await page.evaluate(() => [...document.querySelectorAll('#lookSet [data-set="heroes"] .pv svg')].map((s) => { const t = s.querySelector('.ptag'); return t ? t.dataset.role : null; }));
     assert.deepEqual(pv, ['k', 'q', 'n', 'k'], 'previews: king, queen, knight and the other king, each with its tag');
     assert.equal(await page.evaluate(() => document.querySelectorAll('#lookSet [data-set="classic"] .pv svg').length), 0, 'the classic preview has no tokens and no tags');
@@ -543,7 +546,7 @@ const cases = [
     const WANT = 'Every themed piece carries a small chess symbol. Tap a piece to see its name and how it moves.';
     await page.locator(GEAR).click();
     assert.equal(await page.evaluate(() => document.querySelector('#lookSet .setnote').textContent), WANT, 'in Settings');
-    assert.equal(await page.evaluate(() => document.querySelector('#lookCard .setnote').textContent), WANT, 'on Home’s card');
+    assert.equal(await page.evaluate(() => document.querySelector('#lookCard .setnote')), null, 'U4-D1: Home’s card is one row now, the note is in Settings only');
     assert.ok(!/Hover over|long-press|in its corner/.test(await page.evaluate(() => document.body.textContent)), 'the old note is gone');
     return page;
   }],
@@ -565,6 +568,11 @@ const cases = [
     assert.ok(!/[—–]/.test(await page.locator('#lookSet').innerText()), 'no em dash in the card');
     await shot(page, vp, 'switch-on');
     assert.equal((await flatTags(page)).filter((p) => p.tag).length, 32);
+    // U4 (U4-D7): a tile shows its picture; the flat preview (with tags) is what it shows when the picture cannot load, so that is
+    // made to happen here (as in "C8 flat"), and the check below has a preview to look at
+    await page.evaluate(() => document.querySelector('#lookSet [data-set="heroes"] img').dispatchEvent(new Event('error')));
+    await page.waitForFunction(() => document.querySelectorAll('#lookSet [data-set="heroes"] .pv').length === 1);
+    assert.equal(await page.evaluate(() => document.querySelectorAll('#lookSet [data-set="heroes"] .pv .ptag').length), 4, 'switch on: the preview has its four tags');
     await sw.focus();
     await page.keyboard.press('Space');
     assert.equal(await sw.getAttribute('aria-checked'), 'false');
@@ -573,7 +581,7 @@ const cases = [
     const off = await flatTags(page);
     assert.equal(off.length, 32); assert.ok(off.every((p) => p.token && !p.tag), 'flat: tokens without tags');
     assert.equal(await page.evaluate(() => /[♚-♟]/.test(document.getElementById('grid').textContent)), false, 'no chess symbol left on the flat board');
-    assert.equal(await page.evaluate(() => document.querySelectorAll('#lookSet .pv .ptag, #lookCard .pv .ptag').length), 0, 'the previews follow the switch');
+    assert.deepEqual(await page.evaluate(() => [document.querySelectorAll('#lookSet .pv .ptag, #lookCard .pv .ptag').length, document.querySelectorAll('#lookSet [data-set="heroes"] .pv svg.tok').length]), [0, 4], 'the previews follow the switch: the four tokens, no tags');
     await shot(page, vp, 'switch-off');
     await page.keyboard.press('Escape');
     await tap(page, 'g1');
@@ -631,17 +639,17 @@ const cases = [
     assert.equal(await page.evaluate(() => window.__coach.getProf().pieceTags), true);
     return page;
   }],
-  ['G-D7 Home: Home\u2019s Coach and pieces card has no switch (Home does not change); its previews follow the setting', async (vp) => {
+  // U4 (U4-D1) changed G-D7 for this card: Home's Coach and pieces is one row that opens Settings, with no sets and no previews
+  ['G-D7 Home: Home\u2019s Coach and pieces card has no switch; since U4 it is one row with no previews', async (vp) => {
     let page = await newPage(vp, club(), { set: 'heroes', tab: 'coach' });
-    assert.ok(await page.evaluate(() => document.querySelectorAll('#lookCard [data-set]').length) >= 11, 'Home has the card');
+    assert.equal(await page.evaluate(() => document.querySelectorAll('#lookCard [data-act="lookopen"]').length), 1, 'Home has the card, as one row');
+    assert.equal(await page.evaluate(() => document.querySelectorAll('#lookCard [data-set], #lookCard .pv').length), 0, 'no sets or previews on Home');
     assert.equal(await page.evaluate(() => document.querySelectorAll('#lookCard [data-act="tags"], #lookCard [role="switch"]').length), 0, 'no switch on Home');
     assert.ok(!/Piece tags/.test(await page.evaluate(() => document.getElementById('panel-coach').textContent)), 'and no new words on Home');
-    assert.equal(await page.evaluate(() => document.querySelectorAll('#lookCard [data-set="heroes"] .pv .ptag').length), 4, 'previews with tags');
     await page.locator(GEAR).click();
     assert.equal(await page.evaluate(() => document.querySelectorAll('#settingsSheet [data-act="tags"]').length), 1, 'one switch, in Settings');
     await page.locator('#lookSet [data-act="tags"]').click();
-    assert.equal(await page.evaluate(() => document.querySelectorAll('#lookCard [data-set="heroes"] .pv .ptag').length), 0, 'Home\u2019s previews follow the switch');
-    assert.equal(await page.evaluate(() => document.querySelectorAll('#lookCard [data-set="heroes"] .pv svg.tok').length), 4);
+    assert.equal(await page.evaluate(() => document.querySelectorAll('#lookCard [data-act="tags"], #lookCard .pv').length), 0, 'Home stays one row');
     return page;
   }],
 

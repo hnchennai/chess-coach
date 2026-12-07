@@ -980,7 +980,10 @@ const cases = [
     // changing the coach on Home changes the label at once and keeps the tip
     await goTab(page, 'coach');
     s = await slot(page, '#homeSlot');
-    await page.locator('#lookCard [data-coach="rani"]').click();
+    // U4 (U4-D1): Home's Coach and pieces is one row that opens Settings at the section; the coach is changed there
+    await page.locator('#lookCard [data-act="lookopen"]').click();
+    await page.locator('#lookSet [data-coach="rani"]').click();
+    await page.keyboard.press('Escape');
     const r = await slot(page, '#homeSlot');
     slotRules(r, OTHER, 'Rani', 'back to Rani'); assert.equal(r.text, s.text, 'the tip stays'); assert.equal(r.gaja, false);
     await page.context().close();

@@ -399,6 +399,12 @@ header { justify-content: space-between; align-items: center; }
 .b3d.loading::after { content: "Loading 3D board\2026"; position: absolute; inset: 0; display: grid; place-items: center; color: #f3e6cf; font-size: 14px; }
 .board.is3d .grid, .board.is3d .arrow { opacity: 0; pointer-events: none; }
 .b3dcanvas { display: block; width: 100%; height: 100%; cursor: grab; }
+/* FS2 (FS-D17): the gesture line lies on the 3D picture, bottom middle, in the normal box and in full screen. It carries its
+   own dark plate, so it reads the same on every set's board and table and in light and dark (the 3D picture does not follow
+   the theme). It takes no taps and does not show while the board loads. (Reset view, FS-D15, is not on the picture: it is
+   an icon beside the 2D or 3D switch, see .fsb.) */
+.b3dhint { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 1; pointer-events: none; box-sizing: border-box; max-width: calc(100% - 16px); padding: 6px 12px; border: 1px solid rgba(243, 230, 207, .4); border-radius: 999px; background: rgba(21, 17, 13, .9); color: #f3e6cf; font-size: 13px; font-weight: 600; line-height: 1.3; white-space: nowrap; }
+.b3d.loading .b3dhint { display: none; }
 /* ---------- visual moves ---------- */
 .mvc { appearance: none; font: inherit; font-family: var(--f-mono, ui-monospace, monospace); font-size: .92em; font-weight: 600; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px 1px 2px; margin: 1px 1px; display: inline-flex; align-items: center; gap: 4px; vertical-align: middle; cursor: pointer; line-height: 1.5; white-space: nowrap; }
 .mvc:hover, .mvc:focus-visible { border-color: #3b82c4; background: #e7f0fa; outline: none; }
@@ -878,6 +884,14 @@ header h1 { margin-right: auto; } /* the gear stays right when the engine pill i
 .fsb { appearance: none; border: 0; background: none; color: var(--ink); width: 44px; height: 44px; margin: -6px -12px -6px -10px; padding: 0; border-radius: 10px; display: grid; place-items: center; cursor: pointer; flex: none; }
 .fsb:hover { color: var(--accent); }
 .fsb:focus-visible { outline: 3px solid var(--accent); outline-offset: -4px; }
+/* FS2 (FS-D15): Reset view, the same kind of 44px icon, on the LEFT of the switch. It shows only while the 3D board is turned
+   or zoomed (app.js rvDraw) and takes its room from the name and the captured pieces, so the switch and the Full screen
+   button never move when it comes or goes (fix round 2: a second tap where it was must not land on the switch). Spent
+   (pressed from the keyboard, the focus still on it): its picture is dimmed, the focus ring is not, and Enter does nothing. */
+#resetView { margin: -6px -6px -6px 0; }
+#resetView[aria-disabled="true"] { cursor: default; }
+#resetView[aria-disabled="true"] svg { opacity: .4; }
+#resetView[aria-disabled="true"]:hover { color: var(--ink); }
 #fullExit, .fstext { display: none; }
 html:not([data-fs]) #fullNext, html:not([data-fs]) #fullRetry { display: none; }
 .who { min-width: 0; white-space: nowrap; }
@@ -915,19 +929,23 @@ html[data-fs] .boardcol { position: fixed; inset: 0; z-index: 46; background: va
   --fsband: max(0px, min(var(--fsfree) / 3, var(--fsfree) - 190px));
   grid-template-columns: minmax(0, 1fr); grid-template-rows: auto var(--fsband) var(--fsb) minmax(0, 1fr) auto; }
 /* the top line (FS-D8): 48px under the safe area */
-html[data-fs] #fullTop { grid-row: 1; grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; box-sizing: border-box; height: calc(48px + env(safe-area-inset-top)); min-height: 0; padding: env(safe-area-inset-top) max(8px, env(safe-area-inset-right)) 0 max(8px, env(safe-area-inset-left)); border-bottom: 1px solid var(--line); }
+html[data-fs] #fullTop { grid-row: 1; grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 0; box-sizing: border-box; height: calc(48px + env(safe-area-inset-top)); min-height: 0; padding: env(safe-area-inset-top) max(8px, env(safe-area-inset-right)) 0 max(8px, env(safe-area-inset-left)); border-bottom: 1px solid var(--line); }
 html[data-fs] #fullExit { display: grid; grid-column: 1; grid-row: 1; }
 html[data-fs] #fullExit:focus-visible { outline-offset: -3px; } /* inside the button: the top of the screen never clips it */
-html[data-fs] .fstext { display: flex; grid-column: 2; grid-row: 1; flex-direction: column; justify-content: center; min-width: 0; line-height: 1.25; border-radius: 6px; }
+html[data-fs] .fstext { display: flex; grid-column: 2; grid-row: 1; flex-direction: column; justify-content: center; min-width: 0; margin: 0 8px; line-height: 1.25; border-radius: 6px; }
 .fstext .fsl { display: flex; align-items: baseline; gap: 8px; min-width: 0; white-space: nowrap; }
 .fstext b { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 15px; font-weight: 600; }
 .fstext .thinking { flex: none; }
 .fstext #fullPlace { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 13px; color: var(--muted); }
 .fstext:focus { outline: none; }
 .fstext:focus-visible { outline: 3px solid var(--accent); outline-offset: -1px; }
-html[data-fs] #v3dBtn { grid-column: 3; grid-row: 1; }
+html[data-fs] #v3dBtn { grid-column: 4; grid-row: 1; }
+/* FS2: Reset view has the third column to itself, between the title and the switch (empty and 0 wide while it is hidden: the
+   line's 8px spaces are margins, not gaps). The switch stays at the right edge whether it shows or not; the title shortens
+   for it; the 48px line does not grow. */
+html[data-fs] #resetView { grid-column: 3; grid-row: 1; margin: 0 2px 0 -6px; }
 /* a move preview's label lies over the place text only: two lines at most, inside the top line (the coloured block borders keep a third line out of sight) */
-html[data-fs] #pvTag { position: static; grid-column: 2; grid-row: 1; align-self: center; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; box-sizing: border-box; max-height: 40px; margin: 0; padding: 0 10px; border: solid #1c4a78; border-width: 4px 0; font-size: 12px; line-height: 1.25; }
+html[data-fs] #pvTag { position: static; grid-column: 2; grid-row: 1; align-self: center; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; box-sizing: border-box; max-height: 40px; margin: 0 8px; padding: 0 10px; border: solid #1c4a78; border-width: 4px 0; font-size: 12px; line-height: 1.25; }
 /* the board */
 html[data-fs] .boardrow { display: contents; }
 html[data-fs] .boardrow > .board { grid-row: 3; grid-column: 1; position: relative; inset: auto; z-index: auto; flex: none; justify-self: center; width: var(--fsb); height: var(--fsb); max-width: none; aspect-ratio: auto; margin: 0; border-radius: 0; box-shadow: none; }
@@ -1016,6 +1034,10 @@ html[data-fs] .boardcol.frb .pbot { align-self: start; padding-top: 6px; }
         <div class="fstext" id="fullText" tabindex="-1" role="group"><span class="fsl"><b id="fullName" role="heading" aria-level="1"></b><span class="thinking" id="fullThink" hidden>thinking…</span></span><span class="fsl" id="fullPlace"></span></div>
         <div class="who"><span class="swatch" id="oppSwatch"></span><span id="oppName">Engine</span> <span class="tag" id="oppLevel"></span> <span class="thinking" id="thinking" hidden>thinking…</span></div>
         <div class="caps" id="oppCaps"></div>
+        <!-- FS2 (FS-D15): Reset view, an icon on the left of the switch, shown only while the 3D board is turned or zoomed. On the
+             left, so the switch and the Full screen button never move when it comes or goes. Its spoken label and tooltip are
+             set by app.js (V3D_COPY). -->
+        <button class="fsb" id="resetView" type="button" hidden><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4.5 V9.5 H9"/><path d="M4.4 9.5 A8 8 0 1 1 6.2 17.6"/></svg></button>
         <button class="v3d" id="v3dBtn" type="button" aria-pressed="false" title="Switch between the flat board and the 3D board">3D view</button>
         <button class="fsb" id="fullBtn" type="button" data-act="fsenter" aria-label="Full screen" title="Full screen"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9 V4 H9 M15 4 H20 V9 M20 15 V20 H15 M9 20 H4 V15"/></svg></button>
       </div>
@@ -1199,6 +1221,8 @@ html[data-fs] .boardcol.frb .pbot { align-self: start; padding-top: 6px; }
   <div class="sr" id="endLive" aria-live="polite"></div>
   <!-- FS1 (criterion 6): entering full screen is read out here -->
   <div class="sr" id="fullLive" aria-live="polite"></div>
+  <!-- FS2 (FS-D17): the 3D board's gesture line is read out here, once, when it shows -->
+  <div class="sr" id="view3dLive" aria-live="polite"></div>
   <!-- F3b (A-D14): the page's bottom padding while the ad banner is on screen (the banner itself is a native strip, not in the page) -->
   <div class="adpad" id="adPad" aria-hidden="true" hidden></div>
 </div>

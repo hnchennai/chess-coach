@@ -28,6 +28,10 @@
         <div class="fstext" id="fullText" tabindex="-1" role="group"><span class="fsl"><b id="fullName" role="heading" aria-level="1"></b><span class="thinking" id="fullThink" hidden>thinking…</span></span><span class="fsl" id="fullPlace"></span></div>
         <div class="who"><span class="swatch" id="oppSwatch"></span><span id="oppName">Engine</span> <span class="tag" id="oppLevel"></span> <span class="thinking" id="thinking" hidden>thinking…</span></div>
         <div class="caps" id="oppCaps"></div>
+        <!-- FS2 (FS-D15): Reset view, an icon on the left of the switch, shown only while the 3D board is turned or zoomed. On the
+             left, so the switch and the Full screen button never move when it comes or goes. Its spoken label and tooltip are
+             set by app.js (V3D_COPY). -->
+        <button class="fsb" id="resetView" type="button" hidden><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4.5 V9.5 H9"/><path d="M4.4 9.5 A8 8 0 1 1 6.2 17.6"/></svg></button>
         <button class="v3d" id="v3dBtn" type="button" aria-pressed="false" title="Switch between the flat board and the 3D board">3D view</button>
         <button class="fsb" id="fullBtn" type="button" data-act="fsenter" aria-label="Full screen" title="Full screen"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9 V4 H9 M15 4 H20 V9 M20 15 V20 H15 M9 20 H4 V15"/></svg></button>
       </div>
@@ -211,6 +215,8 @@
   <div class="sr" id="endLive" aria-live="polite"></div>
   <!-- FS1 (criterion 6): entering full screen is read out here -->
   <div class="sr" id="fullLive" aria-live="polite"></div>
+  <!-- FS2 (FS-D17): the 3D board's gesture line is read out here, once, when it shows -->
+  <div class="sr" id="view3dLive" aria-live="polite"></div>
   <!-- F3b (A-D14): the page's bottom padding while the ad banner is on screen (the banner itself is a native strip, not in the page) -->
   <div class="adpad" id="adPad" aria-hidden="true" hidden></div>
 </div>

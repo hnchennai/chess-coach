@@ -491,7 +491,7 @@
     $('youSwatch').style.background = u === 'w' ? '#FBF8F1' : '#1E1915';
     $('oppSwatch').style.background = u === 'w' ? '#1E1915' : '#FBF8F1';
     $('thinking').hidden = !st.busy;
-    $('oppLevel').classList.toggle('thk', !!st.busy); /* FS1: on a narrow phone the level tag makes room for "thinking" (CSS, up to 400px) */
+    rvDraw(); /* FS2: Reset view follows the board; with it the level tag's room for "thinking" (FS1) and for the icon */
     var hint = $('hintBtn'), canHint = st.mode === 'play' || st.mode === 'puzzle' || st.mode === 'drill' || st.mode === 'book';
     hint.hidden = !canHint; hint.disabled = !interactive(); renderHint();
     hint.textContent = st.hintLvl >= 3 ? 'Hint shown' : 'Hint ' + (st.hintLvl + 1) + ' of 3';
@@ -512,6 +512,7 @@
     if (st.mode === 'lesson') { $('navFirst').hidden = $('navLast').hidden = true; $('navPrev').disabled = st.ls.i === 0; $('navNext').textContent = st.ls.i === st.ls.unit.lesson.length - 1 ? 'Finish ✓' : 'Next ›'; $('navPos').textContent = (st.ls.i + 1) + ' / ' + st.ls.unit.lesson.length; }
     else { $('navFirst').hidden = $('navLast').hidden = false; $('navPrev').disabled = false; $('navNext').textContent = 'Next ›'; }
     if (st.fs || $('coachStrip').classList.contains('more')) fsFade(); /* FS1 fix 6: after the rows above are set, so the bubble's room is final */
+    hint3d(); /* FS2 (FS-D17): the gesture line, the first time a 3D board is on screen */
   }
   /* F-D28: Hint is the filled (main) button only while a game, puzzle or drill is in progress on its own tab. On Home, and
      when an end card or a decided lesson goal holds the screen's main button, it is a plain button. */
@@ -564,12 +565,76 @@
     var btn = $('v3dBtn'); btn.setAttribute('aria-pressed', String(v)); btn.textContent = v ? '2D view' : '3D view';
     $('board').classList.toggle('is3d', v);
     if (!v) { Board3D.disable(); if (b3host) b3host.hidden = true; render(); return; }
-    if (!b3host) { b3host = document.createElement('div'); b3host.className = 'b3d'; $('board').appendChild(b3host); }
+    if (!b3host) { b3host = document.createElement('div'); b3host.className = 'b3d'; $('board').appendChild(b3host); view3dParts(); }
     b3host.hidden = false; b3host.classList.add('loading');
-    /* onLost (G2a): the WebGL context was lost and did not come back: the flat board takes over, the saved choice stays */
-    Board3D.enable(b3host, { onTap: function (s) { press(s); }, onLost: function () { if (st.v3d) set3d(false, true); } }).then(function () { b3host.classList.remove('loading'); render(); })
+    fit3d(); /* FS2 (FS-D14): the picture is told which camera fit it is in before its first frame */
+    /* onLost (G2a): the WebGL context was lost and did not come back: the flat board takes over, the saved choice stays.
+       onView (FS2): the player turned or zoomed the board, or it is back at its start. onTurn: every step of a turn or zoom
+       the player makes: the gesture line goes with the first one made while it is up (FS-D25) */
+    Board3D.enable(b3host, { onTap: function (s) { press(s); }, onLost: function () { if (st.v3d) set3d(false, true); }, onView: view3d, onTurn: function () { if (hintOn) hintGone(true); } }).then(function () { b3host.classList.remove('loading'); render(); })
       .catch(function (e) { b3host.classList.remove('loading'); set3d(false, true); btn.textContent = '3D unavailable'; btn.title = e && e.message ? e.message : 'Could not start the 3D board.'; });
     render();
+  }
+  /* ---------- FS2: 3D COMFORT (docs/specs/full-screen-board.product.md, FS-D14 to FS-D18, FS-D25 to FS-D29).
+     - Reset view (FS-D15, fix round 1): an icon button on the left of the 2D or 3D switch (#resetView, body.html), in the line
+       above the board and in the full screen top line (the same row), so the switch and Full screen never move for it. Never on the picture: no corner of it is free of squares at
+       every size. Shown only while the 3D board is on and the player's own turn or zoom is on. It puts the camera back to
+       the start of the fit it is in, then hides. Pressed from the keyboard it stays where it is, spent (aria-disabled,
+       dimmed), until the focus leaves it: the focus never jumps to a button where a second or a held Enter would do
+       something else. While it shows, the level tag makes room for it on a narrow phone, as it does for "thinking".
+     - The gesture line (FS-D17, FS-D25): one line on the picture, the first time a 3D board is on screen on this device. It
+       takes no taps. Its 5 seconds start when the board has drawn a frame with the line up. It goes with the first turn or
+       zoom made while it is up, or when the 5 seconds are over, and K3DHINT (on the device only, never in the profile) then keeps it away for
+       good. A board that leaves the screen, is covered (a sheet, the level check, a note) or goes to the background before
+       that has not shown it yet: it is taken down unsaved and shows again when the board is back.
+     The camera fit (FS-D14) is told to the 3D board here (fit3d); tap slop (FS-D16) and reduce motion (FS-D18) are in board3d.js. ---------- */
+  var K3DHINT = 'suresh-chess-coach.hint3d', hintT = 0, hintN = 0, hintOn = false, hintOver = lsGet(K3DHINT) === true, hintSaid = false, b3hint = null, rvTurned = false, rvKept = false;
+  /* All of FS2's words, in one place */
+  var V3D_COPY = { reset: 'Reset view', hint: 'Drag to turn. Pinch to zoom.' };
+  function view3dParts() {
+    b3hint = document.createElement('div'); b3hint.className = 'b3dhint'; b3hint.id = 'hint3d'; b3hint.setAttribute('aria-hidden', 'true'); b3hint.hidden = true; /* read out by #view3dLive */
+    b3host.appendChild(b3hint);
+  }
+  function fit3d() { if (window.Board3D && Board3D.setFit) Board3D.setFit(document.documentElement.dataset.fs === '1' ? 'full' : 'normal'); }
+  /* The 3D board says the player's turn or zoom is on (true) or the view is back at its start (false) */
+  function view3d(turned) {
+    rvTurned = !!turned;
+    rvDraw();
+  }
+  /* Reset view follows the 3D board (called by render() too). rvKept: it was pressed from the keyboard and still has the
+     focus: it stays, spent, until the focus leaves it. */
+  function rvDraw() {
+    var b = $('resetView'), live = !!(st.v3d && rvTurned && b3host && !b3host.hidden && !b3host.classList.contains('loading'));
+    if (live || !st.v3d || document.activeElement !== b) rvKept = false;
+    b.hidden = !(live || rvKept);
+    if (rvKept) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled');
+    /* FS1: on a narrow phone the level tag makes room for "thinking" (CSS .thk); FS2: and for the Reset view icon */
+    $('oppLevel').classList.toggle('thk', !!st.busy || !b.hidden);
+  }
+  function rvPress(e) {
+    var b = $('resetView'); if (b.getAttribute('aria-disabled') === 'true' || !window.Board3D) return;
+    rvKept = e.detail === 0 && document.activeElement === b; /* a click from the keyboard has no pointer behind it */
+    Board3D.resetView(); rvDraw();
+  }
+  /* The gesture line follows what is on screen. Called at the end of every render() and wherever a sheet, the level check or
+     a note opens or closes (adSync), and when the page goes to the background or comes back. Nothing to do, and nothing
+     read from the layout, once the line is over for good. */
+  function hint3d() {
+    if (!b3hint || hintOver) return;
+    var up = !!(st.v3d && window.Board3D && Board3D.isOn() && !b3host.hidden && !b3host.classList.contains('loading') && !document.hidden && !fsCovered() && b3host.getClientRects().length);
+    if (up && !hintOn) {
+      hintOn = true; b3hint.textContent = V3D_COPY.hint; b3hint.hidden = false;
+      var live = $('view3dLive'), n = ++hintN; live.textContent = '';
+      /* read out politely, once per page load: the line may come back a few times (a sheet opened and closed), its words are not said again */
+      if (!hintSaid) setTimeout(function () { if (hintOn && n === hintN && !hintSaid) { hintSaid = true; live.textContent = V3D_COPY.hint; } }, 60);
+      /* the 5 seconds start when the board has been drawn with the line on it (a slow phone takes a while to get there) */
+      Board3D.drawn(function () { if (hintOn && n === hintN && !hintT) hintT = setTimeout(function () { hintGone(true); }, 5000); });
+    } else if (!up && hintOn) hintGone(false);
+  }
+  function hintGone(seen) {
+    clearTimeout(hintT); hintT = 0; hintN++;
+    if (hintOn) { hintOn = false; b3hint.hidden = true; b3hint.textContent = ''; $('view3dLive').textContent = ''; }
+    if (seen && !hintOver) { hintOver = true; lsSet(K3DHINT, true); }
   }
   function renderArrows() {
     var svg = $('arrow'), html = '';
@@ -904,6 +969,7 @@
     if (on !== was) {
       if (on) { fsY = window.scrollY || 0; de.dataset.fs = '1'; } else delete de.dataset.fs;
       var strip = $('coachStrip'); strip._away = null; strip.classList.remove('away'); /* the current message shows */
+      fit3d(); /* FS2 (FS-D14): full screen has its own camera fit; the normal box gets today's back */
       if (st.v3d && window.Board3D && Board3D.isOn()) Board3D.resize(); /* criterion 8: resized, never rebuilt */
       if (!on && boardShown()) window.scrollTo(0, fsY); /* the page is where it was */
       fsMoved(on);
@@ -1280,6 +1346,7 @@
     adPad();
   }
   function adSync() {
+    hint3d(); /* FS2 (FS-D25): the same moments matter to the 3D gesture line: a sheet, the level check or a note over the board */
     if (!AD || !booted || ad.state === 'off') return;
     var f = adFacts(), now = adNow(), ok = ADS.mayShow(f);
     if (!f.overlay) ad.facts = f; /* the last facts with no sheet open, for the test state line */
@@ -3191,6 +3258,13 @@
     if (st.pv && !(e.target.closest && e.target.closest('#board'))) endPreview();
   }, true);
   $('v3dBtn').addEventListener('click', function () { set3d(!st.v3d); });
+  /* FS2 (FS-D15): Reset view, the icon beside the switch. Its spoken label and tooltip are its words. */
+  (function (b) {
+    b.setAttribute('aria-label', V3D_COPY.reset); b.title = V3D_COPY.reset;
+    b.addEventListener('click', rvPress);
+    b.addEventListener('blur', function () { if (rvKept) { rvKept = false; rvDraw(); } });
+  })($('resetView'));
+  document.addEventListener('visibilitychange', hint3d); /* FS2 (FS-D25): a page in the background has not shown the gesture line */
   /* FS1 (FS-D11): a tap on the bubble hides it (a move chip in it still shows its move: that click never gets here) */
   /* Fix 13: Rani's picture stays and is a button: it shows the message again, or hides it (keyboard and screen reader too). */
   $('coachStrip').addEventListener('click', function (e) {

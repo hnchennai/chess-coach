@@ -21,6 +21,7 @@
   function clone(x) { return x == null ? x : JSON.parse(JSON.stringify(x)); }
   function isObj(x) { return !!x && typeof x === 'object' && !Array.isArray(x); }
   function hasTags(p) { return isObj(p) && typeof p.pieceTags === 'boolean'; }
+  function hasBool(p, k) { return isObj(p) && typeof p[k] === 'boolean'; }
   function hasProgress(p) {
     if ((p.games || []).length || (p.reviewed || []).length || (p.rn || 0) > 0) return true;
     if (isObj(p.puz) && Object.keys(p.puz).length) return true;
@@ -62,7 +63,7 @@
 
   function blank() {
     return { v: V, games: [], puz: {}, rating: 800, rn: 0, course: {}, days: {}, reviewed: [], t: 0, theme: null,
-      level: null, levelT: 0, placed: null, start: null, showAll: false, unlockAll: false, provisional: false, pgsDeclined: false, levelOfferT: 0, pieceTags: true, daily: blankDaily() };
+      level: null, levelT: 0, placed: null, start: null, showAll: false, unlockAll: false, provisional: false, pgsDeclined: false, levelOfferT: 0, pieceTags: true, sound: true, buzz: true, daily: blankDaily() };
   }
   /* Daily puzzle (D1): today's pick and its result, and how many daily puzzles were finished. d: the local day ('2026-11-25',
      as prof.days keys), id: the puzzle, r: null | 'solved' | 'missed', n: finished count (at least; merge keeps the larger). */
@@ -92,6 +93,7 @@
     o.levelT = +o.levelT || 0; o.levelOfferT = +o.levelOfferT || 0;
     o.daily = normDaily(o.daily); /* D1 (AC10): a save from before the daily puzzle, or a broken record, reads as none yet */
     o.pieceTags = o.pieceTags !== false; /* G1 (G-D15): a save from before the setting, or a broken value, reads as on */
+    o.sound = o.sound !== false; o.buzz = o.buzz !== false; /* U3 (criterion 1): Sounds and Vibration, on unless turned off */
     if (!LEVELS[o.level]) o.level = null;
     if ((+p.v || 0) < V && !o.level && hasProgress(o)) {
       o.level = levelFromRating(o.rating); o.levelT = 0; o.placed = 'derived'; o.start = 'rules'; o.unlockAll = true; o.provisional = false;
@@ -193,6 +195,8 @@
     if (!o.theme && b.theme) o.theme = b.theme;
     /* G1 (G-D15): newest for settings. A copy that never had the setting (an older app) does not undo a choice. */
     if (hasTags(cloud) && (bNewer || !hasTags(local))) o.pieceTags = b.pieceTags; else o.pieceTags = a.pieceTags;
+    /* U3 (criterion 1): Sounds and Vibration, each the same way */
+    ['sound', 'buzz'].forEach(function (k) { o[k] = hasBool(cloud, k) && (bNewer || !hasBool(local, k)) ? b[k] : a[k]; });
     var takeCloud = false;
     if (b.level) {
       if (!a.level) takeCloud = true;

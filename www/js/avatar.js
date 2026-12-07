@@ -17,8 +17,8 @@ var Avatar = (function () {
     else eyes = '<circle cx="37" cy="46" r="4.2" fill="#fff"/><circle cx="63" cy="46" r="4.2" fill="#fff"/><circle cx="37.6" cy="46.6" r="2.4" fill="#1d2622"/><circle cx="63.6" cy="46.6" r="2.4" fill="#1d2622"/>';
     return '<svg class="gaja" viewBox="0 0 100 100" width="' + s + '" height="' + s + '" role="img" aria-label="Coach Gaja looking ' + (mood || 'calm') + '">' +
       '<circle cx="50" cy="52" r="47" fill="var(--av-bg)"/>' +
-      '<path d="M18 30 C2 34 2 66 20 70 C26 60 26 40 18 30 z" fill="#9aa7b4"/><path d="M82 30 C98 34 98 66 80 70 C74 60 74 40 82 30 z" fill="#9aa7b4"/>' +
-      '<path d="M18 33 C8 38 9 62 20 66" fill="none" stroke="#d9a7ae" stroke-width="4" opacity=".7"/><path d="M82 33 C92 38 91 62 80 66" fill="none" stroke="#d9a7ae" stroke-width="4" opacity=".7"/>' +
+      '<g class="ear el"><path d="M18 30 C2 34 2 66 20 70 C26 60 26 40 18 30 z" fill="#9aa7b4"/><path d="M18 33 C8 38 9 62 20 66" fill="none" stroke="#d9a7ae" stroke-width="4" opacity=".7"/></g>' +
+      '<g class="ear er"><path d="M82 30 C98 34 98 66 80 70 C74 60 74 40 82 30 z" fill="#9aa7b4"/><path d="M82 33 C92 38 91 62 80 66" fill="none" stroke="#d9a7ae" stroke-width="4" opacity=".7"/></g>' + /* U3: the ears flap in his cheer */
       '<ellipse cx="50" cy="50" rx="30" ry="28" fill="#aeb9c4"/>' +
       '<path d="M44 58 C42 74 46 86 56 90 C60 91 62 88 59 86 C52 82 52 72 56 60 z" fill="#aeb9c4"/>' +
       '<path d="M40 70 q-6 2 -9 8 M60 70 q6 2 9 8" stroke="#f5efe2" stroke-width="4" stroke-linecap="round" fill="none"/>' +

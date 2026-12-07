@@ -94,6 +94,12 @@ header p { margin: 0; color: var(--muted); }
 .pc.w { color: #FBF8F1; text-shadow: 0 0 1px #1a1410, .9px .9px 0 #1a1410, -.9px -.9px 0 #1a1410, .9px -.9px 0 #1a1410, -.9px .9px 0 #1a1410, 0 2px 3px rgba(0,0,0,.35); }
 .pc.b { color: #1E1915; text-shadow: 0 0 1px #000, 0 1px 0 rgba(255,255,255,.18), 0 2px 3px rgba(0,0,0,.3); }
 .pc.drag { opacity: .25; }
+/* U3 (criterion 6): the piece a move takes stays under the sliding piece until it lands (delight.js), out of the square's flow */
+.pcgone { position: absolute; left: 50%; top: 50%; translate: -50% -50%; z-index: 0; font-family: var(--f-piece); font-size: 10.4cqw; line-height: 1; pointer-events: none; }
+.pcgone.w { color: #FBF8F1; text-shadow: 0 0 1px #1a1410, .9px .9px 0 #1a1410, -.9px -.9px 0 #1a1410, .9px -.9px 0 #1a1410, -.9px .9px 0 #1a1410; }
+.pcgone.b { color: #1E1915; }
+.pcgone.themed { width: 94%; height: 94%; display: block; }
+.pcgone.themed svg { width: 100%; height: 100%; display: block; }
 .coord { position: absolute; font-family: var(--f-mono); font-weight: 500; font-size: 2.1cqw; line-height: 1; pointer-events: none; }
 .coord.r { top: 4%; left: 5%; } .coord.f { bottom: 4%; right: 6%; }
 .sq.l .coord { color: var(--coord-light); } .sq.d .coord { color: var(--coord-dark); }
@@ -739,6 +745,22 @@ header h1 { margin-right: auto; } /* the gear stays right when the engine pill i
 .privset { margin-top: 12px; padding-block: 4px; }
 /* D2: the daily puzzle reminder in Settings (Android only), and Rani's offer on the daily puzzle's end card */
 .remindset { margin-top: 12px; }
+.soundset { margin-top: 12px; }
+.soundset .switchrow { border-top: 0; margin: 0; padding: 0; min-height: 44px; }
+.soundset .switchrow + .switchrow { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 8px; min-height: 52px; }
+/* U3 (U3-D4): Rani's cheer. Gold stars burst around the board's frame for about 0.6 s (delight.js places them outside the
+   squares, with room for their largest size: scale 1.1, turned 24 degrees at most, within Delight.REACH); they never take a tap. Rani (or Coach Gaja) jumps in the bubble; Gaja flaps his ears as he claps. Transform and
+   opacity only (DESIGN.md 8); nothing under reduce motion (delight.js does not start them). */
+.cheerfx { position: fixed; inset: 0; z-index: 60; pointer-events: none; overflow: hidden; }
+.cheerfx .star { position: absolute; display: block; pointer-events: none; opacity: 0; animation: starPop .6s ease-out both; }
+.cheerfx .star svg { width: 100%; height: 100%; display: block; }
+@keyframes starPop { 0% { opacity: 0; transform: scale(.2); } 30% { opacity: 1; transform: scale(1.1) rotate(12deg); } 70% { opacity: 1; transform: translate(calc(var(--dx) * .6), calc(var(--dy) * .6)) scale(.95) rotate(24deg); } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(.5) rotate(36deg); } }
+#coachStrip.cheer > canvas.q3d, #coachStrip.cheer > svg.gaja, #coachStrip.cheer .ranib > canvas, #coachStrip.cheer .ranib > svg { animation: raniJump .6s ease-out; }
+@keyframes raniJump { 0% { transform: none; } 25% { transform: translateY(-9px) scale(1.06); } 50% { transform: none; } 70% { transform: translateY(-5px); } 100% { transform: none; } }
+#coachStrip.cheer svg.gaja .ear { transform-box: fill-box; animation: earClap .2s ease-in-out 3; }
+#coachStrip.cheer svg.gaja .ear.el { transform-origin: right center; } #coachStrip.cheer svg.gaja .ear.er { transform-origin: left center; }
+@keyframes earClap { 50% { transform: scaleX(.6); } }
+@media (prefers-reduced-motion: reduce) { .cheerfx { display: none; } #coachStrip.cheer > *, #coachStrip.cheer .ranib > *, #coachStrip.cheer svg.gaja .ear { animation: none; } }
 .remindset .switchrow { border-top: 0; margin: 0; padding: 0; min-height: 44px; }
 .rm-time { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
 .rm-time label { font-size: 15px; font-weight: 600; }

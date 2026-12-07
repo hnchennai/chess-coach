@@ -103,7 +103,10 @@ var Coach3D = (function () {
     shocked: { arms: [[0, -1.25], [0, 1.25]], brow: [0.07, 0.15, 0], mouth: 'o', cheeks: 0, tilt: 0 }
   };
   function lerp(a, b, t) { return a + (b - a) * t; }
-  function pose(mood, t, age) {
+  /* U3 (U3-D4): the cheer. For 0.6 s after Coach3D.cheer() Rani jumps and claps (hands together in front, three claps) in
+     every picture of her on screen, whatever her mood. Never under reduced motion (Delight does not call it then). */
+  var CHEER = 0.6, cheerAt = -9;
+  function pose(mood, t, age, ch) {
     var P = POSE[mood] || POSE.neutral, intro = Math.min(1, age / 0.45), e = intro * intro * (3 - 2 * intro);
     var root = Q.root, bob = Math.sin(t * 1.7) * 0.018;
     root.position.y = bob; root.rotation.set(0, Math.sin(t * 0.55) * 0.22, 0); root.scale.setScalar(1);
@@ -115,9 +118,12 @@ var Coach3D = (function () {
       if (mood === 'worried') root.rotation.y += Math.sin(k * Math.PI * 6) * 0.12 * (1 - k);
     }
     Q.head.rotation.set(0, 0, P.tilt * e + (mood === 'think' ? Math.sin(t * 1.2) * 0.03 : 0));
+    var clap = ch >= 0 && ch < CHEER;
+    if (clap) root.position.y += Math.sin(Math.PI * ch / CHEER) * 0.16; /* the jump */
     Q.arms.forEach(function (a, i) {
       var tg = P.arms[i], rx = tg[0], rz = tg[1];
       if (P.wave && i === 1) rz += Math.sin(t * 9) * 0.3;
+      if (clap) { var open = 0.5 + 0.5 * Math.cos(ch / CHEER * Math.PI * 6); a.rotation.x = -1.35; a.rotation.z = (i ? -1 : 1) * (0.2 + 0.45 * open); return; } /* arms forward, hands meet three times */
       a.rotation.x = lerp(0, rx, e); a.rotation.z = lerp(i ? 0.22 : -0.22, rz, e);
     });
     Q.brows.forEach(function (b, i) {
@@ -145,7 +151,7 @@ var Coach3D = (function () {
       var s = st ? st.get(c) : c.__q; if (!s) { s = { born: t }; if (st) st.set(c, s); else c.__q = s; }
       /* F6: under reduced motion each canvas is drawn once per mood and size (a new mood or size is a new canvas), then left still */
       var sk = c.dataset.mood + '|' + c.dataset.size;
-      if (still()) { if (s.still === sk) continue; s.still = sk; pose(c.dataset.mood, 1, 9); } else { s.still = null; pose(c.dataset.mood, t + i * 0.37, t - s.born); }
+      if (still()) { if (s.still === sk) continue; s.still = sk; pose(c.dataset.mood, 1, 9, -1); } else { s.still = null; pose(c.dataset.mood, t + i * 0.37, t - s.born, t - cheerAt); }
       R.render(scene, cam);
       var x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); x.drawImage(R.domElement, 0, 0, c.width, c.height);
     }
@@ -179,5 +185,6 @@ var Coach3D = (function () {
     if (choice === 'rani') { failed = false; init(); start(); }
   }
   setTimeout(init, 0);
-  return { set: set, get: function () { return choice; }, isReady: function () { return ready; } };
+  function cheer() { if (still()) return; cheerAt = performance.now() / 1000; start(); }
+  return { set: set, get: function () { return choice; }, isReady: function () { return ready; }, cheer: cheer };
 })();

@@ -42,7 +42,6 @@
           <svg class="arrow" id="arrow" viewBox="0 0 8 8" aria-hidden="true"></svg>
         </div>
       </div>
-      <div class="coachstrip" id="coachStrip" aria-live="polite"></div>
       <div class="player pbot">
         <!-- G1 (G-D14): the name line for a tapped themed piece. It lies over this row, so nothing under the board moves.
              FS1 (FS-D11): in full screen it shows in the bubble's place. -->
@@ -57,7 +56,8 @@
         <button class="btn" id="undoBtn" type="button">Take back</button>
         <button class="btn" id="reviewBtn" type="button">Review</button>
         <button class="btn" id="flipBtn" type="button">Flip</button>
-        <!-- FS1 (FS-D10): in full screen the set's card is hidden, so its Next and Try again show in this row (the same actions) -->
+        <!-- FS1 (FS-D10), U2 (U2-D1): the set's Next and Try again (the same actions) show in this row in full screen, where the
+             set's card is hidden, and on phones, where the card is under the fold and has none of its own (U2-D2) -->
         <button class="btn" id="fullRetry" type="button" data-act="retry" hidden>Try again</button>
         <button class="btn primary" id="fullNext" type="button" data-act="next" hidden>Next ›</button>
       </div>
@@ -74,6 +74,14 @@
         <button class="btn big safe" id="qSafe" type="button">Safe</button>
         <button class="btn big danger" id="qBlunder" type="button">Blunder</button>
       </div>
+      <!-- U2 (U2-D3): Rani's bubble on phones, under the button rows, so the buttons never move when her words change. It is
+           here in the page too, so reading and Tab order follow the screen. While full screen is open it stands before the
+           "You" line again, where FS1's layout and order have it (app.js placeStrip). -->
+      <!-- U2-D11 (fix round 1): on a phone, when part of Rani's message is below the screen, this arrow at the screen's bottom
+           edge brings her words into view (app.js stripCue; its spoken label is set there). Here in the page, after the rows
+           and before her words, so Tab reaches it there. -->
+      <button class="stripcue" id="stripCue" type="button" hidden><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9 L12 15 L18 9"/></svg></button>
+      <div class="coachstrip" id="coachStrip" aria-live="polite"></div>
       <!-- F1: the last move of a finished game's review. Under the Prev and Next controls, so they never move. -->
       <div class="card endcard" id="reviewEnd" hidden></div>
       <p class="sync" id="sync" role="status">Connecting to your account…</p>

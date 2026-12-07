@@ -136,12 +136,15 @@ async function finishLesson(page) {
   for (let i = 0; i < 12 && (await st(page, 'mode')) === 'lesson'; i++) await page.locator('#navNext').click();
   assert.notEqual(await st(page, 'mode'), 'lesson');
 }
+// U2 (U2-D1, U2-D2): on phones a set's Next is in the button row under the board (#fullNext, the same action); the set's
+// card keeps its own only on wide screens.
+const nextBtn = (page) => { const v = page.viewportSize(); return page.locator(v.width <= 860 || v.height < 500 ? '#fullNext' : '#sessionCard [data-act="next"]'); };
 // Jumps a running set to its last item with a score so far; the test then plays the last item for real.
 const jump = (page, right) => page.evaluate((r) => { const s = window.__coach.st.ses; s.i = s.count - 1; s.right = r; s.wrong = s.count - 1 - r; }, right);
 // Plays the last item of a puzzle set and taps Next: the set ends.
 async function lastPuzzle(page) {
   await solvePuzzle(page);
-  await page.locator('#sessionCard [data-act="next"]').click();
+  await nextBtn(page).click();
   await page.waitForFunction(() => window.__coach.st.ses && window.__coach.st.ses.finished);
 }
 // Answers the Safe or blunder? item on the board (right or wrong on purpose) and taps Next.
@@ -149,7 +152,7 @@ async function lastQuiz(page, right) {
   await page.waitForFunction(() => window.__coach.st.mode === 'quiz' && window.__coach.st.qz && !window.__coach.st.qz.answered);
   const isBlunder = await page.evaluate(() => window.__coach.st.qz.it.blunder);
   await page.locator(isBlunder === right ? '#qBlunder' : '#qSafe').click();
-  await page.locator('#sessionCard [data-act="next"]').click();
+  await nextBtn(page).click();
   await page.waitForFunction(() => window.__coach.st.ses && window.__coach.st.ses.finished);
 }
 // What an end card says: the words (textContent, before any CSS text-transform), its one main button and its small buttons.
@@ -1306,7 +1309,7 @@ const cases = [
     await jump(page, 4);
     await page.waitForFunction(() => window.__coach.st.mode === 'quiz' && window.__coach.st.qz && !window.__coach.st.qz.answered);
     await page.locator('#qSafe').focus(); await page.keyboard.press('Enter');
-    await page.locator('#sessionCard [data-act="next"]').focus(); await page.keyboard.press('Enter');
+    await nextBtn(page).focus(); await page.keyboard.press('Enter');
     await page.waitForFunction(() => window.__coach.st.ses && window.__coach.st.ses.finished);
     a = await active(page);
     assert.ok(/ec-title/.test(a.cls) && a.text === 'Almost there', 'focus is on the end card’s heading: ' + JSON.stringify(a));

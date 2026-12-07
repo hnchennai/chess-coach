@@ -72,7 +72,7 @@ async function sameAsClose(vp, p, o, setup) {
 const startSet = async (page) => {
   await goTab(page, 'train'); await page.locator('#ratedBtn').click();
   await solvePuzzle(page);
-  await page.locator('#sessionCard [data-act="next"]').click();
+  await G.nextBtn(page).click();
   await page.waitForFunction(() => { const c = window.__coach.st; return c.ses && c.ses.i === 1 && c.pz && !c.pz.done && !c.pz.wait && !c.busy; }, null, { timeout: 20000 });
 };
 const openGame = async (page) => { await goTab(page, 'play'); await page.locator('#resumePlay .rs-go').click(); await idle(page); };

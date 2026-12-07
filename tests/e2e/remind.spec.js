@@ -106,7 +106,7 @@ async function solveDaily(page, wrong) {
   } else await solvePuzzle(page);
 }
 async function toEnd(page) {
-  await page.locator('#sessionCard [data-act="next"]').click();
+  await G.nextBtn(page).click();
   await page.waitForFunction(() => window.__coach.st.ses && window.__coach.st.ses.finished);
 }
 // Rani's offer on the end card, as the player sees it (null when it is not there).
@@ -198,7 +198,7 @@ const cases = [
     await page.waitForFunction(() => window.__coach.st.ses && window.__coach.st.pz);
     for (let i = 0; i < 10; i++) {
       await solvePuzzle(page);
-      await page.locator('#sessionCard [data-act="next"]').click();
+      await G.nextBtn(page).click();
       await page.waitForFunction((k) => { const s = window.__coach.st.ses; return s.finished || s.i > k; }, i);
       if (await page.evaluate(() => window.__coach.st.ses.finished)) break;
     }

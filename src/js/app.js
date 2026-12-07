@@ -367,7 +367,7 @@
       else if (bm.flags.indexOf('k') > -1 || bm.flags.indexOf('q') > -1) theme = { key: 'castle', idea: 'Get your <b>king safe</b>. Castling is a strong idea right now.' };
       else if ((bm.piece === 'n' || bm.piece === 'b') && bm.from[1] === (color === 'w' ? '1' : '8')) theme = { key: 'develop', idea: 'Bring <b>another piece</b> into the game. Which knight or bishop is still at home?' };
     }
-    return { lines: lines, best: bm ? { from: bm.from, to: bm.to, san: bm.san, why: describe(bm, 'your') } : null, score: best ? best.score : 0,
+    return { lines: lines, best: bm ? hintMove(bm) : null, score: best ? best.score : 0,
       checks: checks, caps: caps, dangers: dangers, threat: th, theme: theme, plan: planFor(g, color) };
   }
   function planFor(g, color) {
@@ -1669,13 +1669,17 @@
   function goalDone(gl) { gl.status = 'done'; markUnit(gl.unit, 'apply'); }
 
   /* ---------- hints ---------- */
+  /* U0: the move a hint shows (a game, a puzzle, an opening drill, an endgame drill). Hint 3 puts it in a move chip (mvc), which needs
+     the piece and the colour: without them the chip's icon was the word "undefined" and its label said White for both sides.
+     captured and promotion make the chip read as every other chip: "\u00D7b1+" and "takes on" for a capture, "=Q" for a promotion. */
+  function hintMove(m) { return { from: m.from, to: m.to, san: m.san, piece: m.piece, color: m.color, captured: m.captured, promotion: m.promotion, why: describe(m, 'your') }; }
   function hint() {
     if (!interactive() || st.mode === 'friend') return; /* FC4, criterion 6: no hints in a friend game */
     var g = viewGame();
     var getBest = st.mode === 'play' && st.think && st.think.best ? Promise.resolve(st.think)
       : st.mode === 'puzzle' ? Promise.resolve(puzzleHintData())
       : st.mode === 'book' ? Promise.resolve(bookHintData())
-      : Brain.analyse(g.fen(), { depth: 14, multipv: 1, fbDepth: 4 }).then(function (a) { var m = a[0] && findMove(g, a[0].uci); return m ? { best: { from: m.from, to: m.to, san: m.san, why: describe(m, 'your') }, theme: { idea: 'Find the strongest move. Start with checks and captures.' } } : null; });
+      : Brain.analyse(g.fen(), { depth: 14, multipv: 1, fbDepth: 4 }).then(function (a) { var m = a[0] && findMove(g, a[0].uci); return m ? { best: hintMove(m), theme: { idea: 'Find the strongest move. Start with checks and captures.' } } : null; });
     var tok = boardId, game = st.mode === 'play';
     st.busy = true; render();
     getBest.then(function (t) {
@@ -2175,7 +2179,7 @@
       render();
     }, 500);
   }
-  function bookHintData() { var B = st.bk, g = new Chess(B.g.fen()), m = g.move(B.line.moves[B.ply]); return m ? { best: { from: m.from, to: m.to, san: m.san, why: describe(m, 'your') }, theme: { idea: 'Think about the plan of this opening: ' + (B.side === 'w' ? 'center, develop, castle.' : 'match the center, develop, castle.') } } : null; }
+  function bookHintData() { var B = st.bk, g = new Chess(B.g.fen()), m = g.move(B.line.moves[B.ply]); return m ? { best: hintMove(m), theme: { idea: 'Think about the plan of this opening: ' + (B.side === 'w' ? 'center, develop, castle.' : 'match the center, develop, castle.') } } : null; }
   function bookDone() {
     var B = st.bk, s = st.ses; B.done = true;
     if (!s.cnt) { s.cnt = true; s.ok = B.mistakes === 0; if (B.mistakes === 0) s.right++; else s.wrong++; }
@@ -2186,7 +2190,7 @@
     var P = st.pz, m = findMove(P.g, P.p.sol[P.step]);
     if (!m) return null;
     var t = P.p.themes, idea = t.indexOf('mateIn1') > -1 ? 'Check every check. One of them is mate.' : t.indexOf('fork') > -1 ? 'Look for a move that attacks two things.' : t.indexOf('pin') > -1 || t.indexOf('skewer') > -1 ? 'Two of their pieces are on one line.' : t.indexOf('discovered') > -1 || t.indexOf('discoveredCheck') > -1 ? 'Move a piece out of the way of another.' : t.indexOf('hanging') > -1 ? 'Something is undefended.' : 'Forcing moves first: checks, captures, threats.';
-    return { best: { from: m.from, to: m.to, san: m.san, why: describe(m, 'your') }, theme: { idea: idea } };
+    return { best: hintMove(m), theme: { idea: idea } };
   }
 
   /* ---------- lesson player ---------- */

@@ -91,7 +91,7 @@
       w: { k: ['gungnir', 'Odin'], q: ['necklace', 'Freyja'], r: ['longship', 'Longship'], b: ['hammer', 'Thor'], n: ['sleipnir', 'Sleipnir'], p: ['axeshield', 'Viking'] },
       b: { k: ['firesword', 'Surtr'], q: ['helface', 'Hel'], r: ['icefort', 'Utgard'], b: ['serpent', 'Loki'], n: ['wolf', 'Fenrir'], p: ['snowflake', 'Frost giant'] },
       pw: ['#eef6ff', '#a9c6e3', '#f2f7fb', '#58708a', '#1d2b3a', '#d0a24a'], pb: ['#1d2a33', '#0a1116', '#c9f1ff', '#2c7f9e', '#e8fbff', '#5fd0f5'] },
-    royal: { name: 'Royal Ivory', note: 'A traditional Indian army in carved ivory style: raja, elephants, horses and camels. Full 3D figures in 3D view.', group: 'Indian history',
+    royal: { name: 'Royal Ivory', note: 'A traditional Indian army in carved ivory style: raja, elephants, horses and camels. Full 3D characters in 3D view.', group: 'Indian history',
       w: { k: ['chhatra', 'Raja'], q: ['lotus', 'Rani'], r: ['elephant', 'War elephant'], b: ['camel', 'Camel rider'], n: ['horse', 'Horse rider'], p: ['shieldround', 'Sipahi'] },
       b: { k: ['chhatra', 'Raja (red army)'], q: ['lotus', 'Rani (red army)'], r: ['elephant', 'War elephant (red army)'], b: ['camel', 'Camel rider (red army)'], n: ['horse', 'Horse rider (red army)'], p: ['shieldround', 'Sipahi (red army)'] },
       pw: ['#fff8e8', '#eadbb6', '#fff1cc', '#a8781f', '#6a1d16', '#b5302c'], pb: ['#c4574a', '#7d1f18', '#ffe4ad', '#a8781f', '#fff3dc', '#e9c46a'] },

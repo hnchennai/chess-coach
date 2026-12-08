@@ -315,7 +315,7 @@ var Board3D = (function () {
     var pedM = mat('ped' + color, function () { return std(w ? '#efe3c8' : '#2b211b', 0.4, 0.05); }), trimM = mat('pedtrim', function () { return std('#d9ab48', 0.28, 0.9); });
     function add(geo, m) { var me = new T.Mesh(geo, m); me.castShadow = true; me.receiveShadow = true; g.add(me); }
     add(G.ped, pedM); add(G.trim, trimM); g.children[0].userData.base = g.children[1].userData.base = true;
-    G.parts.forEach(function (pt) { add(pt.geo, mat('fig' + pt.key + pt.color + pt.rough, function () { return std(pt.color, pt.rough, pt.metal); })); });
+    G.parts.forEach(function (pt) { add(pt.geo, mat('fig' + pt.key + pt.color + pt.rough + '|' + pt.metal, function () { return std(pt.color, pt.rough, pt.metal); })); });
     var pl = new T.Mesh(plaqueGeo || (plaqueGeo = new T.CircleGeometry(0.075, 24)), plaqueMat(set, color, type)); pl.scale.setScalar(0.85); pl.userData.plaque = true; pl.position.set(0, 0.06, G.R + 0.02); pl.rotation.x = -0.5; g.add(pl);
     g.userData.bill = true; g.userData.fig = true;
     return g;

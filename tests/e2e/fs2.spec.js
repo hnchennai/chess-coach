@@ -30,7 +30,9 @@ const WRITE = process.env.FS2_BASE === 'write', PIX = process.env.FS2_PIX === '1
 const BASE = fs.existsSync(BASE_FILE) ? JSON.parse(fs.readFileSync(BASE_FILE, 'utf8')) : null;
 const KHINT = 'suresh-chess-coach.hint3d', KFS = 'suresh-chess-coach.fullscreen';
 // The spec's "New wording", letter for letter (FS2's two lines)
-const WORDS = { reset: 'Reset view', hint: 'Drag to turn. Pinch to zoom.' };
+// U5-D8 moved this: "Pinch to zoom" is on touch screens only. The cases that read the line use a mouse (no touch: true), so
+// they see the line without it: its first sentence, the same words (the touch line is checked in u5.spec.js C11).
+const WORDS = { reset: 'Reset view', hint: 'Drag to turn.' };
 // A device that has already seen the gesture line (every case but the gesture line's own)
 const SEEN = { [KHINT]: 'true' };
 const UP = (vp) => vp.height > vp.width;

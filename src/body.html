@@ -15,24 +15,25 @@
 
   <div class="app">
     <section class="boardcol" aria-label="Board">
-      <div class="modebar" id="modebar" hidden>
+      <div class="modebar boot" id="modebar">
         <div class="modeinfo"><span class="modetag" id="modeTag">Puzzle</span><span id="modeText"></span></div>
         <button class="btn sm" id="modeExit" type="button">Close</button>
       </div>
       <!-- FS1 (FS-D5, FS-D8): the line above the board holds the Full screen button, beside the 3D view button. In full screen
            (html[data-fs], app.js FULL SCREEN) this same line is the top line: Exit full screen at the left, the activity's name
-           and place in the middle (the Close bar's words, with "thinking"), the 2D or 3D switch at the right. -->
+           and place in the middle (the Close bar's words, with "thinking"), the 2D or 3D switch at the right. U5-D9: during a
+           lesson the name and place are also a button (#fullGoal, over them) that shows the course goal in Rani's bubble. -->
       <div class="player" id="fullTop">
         <div class="pvtag" id="pvTag" role="status" hidden></div>
         <button class="iconbtn" id="fullExit" type="button" data-act="fsexit" aria-label="Exit full screen" title="Exit full screen"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 V9 H4 M20 9 H15 V4 M15 20 V15 H20 M4 15 H9 V20"/></svg></button>
-        <div class="fstext" id="fullText" tabindex="-1" role="group"><span class="fsl"><b id="fullName" role="heading" aria-level="1"></b><span class="thinking" id="fullThink" hidden>thinking…</span></span><span class="fsl" id="fullPlace"></span></div>
+        <div class="fstext" id="fullText" tabindex="-1" role="group"><span id="fullGoalH" role="heading" aria-level="1" hidden><button class="fsgoal" id="fullGoal" type="button" data-act="fsgoal"></button></span><span class="fsl"><b id="fullName" role="heading" aria-level="1"></b><span class="thinking" id="fullThink" hidden>thinking…</span></span><span class="fsl" id="fullPlace"></span></div>
         <div class="who"><span class="swatch" id="oppSwatch"></span><span id="oppName">Engine</span> <span class="tag" id="oppLevel"></span> <span class="thinking" id="thinking" hidden>thinking…</span></div>
         <div class="caps" id="oppCaps"></div>
         <!-- FS2 (FS-D15): Reset view, an icon on the left of the switch, shown only while the 3D board is turned or zoomed. On the
              left, so the switch and the Full screen button never move when it comes or goes. Its spoken label and tooltip are
              set by app.js (V3D_COPY). -->
         <button class="fsb" id="resetView" type="button" hidden><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4.5 V9.5 H9"/><path d="M4.4 9.5 A8 8 0 1 1 6.2 17.6"/></svg></button>
-        <button class="v3d" id="v3dBtn" type="button" aria-pressed="false" title="Switch between the flat board and the 3D board">3D view</button>
+        <button class="v3d" id="v3dBtn" type="button" aria-pressed="false" aria-label="3D view" title="Switch between the flat board and the 3D board">3D<span class="vw"> view</span></button>
         <button class="fsb" id="fullBtn" type="button" data-act="fsenter" aria-label="Full screen" title="Full screen"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9 V4 H9 M15 4 H20 V9 M20 15 V20 H15 M9 20 H4 V15"/></svg></button>
       </div>
       <div class="boardrow">
@@ -213,7 +214,7 @@
         <!-- License credits stay for every level, Beginners too (constitution; D37 is the one exception to D23). -->
         <p class="credit">Chess Coach is free software under the <a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noopener">GNU GPL version 3</a>. Source code: <a href="https://github.com/hnchennai/chess-coach" target="_blank" rel="noopener">github.com/hnchennai/chess-coach</a>. The app’s own code carries an added permission (LICENSE-EXCEPTION in the source) to be combined with Google Mobile Ads, Google User Messaging Platform, Google Play Billing, Google Play In-App Review and Google Play Core Common, Firebase Cloud Messaging and App Check, Google Play Integrity, and the Google Play services libraries they use. Stockfish is separate and unchanged.</p>
         <p class="credit">Analysis by Stockfish 19 (GPLv3, stockfishchess.org) via stockfish.js. Puzzles mined from engine games and verified by Stockfish.</p>
-        <p class="credit">3D marble set and board: “A Beautiful Game” by the MaterialX Project (ASWF), glTF conversion by Ed Mackey, licensed <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Simplified and resized for this app. Three.js (MIT) draws the 3D view.</p>
+        <p class="credit">3D marble set and board: “A Beautiful Game” by the MaterialX Project (ASWF), original assets by Moeen Sayed and Mujtaba Sayed for SideFX, glTF conversion by Ed Mackey, licensed <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Simplified and resized for this app. Three.js (MIT) draws the 3D view.</p>
       </div>
     </aside>
   </div>

@@ -852,7 +852,8 @@
   }
   /* The last move of a game view in plain words: mine = the player's move. */
   function lastMove(g) { var h = g ? g.history({ verbose: true }) : []; return h[h.length - 1] || null; }
-  function partnerWords() { var m = lastMove(G); return m && m.color !== st.user ? Words.say(m, false) : ''; }
+  /* U5-D10 (fix round 2, fix 1): never at a mate ("Checkmate. Rani's partner won." is the end card's result) */
+  function partnerWords() { var m = lastMove(G); return m && m.color !== st.user && !G.in_checkmate() ? Words.say(m, false) : ''; }
   function renderPlayPanel() {
     var think = $('thinkCard'), pl = plain();
     renderGoal();
@@ -1094,10 +1095,16 @@
     if (t.getAttribute('aria-label') !== lab) t.setAttribute('aria-label', lab);
     $('fullThink').hidden = !st.busy;
     /* U5-D9: during a lesson (its steps, or its game) the name is also a button that shows the course goal again */
-    var g = goalFor(), gb = $('fullGoal'), gl = g ? w[0] + ', ' + GOAL_WORDS : '';
-    if (gb.hidden !== !g) gb.hidden = !g;
+    var g = goalFor(), gb = $('fullGoal'), gh = $('fullGoalH'), gl = g ? w[0] + ', ' + GOAL_WORDS : '';
+    if (gh.hidden !== !g) gh.hidden = !g;
     if (g && gb.getAttribute('aria-label') !== gl) gb.setAttribute('aria-label', gl);
     t.classList.toggle('goal', !!g);
+    /* fix round 2, fix 5: then the button, in the screen's one heading, says the name: the name under it is neither a second
+       heading nor read again */
+    if (!!g !== a.hasAttribute('aria-hidden')) {
+      if (g) { a.removeAttribute('role'); a.removeAttribute('aria-level'); a.setAttribute('aria-hidden', 'true'); }
+      else { a.setAttribute('role', 'heading'); a.setAttribute('aria-level', '1'); a.removeAttribute('aria-hidden'); }
+    }
   }
   /* U5-D9 (Suresh): in full screen the goal card is hidden. During a lesson the top line's name brings the course goal back to
      Rani's bubble, in the goal card's own words ("Course goal · " and the lesson's title; a lesson's steps have the lesson's
@@ -1758,7 +1765,9 @@
     if (st.end && phone()) { st.end = null; if (st.scr === 'act') switchTab('play'); }
     save(); /* saved at once, before the move is graded: an app closed in that moment keeps the move */
     st.sel = null; resetHints(); st.gb = true; st.opp = null; st.think = null; st.confirmNew = false;
-    var words = Words.say(mv, true);
+    /* U5-D10 (fix round 2, fix 1): a mating move's plain words would say who won ("Checkmate. You won!"), which is the end
+       card's to say: a Beginner's line then has no words for the move, only Rani's comment */
+    var words = G.in_checkmate() ? '' : Words.say(mv, true);
     st.fb = { cls: 'info', sym: '♙', title: 'Checking your move…', mv: 'You played ' + mv.san, words: words, tmp: true }; /* tmp: a passing line (FS1 fix 7) */
     render();
     var ply = G.history().length - 1;

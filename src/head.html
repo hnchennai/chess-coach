@@ -101,11 +101,18 @@ header p { margin: 0; color: var(--muted); }
 .pcgone.themed { width: 94%; height: 94%; display: block; }
 .pcgone.themed svg { width: 100%; height: 100%; display: block; }
 .coord { position: absolute; font-family: var(--f-mono); font-weight: 500; font-size: 2.1cqw; line-height: 1; pointer-events: none; }
-.coord.r { top: 4%; left: 5%; } .coord.f { bottom: 4%; right: 6%; }
-/* U5 criterion 6 (fix round 1, fix 10): a letter keeps its own square's colour right behind it (a 1px edge round the glyph's
-   box), so a last move, a selection, a hint or a check never changes its colour or its contrast (4.5:1 or more on the square) */
-.sq.l .coord { color: var(--coord-light); background: var(--sq-light); box-shadow: 0 0 0 1px var(--sq-light); border-radius: 1px; }
-.sq.d .coord { color: var(--coord-dark); background: var(--sq-dark); box-shadow: 0 0 0 1px var(--sq-dark); border-radius: 1px; }
+/* fix round 2, fix 4: 4px in at least, so the letter's chip (below) ends where the hint ring (4px) and the focus ring (3px) end */
+.coord.r { top: max(4%, 4px); left: max(5%, 4px); } .coord.f { bottom: max(4%, 4px); right: max(6%, 4px); }
+/* U5 criterion 6 (fix round 1, fix 10): a letter keeps its own square's colour right behind it (the glyph's box, and 1px more
+   on its inner sides: never towards the rings, fix round 2), so a last move, a selection, a hint or a check never changes its
+   colour or its contrast (4.5:1 or more on the square) */
+.sq.l .coord { color: var(--coord-light); background: var(--sq-light); border-radius: 1px; }
+.sq.d .coord { color: var(--coord-dark); background: var(--sq-dark); border-radius: 1px; }
+.sq.l .coord.r { box-shadow: 1px 1px 0 var(--sq-light); } .sq.d .coord.r { box-shadow: 1px 1px 0 var(--sq-dark); }
+.sq.l .coord.f { box-shadow: -1px -1px 0 var(--sq-light); } .sq.d .coord.f { box-shadow: -1px -1px 0 var(--sq-dark); }
+/* fix round 2, fix 4: a token's role badge (G1) covers the file letter (on a large board all but a sliver of it): the letter is
+   not drawn there, so neither its chip nor a sliver of it shows round the badge */
+.sq:has(.ptag) .coord.f { visibility: hidden; }
 .arrow { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
 .ghost { position: fixed; z-index: 50; pointer-events: none; font-family: var(--f-piece); line-height: 1; transform: translate(-50%, -55%); }
 
@@ -1015,6 +1022,9 @@ html[data-fs] .fstext { display: flex; grid-column: 2; grid-row: 1; flex-directi
 html[data-fs] .fstext { position: relative; }
 html[data-fs] .fsgoal { display: block; position: absolute; left: 0; right: 0; top: 50%; height: 44px; margin: -22px 0 0; padding: 0; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 html[data-fs] .fsgoal:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+/* fix round 2, fix 5: the words stand 2px inside the button's ring, and the ring 6px off the Exit tile (as the Close bar's) */
+html[data-fs] .fstext.goal { padding: 0 5px; }
+@media (max-width: 399.98px) { html[data-fs] .fstext.goal { margin-left: 6px; } }
 html[data-fs] .fstext.goal #fullName { text-decoration: underline dotted; text-underline-offset: 3px; }
 html[data-fs] #v3dBtn { grid-column: 4; grid-row: 1; }
 /* FS2: Reset view has the third column to itself, between the title and the switch (empty and 0 wide while it is hidden: the
@@ -1116,8 +1126,8 @@ html[data-fs] .boardcol.frb .pbot { align-self: start; padding-top: 6px; }
      device can hover. As DESIGN.md's hover: the border darkens (the rows have none of their own: a 1px line inside them). */
 @media (max-width: 399.98px) {
   .v3d .vw { display: none; }
-  .actbar { gap: 6px; }
-  .actbar .acttext { margin: 0 -4px 0 -6px; } /* the Close and Settings icons have 11px of air of their own */
+  /* fix round 2, fix 2: the name 11px and its focus ring (2px out, 3px wide) 6px from the Close and Settings tiles */
+  .actbar .acttext { margin: 0 3px; }
   html[data-fs] .fstext { margin-left: 0; } /* the Exit icon has its own 11px of air; the right margin stays for Reset view (-6px) */
 }
 @media (pointer: coarse) { .v3d { min-width: 44px; } }
@@ -1126,6 +1136,7 @@ html[data-fs] .boardcol.frb .pbot { align-self: start; padding-top: 6px; }
 @media (max-height: 499.98px) and (min-width: 601px) {
   html:not([data-fs]) .boardcol > #navControls > .navpos { flex: none; white-space: nowrap; }
   html:not([data-fs]) .boardcol > #navControls > #navNext { margin-right: 52px; }
+  html:not([data-fs]) .boardcol > #navControls > #navNext:has(+ #navLast[hidden]) { margin-right: 0; } /* a lesson hides "»" (fix round 2, fix 3) */
   html:not([data-fs]) .boardcol > #navControls > #navLast { flex: none; box-sizing: border-box; width: 44px; min-width: 44px; padding-left: 0; padding-right: 0; margin-left: -52px; }
 }
 html[data-fs] #playControls.h3dup, html[data-fs] #navControls.h3dup, html[data-fs] #quizControls.h3dup, html[data-fs] #friendBar.h3dup { position: relative; margin-top: 26px; }

@@ -694,10 +694,28 @@
       /* the 5 seconds start when the board has been drawn with the line on it (a slow phone takes a while to get there) */
       Board3D.drawn(function () { if (hintOn && n === hintN && !hintT) hintT = setTimeout(function () { hintGone(true); }, 5000); });
     } else if (!up && hintOn) hintGone(false);
+    hintSpot();
+  }
+  /* U5-D11: on a sideways phone in full screen the line stands in the right column, just above the buttons (the row keeps
+     the line's room above it while it shows, CSS .h3dup), never on the board. Everywhere else it is on the board, as before. */
+  var SIDE_MQ = '(orientation: landscape) and (max-height: 499.98px)';
+  function hintSpot() {
+    if (!b3hint) return;
+    var row = null;
+    if (hintOn && st.fs && window.matchMedia && matchMedia(SIDE_MQ).matches) {
+      row = ['playControls', 'navControls', 'quizControls', 'friendBar'].map($).filter(function (e) { return e && !e.hidden && e.getClientRects().length; })[0] || null;
+    }
+    var at = row || b3host;
+    if (b3hint.parentNode !== at) {
+      var old = b3hint.parentNode; if (old && old !== b3host) old.classList.remove('h3dup');
+      at.appendChild(b3hint);
+    }
+    if (row) row.classList.add('h3dup');
+    b3hint.classList.toggle('b3side', !!row);
   }
   function hintGone(seen) {
     clearTimeout(hintT); hintT = 0; hintN++;
-    if (hintOn) { hintOn = false; b3hint.hidden = true; b3hint.textContent = ''; $('view3dLive').textContent = ''; }
+    if (hintOn) { hintOn = false; b3hint.hidden = true; b3hint.textContent = ''; $('view3dLive').textContent = ''; hintSpot(); }
     if (seen && !hintOver) { hintOver = true; lsSet(K3DHINT, true); }
   }
   function renderArrows() {
@@ -1047,9 +1065,7 @@
      line, as it did before U2 (U2-D8). It moves only when full screen opens or closes; the focus it may hold is given to
      Exit full screen or the Full screen button in the same step (fsMoved), or to an end card. */
   function placeStrip(fs) {
-    /* U5 criterion 14: on a phone a game's end card stands under the board; Rani's bubble goes above it, so it is not pushed
-       below the card and off the screen */
-    var el = $('coachStrip'), ge = $('gameEnd'), at = fs ? document.querySelector('.boardcol > .pbot') : ge && !ge.hidden && phone() ? ge : $('reviewEnd');
+    var el = $('coachStrip'), at = fs ? document.querySelector('.boardcol > .pbot') : $('reviewEnd');
     if (!el || !at || el.nextElementSibling === at) return;
     at.parentNode.insertBefore(el, at);
   }
@@ -1077,6 +1093,24 @@
     if (b.textContent !== w[1]) b.textContent = w[1];
     if (t.getAttribute('aria-label') !== lab) t.setAttribute('aria-label', lab);
     $('fullThink').hidden = !st.busy;
+    /* U5-D9: during a lesson (its steps, or its game) the name is also a button that shows the course goal again */
+    var g = goalFor(), gb = $('fullGoal'), gl = g ? w[0] + ', ' + GOAL_WORDS : '';
+    if (gb.hidden !== !g) gb.hidden = !g;
+    if (g && gb.getAttribute('aria-label') !== gl) gb.setAttribute('aria-label', gl);
+    t.classList.toggle('goal', !!g);
+  }
+  /* U5-D9 (Suresh): in full screen the goal card is hidden. During a lesson the top line's name brings the course goal back to
+     Rani's bubble, in the goal card's own words ("Course goal · " and the lesson's title; a lesson's steps have the lesson's
+     goal, its game the game's goal); the next coach message replaces it (renderStrip). */
+  var GOAL_WORDS = 'Course goal', goalAsk = null;
+  function goalFor() {
+    if (st.mode === 'lesson' && st.ls && st.ls.unit.goal) return { t: GOAL_WORDS + ' \u00B7 ' + st.ls.unit.title, x: st.ls.unit.goal };
+    if (st.mode === 'play' && st.goal && st.goal.status === 'active' && UNIT[st.goal.unit]) return { t: GOAL_WORDS + ' \u00B7 ' + UNIT[st.goal.unit].title, x: st.goal.text };
+    return null;
+  }
+  function goalShow() {
+    var el = $('coachStrip'); if (!st.fs || !goalFor()) return;
+    goalAsk = { base: el._base }; el._away = null; render();
   }
   function fsEnter() {
     if (st.fs || !boardShown()) return;
@@ -1340,12 +1374,29 @@
     fn();
     if (!a) return;
     if (a.isConnected && a.getClientRects().length) { if (document.activeElement !== a) try { a.focus({ preventScroll: true }); } catch (e) {} }
-    else { var t = twinOf(a); if (t) try { t.focus({ preventScroll: true }); } catch (e) {} else focusTab(); }
+    else { var t = twinOf(a) || calmSpot(a); if (t) try { t.focus({ preventScroll: true }); } catch (e) {} else focusTab(); }
+  }
+  /* U5 criterion 9 (fix round 1, fix 8): a control of the board screen with no twin on the wide screen (the Close bar's Close
+     and title, the bubble's arrow) hands the focus to the coach card's title, else the board: nothing that leaves the game
+     ("Train instead") and not the tab bar */
+  function calmSpot(a) {
+    if (!a || phone() || !a.closest || !a.closest('#actBar, #coachStrip, #stripCue, .boardcol')) return null; /* wide to phone: as before (focusTab) */
+    var h = $('vTitle');
+    if (h && h.getClientRects().length) { if (!h.hasAttribute('tabindex')) h.setAttribute('tabindex', '-1'); return h; }
+    return document.querySelector('#board .sq');
   }
   /* U5 criterion 9: a control the other layout does not have hands the focus to the one that does its job there (the Close
-     bar's Close and title to the mode bar's Close, else the Full screen button; its Settings to the header's; Next and Try
-     again under the board to the set card's), not to the tab bar */
-  var TWIN = { actClose: ['#modeExit', '#fullBtn'], actText: ['#modeExit', '#fullBtn'], actGear: ['#settingsBtn'], fullNext: ['#sessionCard [data-act="next"]'], fullRetry: ['#sessionCard [data-act="retry"]'] };
+     bar's Settings to the header's; Next and Try again under the board to the set card's), not to the tab bar. Fix round 1:
+     the Close bar's Close and title have none (the mode bar's button may leave the game: "Train instead"); calmSpot. */
+  var TWIN = { actGear: ['#settingsBtn'], fullNext: ['#sessionCard [data-act="next"]'], fullRetry: ['#sessionCard [data-act="retry"]'] };
+  /* U5 criterion 9 (fix round 1, fix 7): Next pressed from the keyboard (the set card's on a wide screen) went with the old
+     item; the focus goes to the new item's first control, never to the page */
+  function nextFocus() {
+    var a = document.activeElement;
+    if (a && a !== document.body && a.isConnected && a.getClientRects().length) return;
+    var t = ['qSafe', 'hintBtn'].map($).filter(function (b) { return b && !b.hidden && !b.disabled && b.getClientRects().length; })[0] || document.querySelector('#board .sq');
+    if (t) try { t.focus({ preventScroll: true }); } catch (e) {}
+  }
   function twinOf(a) {
     var l = (a && a.id && TWIN[a.id]) || [];
     for (var i = 0; i < l.length; i++) { var t = document.querySelector(l[i]); if (t && t.getClientRects().length) return t; }
@@ -1601,11 +1652,11 @@
       }
     }
     endFull = full ? key : null;
-    if (!html) { el.hidden = true; el._h = ''; el._k = ''; placeStrip(document.documentElement.dataset.fs === '1'); }
+    if (!html) { el.hidden = true; el._h = ''; el._k = ''; }
     else {
       el.classList.toggle('ec-oneline', st.tab !== 'play');
       if (el._h !== html) { el._h = html; el.innerHTML = html; }
-      el.hidden = false; placeStrip(document.documentElement.dataset.fs === '1');
+      el.hidden = false;
       renderSlot(el.querySelector('[data-slot]'), 'game', key);
       /* Brought into view and read out once per game, when the last move's check is over (the rows above the board
          are settled by then, so the whole board stays on screen). Never when the app opens. */
@@ -1871,9 +1922,9 @@
     if (st.recorded) return;
     var r = result(G, st.user); if (!r) return;
     st.recorded = true; checkGoal();
-    /* U5 criterion 14: the coach says how the game ended, in the end card's own words; the last move's tip is over */
-    var pf = st.fb || {};
-    st.fb = { cls: 'info', sym: '♙', title: r.title, text: r.text, mv: pf.mv, words: pf.words, mood: r.r === 'W' ? 'proud' : r.r === 'L' ? 'worried' : 'neutral' };
+    /* U5-D10: the end card says how the game ended; Rani keeps her own comment on the last move (never the end card's words),
+       and its tip goes: the game is over */
+    if (st.fb && st.fb.tip) { st.fb = Object.assign({}, st.fb); delete st.fb.tip; }
     st.unseen = Flow.endsUnseen({ wide: !phone(), mode: st.mode, scr: st.scr }); /* G-D36: it ended while the player was elsewhere */
     var s = summarize(st.ann, st.tags, st.user, G.history());
     prof.games.unshift({ id: 'g' + Date.now(), d: Date.now(), r: r.r, user: st.user, level: st.level, acc: s.acc, counts: s.counts, tags: s.tags, sans: G.history(), ann: st.ann });
@@ -2516,7 +2567,7 @@
          (renderGoal), until the player's own first move has been graded (fix round 2: with either colour; the engine's
          first move does not replace it). Rani's verdict on that move replaces it as usual. */
       var gl0 = st.fs && st.goal && st.goal.status === 'active' && (!st.fb || st.fb.start || (st.fb.tmp && G.history().length <= 2)) ? st.goal : null;
-      if (gl0) { t = 'Course goal \u00B7 ' + (UNIT[gl0.unit] ? UNIT[gl0.unit].title : ''); x = gl0.text; mood = 'think'; } /* the goal stands alone */
+      if (gl0) { t = GOAL_WORDS + ' \u00B7 ' + (UNIT[gl0.unit] ? UNIT[gl0.unit].title : ''); x = gl0.text; mood = 'think'; } /* the goal stands alone */
       else if (pl) {
         /* D34: a Beginner's strip reads in order of play: your grade, your feedback, then Rani's partner's move.
            The partner's "why" stays in the coach card, so check is never said twice. */
@@ -2534,10 +2585,11 @@
     }
     else if (st.mode === 'lesson' && st.ls) { t = st.ls.unit.title; x = st.ls.unit.lesson[st.ls.i].text; mood = 'happy'; }
     else if (st.ses && st.ses.finished) { var sok = st.ses.pass == null || st.ses.right >= st.ses.pass; t = sok ? 'Session complete' : 'Almost there'; x = st.ses.right + ' of ' + st.ses.count + ' correct.'; mood = sok ? 'proud' : 'worried'; }
-    else if (st.ses && st.ses.msg) {
-      t = (pl && st.ses.msg.titlePlain) || st.ses.msg.title || ''; x = st.ses.msg.text || (pl ? '' : st.ses.msg.mv) || ''; mood = msgMood(st.ses.msg);
-      if (/^Solved/.test(t) && phone() && !st.fs) t = ''; /* U5-D7: on a phone the set's card under the board has "Solved!" as its title; Rani does not say it again */
-    }
+    else if (st.ses && st.ses.msg) { t = (pl && st.ses.msg.titlePlain) || st.ses.msg.title || ''; x = st.ses.msg.text || (pl ? '' : st.ses.msg.mv) || ''; mood = msgMood(st.ses.msg); }
+    /* U5-D9: the goal the player asked for (the top line's name) stands until the message under it changes */
+    var base = t + '\n' + x; el._base = base;
+    if (goalAsk && (!st.fs || goalAsk.base !== base || !goalFor())) goalAsk = null;
+    if (goalAsk) { var ga = goalFor(); t = ga.t; x = ga.x; mood = 'think'; }
     if (st.busy) mood = 'think';
     t = speak(t); x = speak(x);
     el.classList.toggle('full', pl && st.mode === 'play'); /* D34: nothing clamped */
@@ -3476,7 +3528,7 @@
     this._away = away ? this._msg : null; this.classList.toggle('away', away); fsBub(this, away); fsFade();
   });
   $('coachStrip').addEventListener('scroll', fsFade, true); /* the fade goes at the end of the message */
-  window.addEventListener('resize', function () { if (st.fs) fsFade(); stripCue(); });
+  window.addEventListener('resize', function () { if (st.fs) fsFade(); stripCue(); hintSpot(); });
   window.addEventListener('scroll', stripCue, { passive: true });
   $('stripCue').setAttribute('aria-label', FS_COPY.show); /* FS1's words: no new wording */
   /* U2-D11: the arrow brings Rani's words into view, just enough (smooth unless reduce motion), and then goes. Pressed from the
@@ -3575,11 +3627,12 @@
     if (d.act === 'recgame') { newGame(false, { level: plain() ? Profile.LEVELS.beginner.opp : recLevel() }); return; }
     if (d.act === 'review') { enterReview(null); return; }
     if (d.act === 'again') { newGame(true); return; }
-    if (d.act === 'next') { nextItem(); return; }
+    if (d.act === 'next') { var kbNext = e.detail === 0; nextItem(); if (kbNext) nextFocus(); return; }
     if (d.act === 'retry') { retryPuzzle(); return; }
     if (d.act === 'close') { exitMode(true); return; }
     if (d.act === 'actclose') { closeAct(); return; }
     if (d.act === 'fsenter') { fsEnter(); return; }
+    if (d.act === 'fsgoal') { goalShow(); return; }
     if (d.act === 'fsexit') { fsLeave(); return; }
     if (d.act === 'resume') { resumeAct(d.z); return; }
     if (d.again) { var s = st.ses; if (s && s.zone === 'train' && s.kind === 'drill' && UNIT[s.unit]) startDrill(s.unit, UNIT[s.unit].apply, 'train'); else if (s && s.unit && s.part) startPart(s.unit, s.part); else if (s && s.rated) trainStart('rated'); else if (s && s.kind === 'safety') trainStart('safety'); else if (s && s.opts && s.opts.theme) themeStart(s.opts.theme); else if (s && s.kind === 'book' && s.opts) startSession('book', s.opts); else exitMode(); return; }

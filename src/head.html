@@ -20,7 +20,7 @@
 :root {
   --bg: #ECEFED; --surface: #FFFFFF; --ink: #1C2421; --muted: #5B6662; --line: #D3DAD6;
   --accent: #1E6B58; --accent-ink: #FFFFFF; --accent-soft: #D9EAE4;
-  --sq-light: #EAD6B2; --sq-dark: #AE7D53; --coord-light: #5E3F24; --coord-dark: #24160C; --coord-dark-last: #24160C;
+  --sq-light: #EAD6B2; --sq-dark: #AE7D53; --coord-light: #5E3F24; --coord-dark: #24160C;
   --last: rgba(246, 205, 72, .55); --sel: rgba(30, 107, 88, .55); --dot: rgba(24, 32, 28, .28);
   --c-best: #17876B; --c-good: #4A8A35; --c-inacc: #B98A10; --c-mist: #D06A16; --c-blund: #C2352B;
   --eval-w: #F4F2EC; --eval-b: #2A302D;
@@ -33,7 +33,7 @@
   :root:not([data-theme="light"]) {
     --bg: #121714; --surface: #1A211E; --ink: #E4EBE7; --muted: #98A49F; --line: #2B3531;
     --accent: #55C2A2; --accent-ink: #0E1A16; --accent-soft: #1F3A32;
-    --sq-light: #D2BD98; --sq-dark: #94673F; --coord-light: #5A3C22; --coord-dark: #FFFAF2; --coord-dark-last: #1E120A;
+    --sq-light: #D2BD98; --sq-dark: #94673F; --coord-light: #5A3C22; --coord-dark: #FFFAF2;
     --last: rgba(246, 205, 72, .5); --sel: rgba(85, 194, 162, .55); --dot: rgba(18, 24, 21, .35);
     --c-best: #3FC59F; --c-good: #86C46A; --c-inacc: #E3B53A; --c-mist: #F08A3A; --c-blund: #F0625A;
     --eval-w: #E8E5DD; --eval-b: #0B0E0D;
@@ -43,7 +43,7 @@
 :root[data-theme="dark"] {
   --bg: #121714; --surface: #1A211E; --ink: #E4EBE7; --muted: #98A49F; --line: #2B3531;
   --accent: #55C2A2; --accent-ink: #0E1A16; --accent-soft: #1F3A32;
-  --sq-light: #D2BD98; --sq-dark: #94673F; --coord-light: #5A3C22; --coord-dark: #FFFAF2; --coord-dark-last: #1E120A;
+  --sq-light: #D2BD98; --sq-dark: #94673F; --coord-light: #5A3C22; --coord-dark: #FFFAF2;
   --last: rgba(246, 205, 72, .5); --sel: rgba(85, 194, 162, .55); --dot: rgba(18, 24, 21, .35);
   --c-best: #3FC59F; --c-good: #86C46A; --c-inacc: #E3B53A; --c-mist: #F08A3A; --c-blund: #F0625A;
   --eval-w: #E8E5DD; --eval-b: #0B0E0D;
@@ -102,8 +102,10 @@ header p { margin: 0; color: var(--muted); }
 .pcgone.themed svg { width: 100%; height: 100%; display: block; }
 .coord { position: absolute; font-family: var(--f-mono); font-weight: 500; font-size: 2.1cqw; line-height: 1; pointer-events: none; }
 .coord.r { top: 4%; left: 5%; } .coord.f { bottom: 4%; right: 6%; }
-.sq.l .coord { color: var(--coord-light); } .sq.d .coord { color: var(--coord-dark); }
-.sq.d.last .coord { color: var(--coord-dark-last); }
+/* U5 criterion 6 (fix round 1, fix 10): a letter keeps its own square's colour right behind it (a 1px edge round the glyph's
+   box), so a last move, a selection, a hint or a check never changes its colour or its contrast (4.5:1 or more on the square) */
+.sq.l .coord { color: var(--coord-light); background: var(--sq-light); box-shadow: 0 0 0 1px var(--sq-light); border-radius: 1px; }
+.sq.d .coord { color: var(--coord-dark); background: var(--sq-dark); box-shadow: 0 0 0 1px var(--sq-dark); border-radius: 1px; }
 .arrow { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
 .ghost { position: fixed; z-index: 50; pointer-events: none; font-family: var(--f-piece); line-height: 1; transform: translate(-50%, -55%); }
 
@@ -123,10 +125,12 @@ button, select { font: inherit; font-size: 14px; }
 .side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .coach { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px 18px 16px; }
 .eyebrow { font-size: 11px; font-weight: 600; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
-.verdict { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.verdict { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 8px; }
 .sym { font-family: var(--f-display); font-weight: 700; font-size: 30px; line-height: 1; min-width: 44px; height: 44px; display: grid; place-items: center; border-radius: 10px; color: #fff; background: var(--accent); }
-.verdict h2 { font-family: var(--f-display); font-weight: 700; font-size: 22px; margin: 0; line-height: 1.15; overflow-wrap: anywhere; }
-.verdict > div:not(.sym) { min-width: 0; } /* U5 criterion 4: the title's column may be narrower than its longest word */
+.verdict h2 { font-family: var(--f-display); font-weight: 700; font-size: 22px; margin: 0; line-height: 1.15; overflow-wrap: break-word; }
+/* U5 criterion 4 (fix round 1, fix 9): the title's column is never narrower than its longest word; where that word does not
+   fit beside the symbol (320 wide, large text) the column takes the line under it, so no word is broken and nothing scrolls */
+.verdict > div:not(.sym) { flex: 1 1 0; }
 .verdict .mv { font-family: var(--f-mono); font-size: 13px; color: var(--muted); }
 .coach p { margin: 6px 0 0; }
 .coach .tip { margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: var(--accent-soft); font-size: 14px; }
@@ -1005,6 +1009,13 @@ html[data-fs] .fstext { display: flex; grid-column: 2; grid-row: 1; flex-directi
 .fstext #fullPlace { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 13px; color: var(--muted); }
 .fstext:focus { outline: none; }
 .fstext:focus-visible { outline: 3px solid var(--accent); outline-offset: -1px; }
+/* U5-D9: during a lesson the name and place are a button too (#fullGoal over them, 44px high inside the 48px line): it shows
+   the course goal in Rani's bubble. The name is underlined with dots, so it reads as something to tap. */
+.fsgoal { display: none; }
+html[data-fs] .fstext { position: relative; }
+html[data-fs] .fsgoal { display: block; position: absolute; left: 0; right: 0; top: 50%; height: 44px; margin: -22px 0 0; padding: 0; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+html[data-fs] .fsgoal:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+html[data-fs] .fstext.goal #fullName { text-decoration: underline dotted; text-underline-offset: 3px; }
 html[data-fs] #v3dBtn { grid-column: 4; grid-row: 1; }
 /* FS2: Reset view has the third column to itself, between the title and the switch (empty and 0 wide while it is hidden: the
    line's 8px spaces are margins, not gaps). The switch stays at the right edge whether it shows or not; the title shortens
@@ -1093,8 +1104,12 @@ html[data-fs] .boardcol.frb .pbot { align-self: start; padding-top: 6px; }
 .stripcue:focus-visible { outline: 3px solid var(--accent); outline-offset: -4px; }
 /* ---------- U5: polish (docs/specs/polish.product.md) ----------
    - U5-D1: under 400px wide the view button shows "3D" / "2D" (the " view" part is hidden; its name stays the full words).
-   - Criterion 1: under 400px the Close bar's gaps are 6px (the name gets 4px more); a sideways phone's review row is one
-     line, as an upright phone's (U2-D7): its place text gives way, "»" never wraps.
+   - Criterion 1: under 400px the Close bar's gaps are 6px and its text runs into the icons' own air (the name gets 14px
+     more). A sideways phone's review row (wider than 600px) wraps, as before U5, but its place text is never squeezed and "»"
+     keeps Next's line (fix round 1, fix 3).
+   - U5-D11 (fix round 1, fix 5): a sideways phone in full screen has the 3D gesture line in the right column, above the
+     buttons (app.js hintSpot); the row keeps the line's room above it while the line shows, so the line covers nothing.
+   - G3's touch size for the narrow "3D" button: 44px wide too (fix round 1, fix 11).
    - Criterion 7: with reduce motion the eval bar does not animate on a phone's board screen either.
    - Criterion 21: the mode bar's room is kept at load (below).
    - Criterion 19 (U5-D5): a hover state for the set tiles, Home's "Coach and pieces" row and the fold buttons, only where the
@@ -1102,19 +1117,25 @@ html[data-fs] .boardcol.frb .pbot { align-self: start; padding-top: 6px; }
 @media (max-width: 399.98px) {
   .v3d .vw { display: none; }
   .actbar { gap: 6px; }
+  .actbar .acttext { margin: 0 -4px 0 -6px; } /* the Close and Settings icons have 11px of air of their own */
   html[data-fs] .fstext { margin-left: 0; } /* the Exit icon has its own 11px of air; the right margin stays for Reset view (-6px) */
 }
-@media (max-height: 499.98px) {
-  html:not([data-fs]) .boardcol > #navControls { flex-wrap: nowrap; }
-  html:not([data-fs]) .boardcol > #navControls > .btn { white-space: nowrap; }
-  html:not([data-fs]) .boardcol > #navControls > .navpos { flex: 0 1 auto; min-width: 0; padding: 0 2px; text-align: center; line-height: 1.25; }
+@media (pointer: coarse) { .v3d { min-width: 44px; } }
+/* Next's right margin holds the room of "»" (44px) and the row's 8px gap, and "»" stands in it (-52px): the row breaks before
+   Next, never between Next and "»" */
+@media (max-height: 499.98px) and (min-width: 601px) {
+  html:not([data-fs]) .boardcol > #navControls > .navpos { flex: none; white-space: nowrap; }
+  html:not([data-fs]) .boardcol > #navControls > #navNext { margin-right: 52px; }
+  html:not([data-fs]) .boardcol > #navControls > #navLast { flex: none; box-sizing: border-box; width: 44px; min-width: 44px; padding-left: 0; padding-right: 0; margin-left: -52px; }
 }
+html[data-fs] #playControls.h3dup, html[data-fs] #navControls.h3dup, html[data-fs] #quizControls.h3dup, html[data-fs] #friendBar.h3dup { position: relative; margin-top: 26px; }
+.b3dhint.b3side { left: 10px; bottom: calc(100% + 2px); transform: none; max-width: calc(100% - 20px); }
 @media (prefers-reduced-motion: reduce) { .evalbar .fill, html[data-scr] .evalbar .fill { transition: none; } }
 /* Criterion 21: the mode bar has its room from the first paint (renderMode shows it at the first render and sets its class,
    which ends "boot"), so the board does not move down when the app starts */
 .modebar.boot { visibility: hidden; }
 @media (hover: hover) {
-  .setbtn:not(.on):hover { border-color: var(--muted); }
+  .settile:not(.on):hover { border-color: var(--muted); } /* the set tiles only: the coach choice above them is as before */
   .lookrow:hover, .foldbtn:hover { box-shadow: inset 0 0 0 1px var(--muted); }
 }
 /* ---------- G3 (G-D43, G-D44): on a touch screen every button, chip, row, picker, switch and tab is at least 44px high, and an

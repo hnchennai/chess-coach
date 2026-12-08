@@ -21,11 +21,12 @@
       </div>
       <!-- FS1 (FS-D5, FS-D8): the line above the board holds the Full screen button, beside the 3D view button. In full screen
            (html[data-fs], app.js FULL SCREEN) this same line is the top line: Exit full screen at the left, the activity's name
-           and place in the middle (the Close bar's words, with "thinking"), the 2D or 3D switch at the right. -->
+           and place in the middle (the Close bar's words, with "thinking"), the 2D or 3D switch at the right. U5-D9: during a
+           lesson the name and place are also a button (#fullGoal, over them) that shows the course goal in Rani's bubble. -->
       <div class="player" id="fullTop">
         <div class="pvtag" id="pvTag" role="status" hidden></div>
         <button class="iconbtn" id="fullExit" type="button" data-act="fsexit" aria-label="Exit full screen" title="Exit full screen"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 V9 H4 M20 9 H15 V4 M15 20 V15 H20 M4 15 H9 V20"/></svg></button>
-        <div class="fstext" id="fullText" tabindex="-1" role="group"><span class="fsl"><b id="fullName" role="heading" aria-level="1"></b><span class="thinking" id="fullThink" hidden>thinking…</span></span><span class="fsl" id="fullPlace"></span></div>
+        <div class="fstext" id="fullText" tabindex="-1" role="group"><span class="fsl"><b id="fullName" role="heading" aria-level="1"></b><span class="thinking" id="fullThink" hidden>thinking…</span></span><span class="fsl" id="fullPlace"></span><button class="fsgoal" id="fullGoal" type="button" data-act="fsgoal" hidden></button></div>
         <div class="who"><span class="swatch" id="oppSwatch"></span><span id="oppName">Engine</span> <span class="tag" id="oppLevel"></span> <span class="thinking" id="thinking" hidden>thinking…</span></div>
         <div class="caps" id="oppCaps"></div>
         <!-- FS2 (FS-D15): Reset view, an icon on the left of the switch, shown only while the 3D board is turned or zoomed. On the

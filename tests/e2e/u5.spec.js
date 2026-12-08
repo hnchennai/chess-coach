@@ -1,7 +1,8 @@
-// E2E for slice U5: polish (docs/specs/polish.product.md, U5-D1 to U5-D8; acceptance criteria 1 to 22). Cases are named by
+// E2E for slice U5: polish (docs/specs/polish.product.md, U5-D1 to U5-D11; acceptance criteria 1 to 22). Cases are named by
 // criterion ("C1" is acceptance criterion 1). Built on the helpers of g2.spec.js and u2.spec.js. Lengths and places are
 // measured (bounding boxes, scroll sizes), names are read from the browser's accessibility tree.
-// Criterion 13 is a question for Suresh (no code); criterion 15 did not reproduce (C15 keeps the evidence as a check).
+// Fix round 1: Suresh's answers are U5-D9 (C13), U5-D10 (C14), U5-D11 (C5); criterion 3 and U5-D7 are withdrawn (C3 only
+// measures, C18 checks "Solved!" as on main). Criterion 15 did not reproduce (C15 keeps the evidence as a check).
 // Run: U5_VP=360 node tests/e2e/u5.spec.js   (serves www/ itself; needs Playwright with Chromium). One viewport per process.
 // U5_VP: 360 | 412 | 1280. The other sizes (320 wide, 360x568, 130% text, a phone held sideways) are opened inside the cases
 // that need them, from the 360 run. U5_ONLY=<regex> runs matching cases. U5_SHOTS=<dir> saves screenshots for the review.
@@ -17,6 +18,7 @@ const VIEWPORTS = [{ width: 360, height: 800 }, { width: 412, height: 915 }, { w
 const ONLY = process.env.U5_ONLY ? new RegExp(process.env.U5_ONLY) : null;
 const SHOTS = process.env.U5_SHOTS || '';
 const KFS = 'suresh-chess-coach.fullscreen', KHINT = 'suresh-chess-coach.hint3d';
+const RULES = 'How the pieces move', OPENING = 'Opening principles', GOAL = 'Course goal';
 // The spec's "New wording", letter for letter, and the existing words it moves
 const WORDS = { v3: '3D', v2: '2D', v3full: '3D view', v2full: '2D view', welcome: 'Welcome', credit: 'original assets by Moeen Sayed and Mujtaba Sayed for SideFX',
   readyText: 'Start with today’s plan on Home, or make a move to play.', hintTouch: 'Drag to turn. Pinch to zoom.', hintMouse: 'Drag to turn.', reset: 'Reset view',
@@ -32,6 +34,12 @@ const puzzleReady = (page) => page.waitForFunction(() => { const c = window.__co
 const startRated = async (page) => { await goTab(page, 'train'); await U.hit(page, '#panel-train [data-train="rated"]:visible'); await puzzleReady(page); };
 const startLesson = async (page) => { await page.evaluate(() => window.__coach.startPart('rules', 'learn')); await page.waitForFunction(() => window.__coach.st.mode === 'lesson'); };
 const enterFs = async (page) => { await page.locator('#fullBtn').click(); await page.waitForFunction(() => document.documentElement.dataset.fs === '1'); await page.waitForTimeout(150); };
+const fsOpen = (page) => page.waitForFunction(() => document.documentElement.dataset.fs === '1');
+// Rani's bubble: its title, its words, and its title's place (the first line a reader sees)
+// (on a wide screen, where there is no bubble, the coach card: its title and words)
+const bubble = (page) => page.evaluate(() => { let b = document.querySelector('#coachStrip .bub'); if (!b || !b.getClientRects().length) { const c = document.getElementById('coach'); if (innerWidth <= 860 || !c || !c.getClientRects().length) return null; const h = document.getElementById('vTitle').getBoundingClientRect(); return { title: document.getElementById('vTitle').textContent, text: c.textContent.replace(/\s+/g, ' ').trim(), tTop: h.top, tBottom: h.bottom, vh: innerHeight, card: true }; } const t = b.querySelector('b'), r = (t && t.getClientRects().length ? t : b).getBoundingClientRect(); return { title: t ? t.textContent : '', text: b.textContent.replace(/\s+/g, ' ').trim(), tTop: r.top, tBottom: r.bottom, vh: innerHeight }; });
+// The rows of a box's children: the distinct tops (to the pixel) of the visible ones
+const rowsOf = (boxes) => [...new Set(boxes.map((b) => Math.round(b.t)))].length;
 // the 3D board is up (the switch is pressed, the picture has drawn)
 const wait3d = (page) => page.waitForFunction(() => { const b = document.getElementById('v3dBtn'); return b.getAttribute('aria-pressed') === 'true' && !document.querySelector('.b3d.loading') && window.Board3D && window.Board3D.debug && window.Board3D.debug.ready(); }, null, { timeout: 30000 });
 const active = (page) => page.evaluate(() => { const a = document.activeElement; return a ? { id: a.id, act: (a.dataset && a.dataset.act) || null, inTabs: !!a.closest('.tabs'), body: a === document.body, card: a.closest('[id]') ? a.closest('[id]').id : null, text: a.textContent.replace(/\s+/g, ' ').trim().slice(0, 40) } : null; });
@@ -77,7 +85,9 @@ const cases = [
     await enterFs(page); n = await names(page); assert.equal(n.fullName.cut, false, 'puzzle, full screen: ' + JSON.stringify(n.fullName));
     await shot(page, 'c1_puzzle_fs');
     await fresh({ width: 360, height: 800 }); await goTab(page, 'train'); await page.locator('#drillList .puz').last().click(); await page.waitForFunction(() => window.__coach.st.mode === 'drill'); await idle(page);
-    n = await names(page); namesOk(n, 'drill');
+    // fix round 1, fix 11: the drill's name was 8px too long for the Close bar at 360; the bar's text has those 8px now
+    n = await names(page); namesOk(n, 'drill'); note('C1 drill, Close bar at 360: ' + n.actName.sw + ' wide in ' + n.actName.cw);
+    assert.equal(n.actName.cut, false, 'drill, Close bar: ' + JSON.stringify(n.actName));
     await enterFs(page); n = await names(page); assert.equal(n.fullName.cut, false, 'drill, full screen: ' + JSON.stringify(n.fullName));
     // where a name cannot fit (an opening's long name at 360; large text at 320) it ends in an ellipsis and is read in full
     for (const [size, lg] of [[{ width: 360, height: 800 }, false], [{ width: 360, height: 800 }, true], [{ width: 320, height: 640 }, true]]) {
@@ -93,8 +103,40 @@ const cases = [
       const row = await page.evaluate(() => [...document.querySelectorAll('#navControls > *')].filter((e) => e.getClientRects().length).map((e) => [e.id, Math.round(e.getBoundingClientRect().top), Math.round(e.getBoundingClientRect().bottom)]));
       const last = row.find((r) => r[0] === 'navLast'), first = row.find((r) => r[0] === 'navFirst');
       assert.ok(last && first, 'the review row: ' + JSON.stringify(row));
-      assert.ok(last[1] < first[2] && first[1] < last[2], size.width + 'x' + size.height + ' 130%: "»" on the row’s line, not its own: ' + JSON.stringify(row));
+      // fix round 1, fix 3: sideways, the row may wrap (as on main); "»" then keeps Next's line, never a line of its own
+      const mates = row.filter((r) => r[0] !== 'navLast' && last[1] < r[2] && r[1] < last[2]);
+      assert.ok(mates.length > 0, size.width + 'x' + size.height + ' 130%: "»" not on a line of its own: ' + JSON.stringify(row));
       if (size.width === 740) await shot(page, 'c1_review_row_130');
+    }
+    return page;
+  }],
+  // Fix round 1, fix 3: U5's one-line row slid "Move 11 (22/22)" under "Next ›" at 640 wide. The row wraps again (as on
+  // main), the place text stays whole on one line, and "»" keeps Next's line. Main's rows: 640: 2 and 3 (130%), 670: 2 and 2.
+  ['C1b (fix 3): on a sideways phone the review row keeps "Move 11 (22/22)" whole on one line, clear of Next; "»" stays with Next', async (vp) => {
+    if (vp.width !== 360) return { skip: 'the sideways sizes are opened from the 360 run' };
+    let page;
+    const MAIN = { '640x360': 2, '640x360 130%': 3, '670x360': 2, '670x360 130%': 2 };
+    for (const size of [{ width: 640, height: 360 }, { width: 670, height: 360 }]) for (const lg of [false, true]) {
+      if (page) await page.context().close();
+      page = await newPage(vp, club(), { game: GAME12, size }); if (lg) await big(page);
+      await openGame(page, size);
+      await U.hit(page, '#reviewBtn'); await page.waitForFunction(() => window.__coach.st.mode === 'review'); await page.waitForTimeout(200);
+      const r = await page.evaluate(() => {
+        const on = (e) => e && e.getClientRects().length > 0, bx = (e) => { const b = e.getBoundingClientRect(); return { id: e.id, l: b.left, t: b.top, r: b.right, b: b.bottom }; };
+        const items = [...document.querySelectorAll('#navControls > *')].filter(on).map(bx), pos = document.getElementById('navPos'), rg = document.createRange();
+        rg.selectNodeContents(pos);
+        return { items, text: pos.textContent, sw: pos.scrollWidth, cw: pos.clientWidth, lines: [...new Set([...rg.getClientRects()].filter((q) => q.width).map((q) => Math.round(q.top)))].length };
+      });
+      const what = size.width + 'x' + size.height + (lg ? ' 130%' : ''), id = (k) => r.items.find((x) => x.id === k), pos = id('navPos'), nx = id('navNext'), last = id('navLast');
+      assert.equal(r.text, 'Move 11 (22/22)', what + ': the place text');
+      assert.ok(r.sw <= r.cw + 0.5, what + ': the place text is whole (' + r.sw + ' wide in ' + r.cw + ')');
+      assert.equal(r.lines, 1, what + ': on one line');
+      for (const o of r.items) if (o !== pos) assert.ok(o.r <= pos.l + 0.5 || o.l >= pos.r - 0.5 || o.b <= pos.t + 0.5 || o.t >= pos.b - 0.5, what + ': ' + o.id + ' is clear of the place text: ' + JSON.stringify([o, pos]));
+      assert.ok(last.t < nx.b && nx.t < last.b, what + ': "»" on Next’s line: ' + JSON.stringify([nx, last]));
+      const rows = rowsOf(r.items.filter((o) => o.id !== 'navPos').concat([pos]).map((o) => ({ t: (o.t + o.b) / 2 })));
+      note('C1b ' + what + ': ' + rows + ' rows (main ' + MAIN[what] + ')');
+      assert.ok(rows <= MAIN[what], what + ': no more rows than main: ' + rows);
+      await shot(page, 'c1b_review_row' + (lg ? '_130' : ''), { clip: { x: 300, y: Math.max(0, pos.t - 70), width: size.width - 300, height: 160 } });
     }
     return page;
   }],
@@ -118,12 +160,22 @@ const cases = [
       assert.deepEqual(await named(WORDS.v2full), ['v3dBtn'], what + ': its name in full screen');
       await shot(page, 'c2_fs_3d');
     }
+    // Fix round 1, fix 11: on a touch screen the narrow "3D" button is at least 44px wide (G3's touch size), in the line above
+    // the board and in full screen
+    for (const size of sizes.filter((x) => x.width < 400)) {
+      await page.context().close();
+      page = await U.open(size, club(), { game: GAME12, tab: 'play', size, ls: { [KHINT]: 'true' } });
+      await openGame(page, size);
+      const w = () => page.evaluate(() => { const b = document.getElementById('v3dBtn').getBoundingClientRect(); return [b.width, b.height]; });
+      let x = await w(); assert.ok(x[0] >= 44 && x[1] >= 44, size.width + ': touch, the button is 44px or more: ' + x);
+      await U.hit(page, '#fullBtn'); await fsOpen(page);
+      x = await w(); assert.ok(x[0] >= 44 && x[1] >= 44, size.width + ': touch, full screen: ' + x);
+    }
     return page;
   }],
-  // Not fixed (a question for Suresh): at 360x568 the bubble can only get more room if the board is narrower than the screen,
-  // and FS1's criterion 3 has the upright board as wide as the screen (fs1.spec.js Fix 6 checks the scrolling bubble and its
-  // fade). The case measures what is cut and checks the bubble is there; the "not cut" check waits for the answer.
-  ['C3 (measured, a question): at 360x568 in full screen, how much of Rani’s bubble is cut (a lesson’s steps, the three hints, a missed puzzle)', async (vp) => {
+  // Criterion 3 is withdrawn (Suresh, 2026-12-07): the board keeps its full width; a long message scrolls in the bubble with
+  // the fade, as on main (fs1.spec.js Fix 6 checks it). The case only measures how much scrolls.
+  ['C3 (withdrawn, measured only): at 360x568 in full screen, how much of Rani’s bubble is cut (a lesson’s steps, the three hints, a missed puzzle)', async (vp) => {
     if (vp.width !== 360) return { skip: '360x568 is opened from the 360 run' };
     const size = { width: 360, height: 568 }, ls = { [KFS]: 'true' }, cuts = [];
     const bub0 = (page) => page.evaluate(() => { const b = document.querySelector('#coachStrip .bub'); if (!b || !b.getClientRects().length) return null; return { cut: b.scrollHeight > b.clientHeight + 1, sh: b.scrollHeight, ch: b.clientHeight, text: b.textContent.replace(/\s+/g, ' ').trim().slice(0, 60) }; });
@@ -155,18 +207,25 @@ const cases = [
     const size = { width: 320, height: 568 }, page = await newPage(vp, club(), { game: GAME12, tab: 'play', size });
     await big(page); await openGame(page, size);
     await U.hit(page, '#reviewBtn'); await page.waitForFunction(() => window.__coach.st.mode === 'review');
-    const wide = () => page.evaluate(() => { const t = document.getElementById('vTitle'), r = t.getBoundingClientRect(); return { sw: document.documentElement.scrollWidth, vw: innerWidth, title: t.textContent, right: r.right }; });
+    // fix round 1, fix 9: and no word of the title is broken across two lines ("Engine’s" stays whole)
+    const wide = () => page.evaluate(() => {
+      const t = document.getElementById('vTitle'), r = t.getBoundingClientRect(), rg = document.createRange(), broken = [];
+      const tw = document.createTreeWalker(t, 4);
+      for (let n = tw.nextNode(); n; n = tw.nextNode()) for (const m of n.nodeValue.matchAll(/\S+/g)) { rg.setStart(n, m.index); rg.setEnd(n, m.index + m[0].length); if (new Set([...rg.getClientRects()].filter((q) => q.width).map((q) => Math.round(q.top))).size > 1) broken.push(m[0]); }
+      return { sw: document.documentElement.scrollWidth, vw: innerWidth, title: t.textContent, right: r.right, broken };
+    });
     for (let i = 0; i < 3; i++) {
       const w = await wide();
       assert.ok(w.sw <= w.vw && w.right <= w.vw + 0.5, 'no sideways scroll, the title inside: ' + JSON.stringify(w));
+      assert.deepEqual(w.broken, [], 'no word broken across lines: ' + JSON.stringify(w));
       await page.locator('#navNext').click(); await page.waitForTimeout(200);
     }
     await page.evaluate(() => document.getElementById('coach').scrollIntoView()); await shot(page, 'c4_verdict_320_130');
     return page;
   }],
-  // A sideways phone in full screen is measured, not asserted: the picture is as high as the screen and the letters touch its
-  // top and bottom edges, so there is no free strip for the line on it (a question for Suresh, see the report).
-  ['C5: the 3D gesture line covers none of the near row’s file letters (upright, wide, sideways; full screen and not)', async (vp) => {
+  // U5-D11 (fix round 1, fix 5): a sideways phone in full screen has no free strip on the picture (the letters touch its top
+  // and bottom edges): there the line stands in the right column, above the buttons, off the board and clear of the bubble.
+  ['C5, U5-D11: the 3D gesture line covers none of the near row’s file letters; sideways in full screen it is above the buttons', async (vp) => {
     if (vp.width !== 360) return { skip: 'all sizes are opened from the 360 run' };
     let page;
     for (const size of [{ width: 360, height: 800 }, { width: 412, height: 915 }, { width: 1280, height: 900 }, { width: 915, height: 412 }, { width: 640, height: 360 }]) for (const fsOn of [false, true]) {
@@ -178,39 +237,63 @@ const cases = [
       const m = await letters3d(page), what = size.width + 'x' + size.height + (fsOn ? ' full screen' : '');
       assert.ok(m.line, what + ': the line is up');
       const ov = Math.max(0, Math.min(m.line.b, m.letters.b) - Math.max(m.line.t, m.letters.t)) * (Math.min(m.line.r, m.letters.r) > Math.max(m.line.l, m.letters.l) ? 1 : 0);
-      note('C5 ' + what + ': line ' + Math.round(m.line.t) + '-' + Math.round(m.line.b) + ', letters ' + Math.round(m.letters.t) + '-' + Math.round(m.letters.b) + ', overlap ' + ov.toFixed(1) + 'px');
-      if (fsOn && size.width > size.height && size.width < 1000) continue; // a sideways phone in full screen: the question
+      note('C5 ' + what + ': line ' + Math.round(m.line.l) + ',' + Math.round(m.line.t) + '-' + Math.round(m.line.r) + ',' + Math.round(m.line.b) + ', letters ' + Math.round(m.letters.t) + '-' + Math.round(m.letters.b) + ', overlap ' + ov.toFixed(1) + 'px');
       assert.ok(ov <= 0.5, what + ': the line covers the letters by ' + ov.toFixed(1) + 'px');
+      if (fsOn && size.width > size.height && size.width < 1000) {
+        // with a message in the bubble too (Hint), the line stays where it is: right column, just above the buttons
+        await page.locator('#hintBtn').click(); await page.waitForTimeout(300);
+        const k = await page.evaluate(() => {
+          const bx = (s) => { const e = document.querySelector(s); if (!e || !e.getClientRects().length) return null; const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };
+          return { line: bx('#hint3d'), board: bx('#board'), row: bx('.boardcol > .controls:not([hidden])'), bub: bx('#coachStrip .bub'), name: bx('.boardcol > .pbot .pname') };
+        });
+        const hit = (a, c) => !!a && !!c && a.l < c.r - 0.5 && a.r > c.l + 0.5 && a.t < c.b - 0.5 && a.b > c.t + 0.5;
+        assert.ok(k.line, what + ': the line is still up with the hint: ' + JSON.stringify(k));
+        assert.ok(k.line.l >= k.board.r - 0.5, what + ': the line is right of the board: ' + JSON.stringify(k));
+        assert.ok(k.line.b <= k.row.t + 0.5 && k.row.t - k.line.b <= 12, what + ': just above the buttons: ' + JSON.stringify(k));
+        assert.ok(!hit(k.line, k.bub) && !hit(k.line, k.name), what + ': clear of the bubble and the name line: ' + JSON.stringify(k));
+        await shot(page, 'c5_side_fs_line');
+      }
       if (size.width === 360 && !fsOn) await shot(page, 'c5_line_360');
     }
     return page;
   }],
   // ---------- B. Accessibility and focus ----------
-  ['C6: the board’s coordinates are 4.5:1 or more on light and dark squares (and on a last-move square), light and dark theme', async (vp) => {
+  // Fix round 1, fix 10: also on a selected square and a hint square; and a letter keeps one colour whatever its square shows
+  // (U5's first version turned a dark square's letter from near-white to near-black when it became the last move). The letter
+  // is read against what is right behind it: its own background where it has one, else the square under its overlay.
+  ['C6: the board’s coordinates are 4.5:1 or more on light and dark squares (plain, last move, selected, hint), light and dark theme; one colour each', async (vp) => {
     const page = await newPage(vp, club(), { game: GAME12, tab: 'play' });
     await openGame(page, vp);
+    const STATES = { plain: null, 'last move': 'last', selected: 'sel', hint: 'hl' };
     for (const scheme of ['light', 'dark']) {
       await page.emulateMedia({ colorScheme: scheme }); await page.waitForTimeout(100);
-      for (const last of [false, true]) {
-        const r = await page.evaluate(([fn, last]) => {
+      const fgs = { light: new Set(), dark: new Set() };
+      for (const [state, cls] of Object.entries(STATES)) {
+        const r = await page.evaluate(([fn, cls]) => {
           const C = eval('(' + fn + ')')(), out = [];
           document.querySelectorAll('#board .sq .coord').forEach((c) => {
-            const sq = c.closest('.sq'), had = sq.classList.contains('last'); if (last && !had) sq.classList.add('last');
-            const bg = C.p(getComputedStyle(sq).backgroundColor), ov = getComputedStyle(sq, '::before'), lay = sq.classList.contains('last') && ov.content !== 'none' ? C.p(ov.backgroundColor) : null;
-            const under = lay ? C.over(lay, bg) : bg, fg = C.p(getComputedStyle(c).color), a = C.lum(fg), b = C.lum(under);
-            out.push({ sq: sq.dataset.sq, kind: sq.classList.contains('l') ? 'light' : 'dark', ratio: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) });
-            if (last && !had) sq.classList.remove('last');
+            const sq = c.closest('.sq'), had = ['last', 'sel', 'hl'].filter((k) => sq.classList.contains(k));
+            had.forEach((k) => sq.classList.remove(k)); if (cls) sq.classList.add(cls);
+            const bg = C.p(getComputedStyle(sq).backgroundColor), ov = getComputedStyle(sq, '::before'), lay = cls && ov.content !== 'none' ? C.p(ov.backgroundColor) : null;
+            const own = C.p(getComputedStyle(c).backgroundColor), mine = own.length > 3 && own[3] === 0 ? null : own;
+            const under = mine || (lay ? C.over(lay, bg) : bg), fg = C.p(getComputedStyle(c).color), a = C.lum(fg), b = C.lum(under);
+            out.push({ sq: sq.dataset.sq, kind: sq.classList.contains('l') ? 'light' : 'dark', fg: getComputedStyle(c).color, ratio: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) });
+            if (cls) sq.classList.remove(cls); had.forEach((k) => sq.classList.add(k));
           });
           return out;
-        }, [contrastFn.toString(), last]);
+        }, [contrastFn.toString(), cls]);
         assert.ok(r.length >= 15, 'coordinates on screen: ' + r.length);
         for (const k of ['light', 'dark']) {
-          const min = Math.min(...r.filter((x) => x.kind === k).map((x) => x.ratio));
-          note('C6 ' + scheme + ' theme, ' + k + ' squares' + (last ? ' with the last move' : '') + ': ' + min.toFixed(2) + ':1');
-          assert.ok(min >= 4.5, scheme + ' theme, ' + k + ' squares' + (last ? ', last move' : '') + ': ' + min.toFixed(2));
+          const g = r.filter((x) => x.kind === k), min = Math.min(...g.map((x) => x.ratio));
+          g.forEach((x) => fgs[k].add(x.fg));
+          note('C6 ' + scheme + ' theme, ' + k + ' squares, ' + state + ': ' + min.toFixed(2) + ':1');
+          assert.ok(min >= 4.5, scheme + ' theme, ' + k + ' squares, ' + state + ': ' + min.toFixed(2));
         }
       }
+      for (const k of ['light', 'dark']) assert.equal(fgs[k].size, 1, scheme + ' theme, ' + k + ' squares: one letter colour in every state: ' + [...fgs[k]]);
+      await page.evaluate(() => { const s = document.querySelector('#board .sq[data-sq="a1"]'); s.classList.add('sel'); document.querySelector('#board .sq[data-sq="b1"]').classList.add('last'); document.querySelector('#board .sq[data-sq="a2"]').classList.add('hl'); });
       await shot(page, 'c6_coords_' + scheme);
+      await page.evaluate(() => { document.querySelector('#board .sq[data-sq="a1"]').classList.remove('sel'); document.querySelector('#board .sq[data-sq="b1"]').classList.remove('last'); document.querySelector('#board .sq[data-sq="a2"]').classList.remove('hl'); });
     }
     return page;
   }],
@@ -219,7 +302,10 @@ const cases = [
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openGame(page, vp);
     const tr = () => page.evaluate(() => { const c = getComputedStyle(document.getElementById('evalfill')); return c.transitionDuration.split(',').map(parseFloat); });
-    assert.ok((await tr()).every((d) => d === 0), 'no transition: ' + JSON.stringify(await tr()));
+    assert.ok((await tr()).every((d) => d === 0), (PH(vp) ? 'the board screen' : 'wide') + ': no transition: ' + JSON.stringify(await tr()));
+    // fix round 1, fix 11: full screen too, as the title says
+    await enterFs(page);
+    assert.ok((await tr()).every((d) => d === 0), 'full screen: no transition: ' + JSON.stringify(await tr()));
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     assert.ok((await tr()).some((d) => d > 0), 'it still moves without reduce motion');
     return page;
@@ -236,19 +322,29 @@ const cases = [
     assert.equal(await page.evaluate(() => document.getElementById('view3dLive').getAttribute('aria-live')), 'polite', 'a polite live region');
     return page;
   }],
-  ['C9: turning from phone to wide never puts the focus on the tab bar; a keyboard answer to a quiz on wide keeps the focus on Next', async (vp) => {
+  // Fix round 1, fix 8: in a game the mode bar's button is "Train instead" (Enter would leave the game), so it is no twin of
+  // the Close bar's Close: a control with no twin on wide gives the focus to the coach card's heading (#stripCue too).
+  // Fix 7: after the card's Next by keyboard on wide, the focus is on the new question's Safe, not on the page.
+  ['C9: turning from phone to wide never puts the focus on the tab bar or a button that leaves; a keyboard quiz on wide keeps the focus on its controls', async (vp) => {
     if (vp.width === 412) return { skip: 'the switch is checked from the 360 run, the quiz at 1280' };
     let page;
     if (vp.width === 360) {
-      const want = { actGear: { id: 'settingsBtn' }, actText: { id: 'modeExit' }, actClose: { id: 'modeExit' }, hintBtn: { id: 'hintBtn' } };
+      const want = { actGear: 'settingsBtn', actText: 'vTitle', actClose: 'vTitle', hintBtn: 'hintBtn', stripCue: 'vTitle' };
       for (const id of Object.keys(want)) {
         if (page) await page.context().close();
-        page = await newPage(vp, club(), { game: GAME12, tab: 'play' }); await openGame(page, vp);
+        const size = id === 'stripCue' ? { width: 360, height: 640 } : vp; // the arrow shows where the bubble is under the fold
+        page = await newPage(vp, club(), { game: GAME12, tab: 'play', size }); await openGame(page, size);
+        if (id === 'stripCue') { // the second hint is longer than the room under the board at 360x640: the arrow shows
+          for (let i = 0; i < 2; i++) { await page.locator('#hintBtn').click(); await page.waitForTimeout(400); }
+          await page.waitForFunction(() => { const c = document.getElementById('stripCue'); return c && !c.hidden && c.getClientRects().length; }, null, { timeout: 5000 });
+        }
         await page.locator('#' + id).focus(); await page.waitForTimeout(1100); // the player's last tap is more than a second ago
+        assert.equal((await active(page)).id, id, id + ': has the focus before the turn');
         await page.setViewportSize({ width: 1280, height: 900 }); await page.waitForTimeout(400);
         const a = await active(page);
         assert.ok(!a.inTabs && !a.body, id + ': the focus is not on the tab bar or the page: ' + JSON.stringify(a));
-        assert.equal(a.id, want[id].id, id + ': its place on the wide screen: ' + JSON.stringify(a));
+        assert.ok(!/Train instead/.test(a.text), id + ': not on "Train instead": ' + JSON.stringify(a));
+        assert.equal(a.id, want[id], id + ': its place on the wide screen: ' + JSON.stringify(a));
       }
       await page.context().close();
       page = await newPage(vp, club(), {}); await startRated(page); await solvePuzzle(page); await page.waitForTimeout(400);
@@ -260,13 +356,23 @@ const cases = [
     }
     page = await newPage(vp, club(), { tab: 'train' });
     await page.locator('#panel-train [data-train="safety"]').click();
-    await page.waitForFunction(() => { const c = window.__coach.st; return c.mode === 'quiz' && c.qz && c.qz.mv && !c.busy; }, null, { timeout: 20000 });
+    const ready = () => page.waitForFunction(() => { const c = window.__coach.st; return c.mode === 'quiz' && c.qz && c.qz.mv && !c.qz.answered && !c.busy; }, null, { timeout: 20000 });
+    await ready();
+    // the keyboard alone from here: Tab to Safe, Enter, Enter on the card's Next, and the next question's controls
+    for (let i = 0; i < 200 && (await active(page)).id !== 'qSafe'; i++) await page.keyboard.press('Tab'); // past the 64 squares
+    assert.equal((await active(page)).id, 'qSafe', 'Tab reaches Safe');
     for (const k of ['qSafe', 'qBlunder']) {
-      await page.locator('#' + k).focus(); await page.keyboard.press('Enter'); await page.waitForTimeout(400);
-      const a = await active(page);
+      if (k === 'qBlunder') { await page.keyboard.press('Tab'); assert.equal((await active(page)).id, 'qBlunder', 'Tab from Safe reaches Blunder'); }
+      await page.keyboard.press('Enter'); await page.waitForTimeout(400);
+      let a = await active(page);
       assert.deepEqual([a.act, a.card], ['next', 'sessionCard'], k + ' by keyboard: the focus is on the card’s Next: ' + JSON.stringify(a));
       await page.keyboard.press('Enter');
-      await page.waitForFunction(() => { const c = window.__coach.st; return c.mode === 'quiz' && c.qz && c.qz.mv && !c.qz.answered && !c.busy; }, null, { timeout: 20000 });
+      await ready(); await page.waitForTimeout(300);
+      a = await active(page);
+      assert.equal(a.id, 'qSafe', 'after Next: the focus is on the new question’s Safe, not the page: ' + JSON.stringify(a));
+      await page.keyboard.press('Tab'); a = await active(page);
+      assert.ok(!a.body && !/Start 10 rated/.test(a.text), 'and Tab goes on inside the question: ' + JSON.stringify(a));
+      await page.keyboard.press('Shift+Tab');
     }
     return page;
   }],
@@ -319,28 +425,82 @@ const cases = [
     await shot(page, 'c12_note');
     return page;
   }],
-  ['C14: after the winning move the coach shows the end message, no stale tip; on a phone the bubble is above the end card, on screen', async (vp) => {
-    const page = await newPage(vp, club(), { game: MATE1, tab: 'play' });
-    await openGame(page, vp);
-    await move(page, 'h5', 'f7');
-    await page.waitForFunction(() => window.__coach.st.recorded && !window.__coach.st.busy, null, { timeout: 20000 }); await page.waitForTimeout(500);
-    const r = await page.evaluate(() => {
-      const on = (e) => !!e && e.getClientRects().length > 0, q = (s) => document.querySelector(s), box = (e) => { const b = e.getBoundingClientRect(); return { t: b.top, b: b.bottom }; };
-      return { fb: window.__coach.st.fb, vTitle: on(q('#vTitle')) ? q('#vTitle').textContent : null, vTip: on(q('#vTip')), strip: on(q('#coachStrip .bub')) ? Object.assign(box(q('#coachStrip .bub')), { text: q('#coachStrip .bub').textContent }) : null,
-        end: on(q('#gameEnd')) ? box(q('#gameEnd')) : null, vh: innerHeight, page: document.body.innerText };
-    });
-    assert.equal(r.fb.title, 'Checkmate. You win!', 'the end message');
-    assert.ok(!r.fb.tip, 'no tip after the last move: ' + r.fb.tip);
-    assert.ok(!/Careful with the queen/.test(r.page), 'the opening tip is gone from the screen');
-    if (PH(vp)) {
-      assert.ok(r.strip && /Checkmate\. You win!/.test(r.strip.text), 'Rani says it: ' + JSON.stringify(r.strip));
-      assert.ok(r.end && r.strip.b <= r.end.t, 'the bubble is above the end card: ' + JSON.stringify([r.strip, r.end]));
-      assert.ok(r.strip.b <= r.vh && r.strip.t >= 0, 'and on screen: ' + JSON.stringify(r.strip));
-    } else {
-      assert.equal(r.vTitle, 'Checkmate. You win!', 'the coach card says it');
-      assert.equal(r.vTip, false, 'no tip in the coach card');
+  // U5-D9 (Suresh, fix round 1, fix 4): in full screen during a lesson (its steps, and its game, whose goal card full screen
+  // hides) the name in the top line is a button: a tap or Enter shows the course goal again in Rani's bubble, in the goal's own
+  // words; the next coach message replaces it. Its name is the name plus "Course goal". Not there in an ordinary game.
+  ['C13, U5-D9: in full screen during a lesson, the name in the top line is a button that shows the course goal again', async (vp) => {
+    if (vp.width !== 360) return { skip: 'a phone in full screen, from the 360 run' };
+    let page = await U.open(vp, club(), { ls: { [KFS]: 'true' } });
+    const goalBtn = () => page.getByRole('button', { name: RULES + ', ' + GOAL, exact: true });
+    await startLesson(page); await fsOpen(page); await page.waitForTimeout(300);
+    const unitGoal = await page.evaluate(() => window.__coach.st.ls.unit.goal);
+    assert.equal(await goalBtn().count(), 1, 'the lesson’s name is a button named "' + RULES + ', ' + GOAL + '"');
+    const box = await goalBtn().boundingBox();
+    assert.ok(box.height >= 44, 'a 44px touch target: ' + JSON.stringify(box));
+    assert.ok(!(await bubble(page)).title.startsWith(GOAL), 'the bubble has the lesson step');
+    await U.hit(page, '#fullGoal'); await page.waitForTimeout(200);
+    let b = await bubble(page);
+    assert.equal(b.title, GOAL + ' · ' + RULES, 'a tap: the goal’s title in the bubble');
+    assert.ok(b.text.includes(unitGoal), 'and the goal: ' + JSON.stringify(b));
+    await shot(page, 'c13_goal_lesson');
+    await U.hit(page, '#navNext'); await page.waitForTimeout(300);
+    b = await bubble(page); assert.ok(!b.title.startsWith(GOAL), 'the next step replaces it: ' + JSON.stringify(b));
+    await page.locator('#fullGoal').focus(); await page.keyboard.press('Enter'); await page.waitForTimeout(200);
+    b = await bubble(page); assert.equal(b.title, GOAL + ' · ' + RULES, 'Enter shows it too');
+    // the lesson's game: the goal shows until the first move (FS1), then the name brings it back
+    await page.context().close();
+    page = await U.open(vp, club(), { ls: { [KFS]: 'true' } });
+    await page.evaluate(() => window.__coach.startPart('opening', 'apply')); await fsOpen(page); await idle(page);
+    const gameGoal = await page.evaluate(() => window.__coach.st.goal.text);
+    const black = await page.evaluate(() => window.__coach.st.user === 'b'); // the lesson's game gives either side
+    await move(page, black ? 'd7' : 'e2', black ? 'd5' : 'e4'); await page.waitForFunction(() => !window.__coach.st.busy && window.__coach.st.fb && !window.__coach.st.fb.tmp, null, { timeout: 20000 }); await idle(page);
+    b = await bubble(page); assert.ok(!b.title.startsWith(GOAL), 'after the first move Rani speaks of the move: ' + JSON.stringify(b));
+    const name = await page.evaluate(() => document.getElementById('fullName').textContent);
+    assert.equal(await page.getByRole('button', { name: name + ', ' + GOAL, exact: true }).count(), 1, 'the game’s name is the button');
+    await U.hit(page, '#fullGoal'); await page.waitForTimeout(200);
+    b = await bubble(page); assert.equal(b.title, GOAL + ' · ' + OPENING, 'the goal again'); assert.ok(b.text.includes(gameGoal), JSON.stringify(b));
+    await shot(page, 'c13_goal_game');
+    // an ordinary game: no button
+    await page.context().close();
+    page = await U.open(vp, club(), { game: GAME12, tab: 'play', ls: { [KFS]: 'true' } }); await openGame(page, vp); await fsOpen(page);
+    assert.equal(await page.locator('#fullGoal').isVisible(), false, 'no goal button in an ordinary game');
+    return page;
+  }],
+  // U5-D10 (Suresh, fix round 1, fix 2): the end card keeps the end message; Rani's line (the bubble on a phone, the coach card
+  // on wide) has her own comment on the last move ("Best move"), without the stale tip, and none of the end card's words. Her
+  // bubble stays under the button rows (U2-D3), so the end card's buttons are where they are on main (main: Review this game
+  // 24px on screen at 360x640, 50px at 360x800; New game 0px and 44px).
+  ['C14, U5-D10: after the winning move the end card has the end message; Rani has her own comment, no stale tip, no repeat', async (vp) => {
+    const MAIN = { '360x640': { review: 24, newgame: 0 }, '360x800': { review: 50, newgame: 44 } };
+    let page;
+    for (const size of (vp.width === 360 ? [{ width: 360, height: 640 }, vp] : [vp])) {
+      if (page) await page.context().close();
+      page = await newPage(vp, club(), { game: MATE1, tab: 'play', size });
+      await openGame(page, size);
+      await move(page, 'h5', 'f7');
+      await page.waitForFunction(() => window.__coach.st.recorded && !window.__coach.st.busy, null, { timeout: 20000 }); await page.waitForTimeout(1500);
+      const r = await page.evaluate(() => {
+        const on = (e) => !!e && e.getClientRects().length > 0, q = (s) => document.querySelector(s), nav = q('.tabs');
+        const bot = nav && on(nav) && getComputedStyle(nav).position === 'fixed' ? nav.getBoundingClientRect().top : innerHeight;
+        const vis = (re) => { const b = [...document.querySelectorAll('#gameEnd .ec-btns button')].find((x) => on(x) && re.test(x.textContent)); if (!b) return null; const r = b.getBoundingClientRect(); return Math.max(0, Math.min(r.bottom, bot) - Math.max(r.top, 0)); };
+        return { fb: window.__coach.st.fb, coach: on(q('#coach')) ? q('#coach').innerText : '', strip: on(q('#coachStrip .bub')) ? q('#coachStrip .bub').textContent : null,
+          endT: on(q('#gameEnd .ec-title')) ? q('#gameEnd .ec-title').textContent : null, endX: on(q('#gameEnd .ec-text')) ? q('#gameEnd .ec-text').textContent : null,
+          review: vis(/Review this game/), newgame: vis(/New game/), page: document.body.innerText };
+      });
+      const what = size.width + 'x' + size.height;
+      assert.deepEqual([r.endT, r.endX], ['Checkmate. You win!', 'Great finish. Review it, then try a stronger opponent.'], what + ': the end card keeps the end message');
+      assert.equal(r.fb.title, 'Best move', what + ': Rani’s own comment on the winning move');
+      assert.ok(!r.fb.tip, what + ': no tip after the last move: ' + r.fb.tip);
+      assert.ok(!/Careful with the queen/.test(r.page), what + ': the opening tip is gone from the screen');
+      const line = PH(size) ? r.strip : r.coach;
+      assert.ok(line && /Best move/.test(line), what + ': her line says it: ' + line);
+      assert.ok(!line.includes(r.endT) && !line.includes(r.endX), what + ': her line repeats none of the end card’s words: ' + line);
+      if (MAIN[what]) {
+        note('C14 ' + what + ': on screen, Review this game ' + r.review + 'px (main ' + MAIN[what].review + '), New game ' + r.newgame + 'px (main ' + MAIN[what].newgame + ')');
+        assert.ok(r.review >= MAIN[what].review - 0.5 && r.newgame >= MAIN[what].newgame - 0.5, what + ': the end card’s buttons are as visible as on main: ' + JSON.stringify([r.review, r.newgame]));
+      }
+      await shot(page, 'c14_mate');
     }
-    await shot(page, 'c14_mate');
     return page;
   }],
   ['C15 (not reproduced, kept as a check): after Flip the hint’s arrow and the last move’s arrow stand on the same squares', async (vp) => {
@@ -381,7 +541,10 @@ const cases = [
     assert.deepEqual(r, { tab: 'path', card: 'panel-path', shown: true }, 'the drill’s card is on the Learn tab, on screen');
     return page;
   }],
-  ['C18: U5-D3 "Welcome", U5-D4 the notes, U5-D2 the credit, U5-D7 "Solved!" once on a screen', async (vp) => {
+  // U5-D7 is withdrawn (fix round 1, fix 1): "Solved!" shows as on main; Rani's bubble leads with it at every size, inside the
+  // screen at 360x640 (and in full screen at 360x640 and 360x568; outside full screen at 360x568 the bubble starts under the
+  // fold, as on main)
+  ['C18: U5-D3 "Welcome", U5-D4 the notes, U5-D2 the credit; "Solved!" leads Rani’s bubble at every size (U5-D7 withdrawn)', async (vp) => {
     let page = await newPage(vp, prof(), {});
     const fb = await st(page, 'fb');
     assert.deepEqual([fb.title, fb.text], [WORDS.welcome, WORDS.readyText], 'U5-D3: the first open Play card');
@@ -392,13 +555,19 @@ const cases = [
     const S = await page.evaluate(() => Object.fromEntries(Object.keys(window.Avatar.SETS).map((k) => [k, Avatar.SETS[k].note])));
     assert.ok(S.royal.endsWith(WORDS.royalEnd), 'U5-D4: Royal Ivory: ' + S.royal);
     for (const k of Object.keys(S)) if (/Full 3D/.test(S[k])) assert.ok(S[k].endsWith(WORDS.royalEnd), k + ': ' + S[k]);
-    await page.context().close();
-    page = await U.open(vp, club(), {});
-    await startRated(page); await solvePuzzle(page); await page.waitForTimeout(500);
-    const seen = await page.evaluate(() => { let n = 0; const tw = document.createTreeWalker(document.body, 4); for (let t = tw.nextNode(); t; t = tw.nextNode()) { const e = t.parentElement; if (/Solved/.test(t.nodeValue) && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden') n++; } return n; });
-    assert.equal(seen, 1, 'U5-D7: "Solved!" once');
-    assert.equal(await page.evaluate(() => [...document.querySelectorAll('#sessionCard h3')].map((h) => h.textContent).join('|')), 'Solved!', 'the message title keeps it');
-    await shot(page, 'c18_solved');
+    const sizes = vp.width === 360 ? [[{ width: 360, height: 640 }, false, true], [{ width: 360, height: 640 }, true, true], [{ width: 360, height: 568 }, true, true], [{ width: 360, height: 568 }, false, false], [vp, false, true]] : [[vp, false, true]];
+    for (const [size, fsOn, inView] of sizes) {
+      await page.context().close();
+      page = await U.open(size, club(), { size, ls: fsOn ? { [KFS]: 'true' } : {} });
+      await startRated(page); if (fsOn) await fsOpen(page);
+      await solvePuzzle(page); await page.waitForTimeout(600);
+      // a wide screen has no bubble for a puzzle: the set's card says it (its title), as on main
+      const what = size.width + 'x' + size.height + (fsOn ? ' full screen' : ''), b = PH(size) ? await bubble(page) : await page.evaluate(() => { const h = document.querySelector('#sessionCard h3'); if (!h || !h.getClientRects().length) return null; const r = h.getBoundingClientRect(); return { title: h.textContent, tTop: r.top, tBottom: r.bottom, vh: innerHeight, card: 'sessionCard' }; });
+      assert.ok(b && /^Solved/.test(b.title), what + ': Rani’s bubble (wide: the set’s card) leads with "Solved!": ' + JSON.stringify(b));
+      note('C18 ' + what + ': "Solved!" in the bubble at ' + Math.round(b.tTop) + '-' + Math.round(b.tBottom) + ' (screen ' + b.vh + ')');
+      if (inView) assert.ok(b.tTop >= 0 && b.tBottom <= b.vh, what + ': and on screen: ' + JSON.stringify(b));
+      if (size.height === 640 && !fsOn) await shot(page, 'c18_solved');
+    }
     return page;
   }],
   // ---------- D. Finish ----------
@@ -410,29 +579,52 @@ const cases = [
     for (const sel of rows) assert.equal(await check(sel), !touch, sel + (touch ? ': no hover on touch' : ': a hover state'));
     await page.evaluate(() => window.__coach.openSettings('look')); await page.waitForTimeout(300);
     assert.equal(await check('#lookSet [data-set="ramayana"]'), !touch, 'a set tile' + (touch ? ': no hover on touch' : ': a hover state'));
+    // fix round 1, fix 11: the rule is the set tiles'; the coach choice above them (its own grid) is as before
+    const coach = await page.evaluate(() => { const b = [...document.querySelectorAll('#lookSet [data-coach]')].find((x) => !x.classList.contains('on')); return b ? b.dataset.coach : null; });
+    assert.ok(coach, 'a coach tile that is not picked');
+    assert.equal(await check('#lookSet [data-coach="' + coach + '"]'), false, 'a coach tile: no hover change');
     return page;
   }],
-  ['C20: on an upright phone the cheer’s stars spread around the board (not one row) and cover no square, button or word', async (vp) => {
+  // Fix round 1, fix 6: counted per side (above, below): in full screen upright (a solved puzzle: a game's end closes full
+  // screen), where main's single row sat under the board over the bubble, a side with two or more stars has two rows or more.
+  ['C20: on an upright phone the cheer’s stars spread around the board, two rows on each side that has stars, covering no square, button, word or picture', async (vp) => {
     if (!PH(vp)) return { skip: 'upright phones' };
     let page;
-    for (const size of [{ width: 360, height: 640 }, vp]) {
+    const runs = [[{ width: 360, height: 640 }, 'game'], [vp, 'game'], [vp, 'puzzle, full screen']];
+    if (vp.width === 360) runs.push([{ width: 360, height: 640 }, 'puzzle, full screen']);
+    for (const [size, kind] of runs) {
       if (page) await page.context().close();
-      page = await U.open(size, club(), { game: MATE1, tab: 'play', size });
-      await openGame(page, size);
-      await page.locator('#board .sq[data-sq="h5"]').click(); await page.locator('#board .sq[data-sq="f7"]').click();
+      if (kind === 'game') {
+        page = await U.open(size, club(), { game: MATE1, tab: 'play', size });
+        await openGame(page, size);
+        await page.locator('#board .sq[data-sq="h5"]').click(); await page.locator('#board .sq[data-sq="f7"]').click();
+      } else {
+        page = await U.open(size, club(), { size, ls: { [KFS]: 'true' } });
+        await startRated(page); await fsOpen(page); await solvePuzzle(page);
+      }
       await page.waitForSelector('.cheerfx .star', { timeout: 20000 }); await page.waitForTimeout(120);
       const r = await page.evaluate(() => {
         const b = document.getElementById('board').getBoundingClientRect(), stars = [...document.querySelectorAll('.cheerfx .star')].filter((e) => getComputedStyle(e).visibility !== 'hidden').map((e) => e.getBoundingClientRect());
         const hit = (a, c) => a.left < c.right && a.right > c.left && a.top < c.bottom && a.bottom > c.top;
         const keep = [...document.querySelectorAll('button, a, img, svg, canvas')].filter((e) => e.getClientRects().length && !e.closest('.cheerfx')).map((e) => e.getBoundingClientRect());
-        return { n: stars.length, rows: [...new Set(stars.map((s) => Math.round(s.top + s.height / 2)))].length, onBoard: stars.filter((s) => hit(s, b)).length, onControl: stars.filter((s) => keep.some((k) => hit(s, k))).length };
+        const words = []; const tw = document.createTreeWalker(document.body, 4), rg = document.createRange();
+        for (let n = tw.nextNode(); n; n = tw.nextNode()) { const pe = n.parentElement; if (!pe || !/\S/.test(n.nodeValue) || pe.closest('.cheerfx, #board') || !pe.getClientRects().length || getComputedStyle(pe).visibility === 'hidden') continue; rg.selectNodeContents(n); for (const q of rg.getClientRects()) if (q.width && q.height) words.push(q); }
+        const per = {}; for (const s of stars) { const k = s.bottom <= b.top ? 'above' : s.top >= b.bottom ? 'below' : 'beside'; (per[k] = per[k] || new Set()).add(Math.round(s.top + s.height / 2)); }
+        const count = {}; for (const s of stars) { const k = s.bottom <= b.top ? 'above' : s.top >= b.bottom ? 'below' : 'beside'; count[k] = (count[k] || 0) + 1; }
+        const bub = document.querySelector('#coachStrip .bub'), bb = bub && bub.getClientRects().length ? bub.getBoundingClientRect() : null;
+        return { fs: document.documentElement.dataset.fs === '1', onBubble: bb ? stars.filter((s) => hit(s, bb)).length : 0, n: stars.length, count, rows: Object.fromEntries(Object.entries(per).map(([k, v]) => [k, v.size])), onBoard: stars.filter((s) => hit(s, b)).length, onControl: stars.filter((s) => keep.some((k) => hit(s, k))).length, onWord: stars.filter((s) => words.some((k) => hit(s, k))).length };
       });
-      const what = size.width + 'x' + size.height;
-      note('C20 ' + what + ': ' + r.n + ' stars in ' + r.rows + ' rows');
+      const what = size.width + 'x' + size.height + ' ' + kind;
+      note('C20 ' + what + ': ' + r.n + ' stars, per side ' + JSON.stringify(r.count) + ' in rows ' + JSON.stringify(r.rows) + ', ' + r.onBubble + ' over the bubble’s box (its blank part, U3-D12)');
+      if (kind !== 'game') assert.ok(r.fs, what + ': in full screen');
       assert.ok(r.n >= 4, what + ': stars: ' + JSON.stringify(r));
-      assert.ok(r.rows >= 2, what + ': not one row: ' + JSON.stringify(r));
-      assert.deepEqual([r.onBoard, r.onControl], [0, 0], what + ': none on a square or a button: ' + JSON.stringify(r));
-      await shot(page, 'c20_stars');
+      // full screen upright: the bubble is right under the board, where main's single row sat: two rows on each side. A game's
+      // end (never in full screen, FS-D22) has its "You" line and the end card 42px under the board: one row is all the free
+      // space there holds (main: the same row), and it is not over Rani's bubble (her bubble is under the end card's buttons)
+      if (kind !== 'game') for (const k of Object.keys(r.count)) if (r.count[k] >= 2) assert.ok(r.rows[k] >= 2, what + ': the stars ' + k + ' the board are in two rows or more, not one: ' + JSON.stringify(r));
+      if (kind === 'game') assert.equal(r.onBubble, 0, what + ': none over Rani’s bubble: ' + JSON.stringify(r));
+      assert.deepEqual([r.onBoard, r.onControl, r.onWord], [0, 0, 0], what + ': none on a square, a button, a picture or a word: ' + JSON.stringify(r));
+      await shot(page, 'c20_stars' + (kind === 'game' ? '' : '_fs'));
     }
     return page;
   }],

@@ -43,18 +43,23 @@ test('U5-D2 and U5-D3: the in-app credit names the original artists, as the READ
   assert.ok(!app.includes('Ready when you are'), 'the old title is gone');
 });
 
-test('Criterion 6: the board’s coordinates are 4.5:1 or more on light and dark squares, and on a last-move square, in light and dark theme', () => {
+// Fix round 1, fix 10: a letter has its own square's colour right behind it (the coordinate's background), so what a square
+// shows (last move, selected, hint, check) never changes the letter's colour or its contrast. Pinned: the light theme's colours.
+test('Criterion 6: each coordinate is 4.5:1 or more on its own square colour, which it keeps behind it in every state; one colour per square, every theme', () => {
   const css = read('src/head.html');
   const block = (re) => { const m = css.match(re); assert.ok(m, 'theme block ' + re); return m[1]; };
   const themes = { light: block(/:root \{([\s\S]*?)\n\}/), 'dark (system)': block(/:root:not\(\[data-theme="light"\]\) \{([\s\S]*?)\n {2}\}/), 'dark (chosen)': block(/:root\[data-theme="dark"\] \{([\s\S]*?)\n\}/) };
   for (const [name, b] of Object.entries(themes)) {
     const v = (k) => { const m = b.match(new RegExp('--' + k + ':\\s*([^;]+);')); assert.ok(m, name + ': --' + k); return m[1].trim(); };
-    const last = v('last').match(/[\d.]+/g).map(Number);
-    const L = hex(v('sq-light')), Dk = hex(v('sq-dark')), cl = hex(v('coord-light')), cd = hex(v('coord-dark')), cdl = hex(v('coord-dark-last'));
-    const r = { light: ratio(cl, L), dark: ratio(cd, Dk), 'light, last move': ratio(cl, over(last, L)), 'dark, last move': ratio(cdl, over(last, Dk)) };
+    const r = { light: ratio(hex(v('coord-light')), hex(v('sq-light'))), dark: ratio(hex(v('coord-dark')), hex(v('sq-dark'))) };
     for (const [k, x] of Object.entries(r)) assert.ok(x >= 4.5, name + ' theme, ' + k + ' squares: ' + x.toFixed(2));
+    assert.ok(!/--coord-dark-last/.test(b), name + ': no second colour for a last-move square');
   }
-  assert.ok(/\.sq\.d\.last \.coord \{ color: var\(--coord-dark-last\); \}/.test(css), 'a last-move dark square uses its own colour');
+  const light = themes.light, pin = (k) => light.match(new RegExp('--' + k + ':\\s*([^;]+);'))[1].trim();
+  assert.deepEqual([pin('coord-light'), pin('coord-dark')], ['#5E3F24', '#24160C'], 'the light theme’s coordinate colours');
+  assert.ok(/\.sq\.l \.coord \{ color: var\(--coord-light\); background: var\(--sq-light\);[^}]*\}/.test(css), 'a light square’s letter has the light square behind it');
+  assert.ok(/\.sq\.d \.coord \{ color: var\(--coord-dark\); background: var\(--sq-dark\);[^}]*\}/.test(css), 'a dark square’s letter has the dark square behind it');
+  assert.ok(!/\.sq\.d\.last \.coord/.test(css), 'no colour of its own for a last-move square');
 });
 
 test('Criterion 20: on an upright phone (the board edge to edge) the stars spread over two rows above and below the board, never on it', () => {
@@ -89,8 +94,12 @@ test('Criterion 22: the 3D material cache key has the metalness; the U4 request-
   assert.ok(!/fonts\\\.\(googleapis\|gstatic\)/.test(c8), 'no font exclusion');
 });
 
-test('The spec is in the repo: docs/specs/polish.product.md with U5-D1 to U5-D8', () => {
+test('The spec is in the repo: docs/specs/polish.product.md with U5-D1 to U5-D11; criterion 3 and U5-D7 withdrawn (fix round 1)', () => {
   const s = read('docs/specs/polish.product.md');
-  for (let i = 1; i <= 8; i++) assert.ok(s.includes('U5-D' + i), 'U5-D' + i);
+  for (let i = 1; i <= 11; i++) assert.ok(s.includes('| U5-D' + i + ' |'), 'U5-D' + i);
   assert.ok(/approved by Suresh/.test(s));
+  assert.ok(s.includes('3. Withdrawn: the board keeps its full width; long messages scroll with the fade (Suresh, 2026-12-07)'), 'criterion 3 withdrawn');
+  assert.ok(/\| U5-D7 \| Withdrawn/.test(s), 'U5-D7 withdrawn');
+  for (const n of [5, 13, 14]) assert.ok(new RegExp('\\n' + n + '\\. [^\\n]*U5-D(9|10|11)').test(s), 'criterion ' + n + ' names its decision');
+  assert.ok(!/—/.test(s), 'no em dash');
 });

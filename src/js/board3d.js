@@ -605,10 +605,14 @@ var Board3D = (function () {
   }
 
   /* ---------- highlights & arrows ---------- */
-  var hlGeo = null, dotGeo = null, ringGeo = null, hlMats = {};
+  var hlGeo = null, dotGeo = null, ringGeo = null, dotRimGeo = null, ringRimGeo = null, hlMats = {};
+  /* U6: a move dot and a capture ring are green with a pale edge, so they show on a dark square (a dark green marble hid the
+     plain green dot) as well as on a light one */
+  var HL_RIM = '#fbf3df';
   function hlMat(c, o) { var k = c + o; return hlMats[k] || (hlMats[k] = new T.MeshBasicMaterial({ color: col(c), transparent: true, opacity: o, depthWrite: false })); }
   function addHl(sq, c, o, kind) {
-    var p = sqPos(sq), g = kind === 'dot' ? (dotGeo || (dotGeo = new T.CircleGeometry(0.15, 24))) : kind === 'ring' ? (ringGeo || (ringGeo = new T.RingGeometry(0.38, 0.47, 32))) : (hlGeo || (hlGeo = new T.PlaneGeometry(1, 1)));
+    var p = sqPos(sq), g = kind === 'dot' ? (dotGeo || (dotGeo = new T.CircleGeometry(0.13, 24))) : kind === 'ring' ? (ringGeo || (ringGeo = new T.RingGeometry(0.38, 0.46, 32)))
+      : kind === 'dotrim' ? (dotRimGeo || (dotRimGeo = new T.CircleGeometry(0.19, 24))) : kind === 'ringrim' ? (ringRimGeo || (ringRimGeo = new T.RingGeometry(0.35, 0.49, 32))) : (hlGeo || (hlGeo = new T.PlaneGeometry(1, 1)));
     var m = new T.Mesh(g, hlMat(c, o)); m.rotation.x = -Math.PI / 2; m.position.set(p.x, 0.012 + hlGroup.children.length * 0.0004, p.z); m.renderOrder = 2; hlGroup.add(m);
   }
   function clear(g) { while (g.children.length) { var c = g.children.pop(); if (c.geometry && c.userData.own) c.geometry.dispose(); } }
@@ -620,7 +624,7 @@ var Board3D = (function () {
     if (s.bad) addHl(s.bad, '#d64545', 0.55);
     if (s.check) addHl(s.check, '#e03b3b', 0.6);
     if (s.sel) addHl(s.sel, '#2f9e5b', 0.55);
-    Object.keys(s.targets || {}).forEach(function (q) { s.targets[q] === 'cap' ? addHl(q, '#1f6b4a', 0.8, 'ring') : addHl(q, '#1f6b4a', 0.55, 'dot'); });
+    Object.keys(s.targets || {}).forEach(function (q) { var cap = s.targets[q] === 'cap'; addHl(q, HL_RIM, 0.9, cap ? 'ringrim' : 'dotrim'); addHl(q, '#1f6b4a', 1, cap ? 'ring' : 'dot'); });
   }
   function drawArrows(s) {
     clear(arGroup);

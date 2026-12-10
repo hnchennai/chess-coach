@@ -131,9 +131,10 @@ const line = (page) => page.evaluate(() => {
   return { fs: document.documentElement.dataset.fs || null, top: r('fullTop'), board: r('board'), cv: { x: c.left, y: c.top, r: c.right, b: c.bottom, w: c.width, h: c.height }, v3d: r('v3dBtn'), reset: r('resetView'), full: r('fullBtn'), level: r('oppLevel'), who: r('oppName'), text: r('fullText'), exit: r('fullExit'),
     cut: nm && nm.getClientRects().length ? nm.scrollWidth > nm.clientWidth : null, vw: innerWidth, sw: document.documentElement.scrollWidth, sh: document.documentElement.scrollHeight, vh: innerHeight };
 });
+// The gesture line, by its id (U5-D11: on a sideways phone in full screen it stands in the button row, not on the picture)
 const hint = (page) => page.evaluate((txt) => {
-  const e = [...document.querySelectorAll('.b3d *')].find((x) => !x.children.length && x.textContent.trim() === txt && x.tagName !== 'BUTTON');
-  if (!e || !e.getClientRects().length || getComputedStyle(e).visibility === 'hidden') return null;
+  const e = document.getElementById('hint3d');
+  if (!e || e.textContent.trim() !== txt || !e.getClientRects().length || getComputedStyle(e).visibility === 'hidden') return null;
   const r = e.getBoundingClientRect(), c = document.querySelector('.b3d').getBoundingClientRect(), cs = getComputedStyle(e);
   return { text: e.textContent, x: r.left, y: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height, host: { x: c.left, y: c.top, r: c.right, b: c.bottom }, pe: cs.pointerEvents, color: cs.color, bg: cs.backgroundColor, size: parseFloat(cs.fontSize), loading: !!document.querySelector('.b3d.loading'), under: (document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) || {}).className || '' };
 }, WORDS.hint);
@@ -534,7 +535,17 @@ const cases = [
     await page.waitForFunction((t) => [...document.querySelectorAll('.b3d *')].some((x) => !x.children.length && x.textContent.trim() === t && x.getClientRects().length), WORDS.hint, { timeout: 3000 });
     const t1 = Date.now();
     await enter(page); // full screen keeps it (the same picture, resized)
-    assert.ok(await hint(page), 'in full screen too');
+    const hf = await hint(page);
+    assert.ok(hf, 'in full screen too');
+    // U5-D11: a sideways phone in full screen has it in the right column, just above the buttons, 0px over the board
+    if (await page.evaluate(() => matchMedia('(orientation: landscape) and (max-height: 499.98px)').matches)) {
+      const k = await page.evaluate(() => { const bx = (s) => { const e = document.querySelector(s); if (!e || !e.getClientRects().length) return null; const b = e.getBoundingClientRect(); return { x: b.left, y: b.top, r: b.right, b: b.bottom }; }; return { board: bx('#board'), row: bx('.boardcol > .controls:not([hidden])') }; });
+      assert.ok(k.board && k.row, 'the board and the buttons: ' + JSON.stringify(k));
+      assert.ok(hf.x >= k.board.r - 0.5, 'U5-D11: right of the board: ' + JSON.stringify([hf, k]));
+      assert.ok(hf.b <= k.row.y + 0.5 && k.row.y - hf.b <= 12, 'U5-D11: just above the buttons: ' + JSON.stringify([hf, k]));
+      const ov = Math.max(0, Math.min(hf.r, k.board.r) - Math.max(hf.x, k.board.x)) * Math.max(0, Math.min(hf.b, k.board.b) - Math.max(hf.y, k.board.y));
+      assert.equal(ov, 0, 'U5-D11: 0px over the board');
+    }
     await shot(page, 'hint-full');
     await page.waitForTimeout(Math.max(0, 3500 - (Date.now() - t1)));
     assert.ok(await hint(page), 'still there after 3.5 seconds');

@@ -106,6 +106,55 @@ const free = (page) => page.evaluate(() => {
 });
 const resetOn = (page) => page.evaluate(() => { const b = document.getElementById('resetView'); return !!b && b.getClientRects().length > 0 && !b.hidden; });
 const pressReset = async (page) => { await page.evaluate(() => document.getElementById('resetView').click()); await idle3d(page); await frames(page); };
+const squaresUnder = (page, bx) => page.evaluate(([fn, b]) => (0, eval)('(' + fn + ')')(b), [SQ_FN, bx]);
+// Exact, for small boxes over big zoomed squares (SQ_FN samples points): how many of the boxes lie over the squares where they
+// show (the board's four corners on screen, a convex shape, inside the picture). Separating axes: the box's two and the
+// shape's four edge normals; a box that only touches an edge (0.5px) does not count.
+const onSquares = (page, bx) => page.evaluate((list) => {
+  const D = window.Board3D.debug, c = document.querySelector('.b3dcanvas').getBoundingClientRect();
+  const q = [[-4, -4], [4, -4], [4, 4], [-4, 4]].map(([x, z]) => D.project(x, 0, z));
+  return list.filter((b0) => {
+    const b = { x: Math.max(b0.x, c.left) + 0.5, y: Math.max(b0.y, c.top) + 0.5, r: Math.min(b0.r, c.right) - 0.5, b: Math.min(b0.b, c.bottom) - 0.5 };
+    if (b.x >= b.r || b.y >= b.b) return false;
+    const bp = [[b.x, b.y], [b.r, b.y], [b.r, b.b], [b.x, b.b]], axes = [[1, 0], [0, 1]].concat(q.map((p, i) => { const n = q[(i + 1) % 4]; return [n.y - p.y, p.x - n.x]; }));
+    return axes.every(([ax, ay]) => { const pa = bp.map(([x, y]) => x * ax + y * ay), qa = q.map((p) => p.x * ax + p.y * ay); return Math.max(...pa) > Math.min(...qa) && Math.max(...qa) > Math.min(...pa); });
+  }).length;
+}, bx);
+// Rani's cheer, measured 120ms in: the stars, and how many lie on a button, a link or a picture outside the board (img, svg,
+// canvas), on a word, or on the 3D picture
+const burst = async (page) => {
+  await page.evaluate(() => { document.querySelectorAll('.cheerfx').forEach((e) => e.remove()); window.__coach.cheer(); });
+  await page.waitForSelector('.cheerfx .star', { timeout: 5000 }).catch(() => {});
+  await page.waitForTimeout(120);
+  return page.evaluate(() => {
+    const r = (e) => { const b = e.getBoundingClientRect(); return { x: b.left, y: b.top, r: b.right, b: b.bottom }; };
+    const stars = [...document.querySelectorAll('.cheerfx .star')].filter((e) => getComputedStyle(e).visibility !== 'hidden').map(r);
+    const hit = (a, c) => a.x < c.r && a.r > c.x && a.y < c.b && a.b > c.y;
+    const keep = [...document.querySelectorAll('button, a, img, svg, canvas')].filter((e) => e.getClientRects().length && !e.closest('.cheerfx') && !e.closest('#board')).map(r);
+    const words = [], tw = document.createTreeWalker(document.body, 4), rg = document.createRange();
+    for (let n = tw.nextNode(); n; n = tw.nextNode()) { const pe = n.parentElement; if (!pe || !/\S/.test(n.nodeValue) || pe.closest('.cheerfx, #board') || !pe.getClientRects().length || getComputedStyle(pe).visibility === 'hidden') continue; rg.selectNodeContents(n); for (const q of rg.getClientRects()) if (q.width && q.height) words.push({ x: q.left, y: q.top, r: q.right, b: q.bottom }); }
+    const pic = r(document.querySelector('.b3dcanvas'));
+    return { stars, onPic: stars.filter((x) => hit(x, pic)).length, onControl: stars.filter((x) => keep.some((k) => hit(x, k))).length, onWord: stars.filter((x) => words.some((k) => hit(x, k))).length };
+  });
+};
+// The squares' box on screen (the board's four corners) and the part of the picture the board is fitted to (frameK of its height)
+const boardBox = (page) => page.evaluate(() => {
+  const D = window.Board3D.debug, p = [[-4, -4], [4, -4], [-4, 4], [4, 4]].map(([x, z]) => D.project(x, 0, z)), c = document.querySelector('.b3dcanvas').getBoundingClientRect();
+  return { x: Math.min(...p.map((q) => q.x)), r: Math.max(...p.map((q) => q.x)), y: Math.min(...p.map((q) => q.y)), b: Math.max(...p.map((q) => q.y)), pic: { x: c.left, y: c.top, r: c.right, b: c.bottom, fb: c.top + c.height * D.cam().frame } };
+});
+// A square on screen: its four corners and middle, whether it is all in the picture and clear of the bubble, Rani's picture, the
+// name line and the bottom row, and a point in it that no other piece's tag covers (its middle when it can)
+const sqSpot = (page, sq) => page.evaluate((sq) => {
+  const D = window.Board3D.debug, f = sq.charCodeAt(0) - 97, k = +sq[1], at = (i, j) => D.project(f - 4 + i, 0, 4 - k + j);
+  const on = (e) => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
+  const bx = (s) => { const e = document.querySelector(s); if (!on(e)) return null; const b = e.getBoundingClientRect(); return { x: b.left, y: b.top, r: b.right, b: b.bottom }; };
+  const c = bx('.b3dcanvas'), over = ['#coachStrip .bub', '#fullRani', '#pieceLine'].map(bx).concat([...document.querySelectorAll('button, a')].filter((e) => on(e) && !e.closest('.b3d')).map((e) => { const b = e.getBoundingClientRect(); return { x: b.left, y: b.top, r: b.right, b: b.bottom }; })).filter(Boolean);
+  const inPic = (p) => p.x >= c.x - 0.5 && p.x <= c.r + 0.5 && p.y >= c.y - 0.5 && p.y <= c.b + 0.5, clear = (p) => over.every((b) => !(p.x > b.x && p.x < b.r && p.y > b.y && p.y < b.b));
+  const corners = [at(0, 0), at(1, 0), at(0, 1), at(1, 1)], mid = at(0.5, 0.5);
+  const tags = D.tags().filter((t) => t.visible && !t.gone && t.sq !== sq), free = (p) => tags.every((t) => Math.hypot(t.sx - p.x, t.sy - p.y) > t.sr + 3);
+  let pt = null; for (const [i, j] of [[0.5, 0.5], [0.3, 0.5], [0.7, 0.5], [0.5, 0.7], [0.3, 0.7], [0.7, 0.7], [0.5, 0.3], [0.3, 0.3], [0.7, 0.3]]) { const p = at(i, j); if (inPic(p) && clear(p) && free(p)) { pt = p; break; } }
+  return { all: corners.every(inPic), midOk: inPic(mid) && clear(mid), cornersClear: corners.every(clear), mid, pt };
+}, sq);
 
 const cases = [
   // ---------- criteria 1 to 4: where things are, measured against main ----------
@@ -203,7 +252,7 @@ const cases = [
     return page;
   }],
   // ---------- criterion 7: the two-finger slide ----------
-  ['C7: two fingers that move together slide the zoomed picture; a tap after it picks the square under the finger; the board’s middle stays in the picture; no slide at zoom 1; Reset view clears it; nothing of it is left in the normal box', async (vp) => {
+  ['C7: two fingers that move together slide the zoomed picture; a tap after it picks the square under the finger; the board stops at the picture’s edges; no slide at zoom 1; Reset view clears it; nothing of it is left in the normal box', async (vp) => {
     const size = sizes(vp)[0], what = tag(size);
     const page = await open(vp, size, { touch: true });
     const pic = () => page.evaluate(() => { const b = document.querySelector('.b3dcanvas').getBoundingClientRect(); return { x: b.left, y: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height }; });
@@ -218,11 +267,11 @@ const cases = [
     const z = await snap(page);
     assert.ok(z.cam.zoom < 0.75, what + ': zoomed in: ' + z.cam.zoom);
     const e0 = await page.evaluate(() => window.Board3D.screenOf('e4'));
-    await two(page, [m[0] - 50, m[1]], [m[0] + 50, m[1]], 48, 30, 0, 8);
+    await two(page, [m[0] - 50, m[1]], [m[0] + 50, m[1]], 48, -30, 0, 8);
     s = await snap(page);
     const e1 = await page.evaluate(() => window.Board3D.screenOf('e4'));
     near(s.cam.zoom, z.cam.zoom, 1e-9, what + ': the slide does not zoom');
-    near(e1.x - e0.x, 48, 1, what + ': the picture moves across with the fingers'); near(e1.y - e0.y, 30, 1, what + ': and down');
+    near(e1.x - e0.x, 48, 1, what + ': the picture moves across with the fingers'); near(e1.y - e0.y, -30, 1, what + ': and up');
     assert.equal(await resetOn(page), true, what + ': Reset view shows while the picture is slid');
     // a tap after the slide picks the square under the finger
     const list = await free(page);
@@ -230,12 +279,14 @@ const cases = [
     const p = list[0];
     await tap(page, Math.round(p.x), Math.round(p.y));
     assert.equal(await st(page, 'sel'), p.sq, what + ': after the slide a tap on ' + p.sq + ' (at ' + fx(p.x) + ',' + fx(p.y) + ') picks it');
-    // the limit: slid far to the right and down, then far to the left and up, the board's middle stays in the picture, at its edge
-    for (const [dx, dy, edge] of [[1, 1, 'right and bottom'], [-1, -1, 'left and top']]) {
+    // the limit (U6-D5, fix round 1, fix 2): slid far to the right and down, the board stops with its left and top edges at the
+    // picture's; far to the left and up, with its right edge at the picture's and its lower edge at the lower edge of the part
+    // the board is fitted to (upright: clear of the bubble). It never leaves the picture.
+    for (const [dx, dy, edge] of [[1, 1, 'right and down'], [-1, -1, 'left and up']]) {
       for (let i = 0; i < 7; i++) await two(page, [m[0] - 40 - dx * 120, m[1] - dy * 60], [m[0] + 40 - dx * 120, m[1] - dy * 60], dx * 240, dy * 120, 0, 8);
-      s = await snap(page);
-      assert.ok(s.mid[0] >= P.x - 0.5 && s.mid[0] <= P.r + 0.5 && s.mid[1] >= P.y - 0.5 && s.mid[1] <= P.b + 0.5, what + ': slid far to the ' + edge + ', the board’s middle is still in the picture: ' + s.mid.map(fx) + ' in ' + JSON.stringify(P));
-      near(s.mid[0], dx > 0 ? P.r : P.x, 1, what + ': at the ' + edge + ' edge (across)'); near(s.mid[1], dy > 0 ? P.b : P.y, 1, what + ': at the ' + edge + ' edge (down)');
+      const bb = await boardBox(page);
+      if (dx > 0) { near(bb.x, bb.pic.x, 1, what + ': slid far ' + edge + ', the board’s left edge stops at the picture’s'); near(bb.y, bb.pic.y, 1, what + ': its top edge at the picture’s top'); }
+      else { near(bb.r, bb.pic.r, 1, what + ': slid far ' + edge + ', the board’s right edge stops at the picture’s'); near(bb.b, bb.pic.fb, 1, what + ': its lower edge at the lower edge of the part it is fitted to'); }
     }
     // Reset view clears it: the board is back where it started
     await pressReset(page); s = await snap(page);
@@ -278,36 +329,20 @@ const cases = [
     const size = sizes(vp)[0], what = tag(size);
     const page = await open(vp, size, { touch: true });
     await reply(page);
-    const sqUnder = (bx) => page.evaluate(([fn, b]) => (0, eval)('(' + fn + ')')(b), [SQ_FN, bx]);
-    // the stars: none on a square, a button, a picture or a word. At the board's own view they go around the squares' part of
-    // the picture, where they went on main (upright phones: 4 or more, U3 fix round 2, Q6); zoomed in and slid, around the
-    // whole picture
-    const burst = async () => {
-      await page.evaluate(() => { document.querySelectorAll('.cheerfx').forEach((e) => e.remove()); window.__coach.cheer(); });
-      await page.waitForSelector('.cheerfx .star', { timeout: 5000 }).catch(() => {});
-      await page.waitForTimeout(120);
-      return page.evaluate(() => {
-        const r = (e) => { const b = e.getBoundingClientRect(); return { x: b.left, y: b.top, r: b.right, b: b.bottom }; };
-        const stars = [...document.querySelectorAll('.cheerfx .star')].filter((e) => getComputedStyle(e).visibility !== 'hidden').map(r);
-        const hit = (a, c) => a.x < c.r && a.r > c.x && a.y < c.b && a.b > c.y;
-        const keep = [...document.querySelectorAll('button, a, img, svg, canvas')].filter((e) => e.getClientRects().length && !e.closest('.cheerfx') && !e.closest('#board')).map(r);
-        const words = [], tw = document.createTreeWalker(document.body, 4), rg = document.createRange();
-        for (let n = tw.nextNode(); n; n = tw.nextNode()) { const pe = n.parentElement; if (!pe || !/\S/.test(n.nodeValue) || pe.closest('.cheerfx, #board') || !pe.getClientRects().length || getComputedStyle(pe).visibility === 'hidden') continue; rg.selectNodeContents(n); for (const q of rg.getClientRects()) if (q.width && q.height) words.push({ x: q.left, y: q.top, r: q.right, b: q.bottom }); }
-        const pic = r(document.querySelector('.b3dcanvas'));
-        return { stars, onPic: stars.filter((x) => hit(x, pic)).length, onControl: stars.filter((x) => keep.some((k) => hit(x, k))).length, onWord: stars.filter((x) => words.some((k) => hit(x, k))).length };
-      });
-    };
-    let s = await burst();
+    const sqUnder = (bx) => squaresUnder(page, bx);
+    // the stars: none on a square, a button, a picture or a word (how many: F1). Upright phones: 4 or more at the board's own
+    // view (U3 fix round 2, Q6)
+    let s = await burst(page);
     notes.push('C8 ' + what + ': ' + s.stars.length + ' stars in full screen 3D at the board’s own view');
-    assert.deepEqual([await sqUnder(s.stars), s.onControl, s.onWord], [[], 0, 0], what + ': no star on a square, a button, a picture or a word: ' + JSON.stringify(s));
+    assert.deepEqual([await onSquares(page, s.stars), s.onControl, s.onWord], [0, 0, 0], what + ': no star on a square, a button, a picture or a word: ' + JSON.stringify(s));
     if (UP(size)) assert.ok(s.stars.length >= 4, what + ': 4 stars or more on an upright phone: ' + s.stars.length);
-    // Reset view (after a pinch and a slide), in the top line, over no square; the stars then keep off the whole picture
+    // Reset view (after a pinch and a slide), in the top line, over no square; the stars still on no square
     const P = await page.evaluate(() => { const b = document.querySelector('.b3dcanvas').getBoundingClientRect(); return [Math.round(b.left + b.width / 2), Math.round(b.top + b.height * 0.35)]; });
     await two(page, [P[0] - 30, P[1]], [P[0] + 30, P[1]], 0, 0, 60, 6);
     await two(page, [P[0] - 40, P[1]], [P[0] + 40, P[1]], -40, 60, 0, 6);
-    s = await burst();
+    s = await burst(page);
     notes.push('C8 ' + what + ': ' + s.stars.length + ' stars zoomed in and slid');
-    assert.deepEqual([await sqUnder(s.stars), s.onPic, s.onControl, s.onWord], [[], 0, 0, 0], what + ', zoomed in and slid: no star on the picture, a button or a word: ' + JSON.stringify(s));
+    assert.deepEqual([await onSquares(page, s.stars), s.onControl, s.onWord], [0, 0, 0], what + ', zoomed in and slid: no star on a square, a button or a word: ' + JSON.stringify(s));
     const top = await page.evaluate(() => { const b = document.getElementById('fullTop').getBoundingClientRect(); return { x: b.left, y: b.top, r: b.right, b: b.bottom }; });
     const rv = await page.evaluate(() => { const b = document.getElementById('resetView').getBoundingClientRect(); return { x: b.left, y: b.top, r: b.right, b: b.bottom }; });
     assert.ok(rv.y >= top.y - 0.5 && rv.b <= top.b + 0.5, what + ': Reset view is in the top line: ' + JSON.stringify([rv, top]));
@@ -330,6 +365,172 @@ const cases = [
     const pv = await page.evaluate(() => { const b = document.getElementById('pvTag').getBoundingClientRect(); return { x: b.left, y: b.top, r: b.right, b: b.bottom }; });
     assert.ok(pv.y >= top.y - 0.5 && pv.b <= top.b + 0.5, what + ': the preview label is in the top line');
     assert.deepEqual(await sqUnder([pv]), [], what + ': the preview label lies over no square');
+    return page;
+  }],
+  // ---------- fix round 1 ----------
+  // Fix 1: the stars go around the board's part of the picture (where they went on main) at every angle; zoomed in or slid,
+  // around the squares as they show. u6-before.json "stars <size>": main's counts and stars (U6_BASE=write, main's www). As many
+  // as main or more, less only main's stars that would now lie on a square: main's picture ended where the board's part ends
+  // and hid the zoomed squares below it, which the taller picture (U6-D2) shows. The board is at main's pixels at every zoom.
+  ['F1: Rani’s cheer stars, upright: at the board’s own view, turned and at zoom 0.6 as many as on main or more (less main’s that would now lie on a square); zoomed right in and slid, none on a square; never on a square, a button, a picture or a word', async (vp) => {
+    if (!UP(vp)) return { skip: 'upright phones: only there the picture runs on under the bubble' };
+    let page;
+    const out = {};
+    for (const size of [sizes(vp)[0], ...(vp.width === 360 ? [{ width: 360, height: 640 }] : [])]) {
+      if (page) await page.context().close();
+      const what = tag(size), n = {};
+      page = await open(vp, size, { touch: true });
+      await reply(page);
+      const P = await page.evaluate(() => { const b = document.querySelector('.b3dcanvas').getBoundingClientRect(), f = window.Board3D.debug.cam().frame || 1; return [Math.round(b.left + b.width / 2), Math.round(b.top + b.height * f * 0.45)]; });
+      const base = BASE['stars ' + what], spots = {};
+      assert.ok(WRITE || (base && base.n && base.spots), what + ': u6-before.json has main’s stars');
+      const check = async (k) => {
+        const s = await burst(page); n[k] = s.stars.length; spots[k] = s.stars.map((b) => ({ x: fx(b.x), y: fx(b.y), r: fx(b.r), b: fx(b.b) }));
+        if (SHOTS && k === 'turned') await page.screenshot({ path: path.join(SHOTS, what + '_fix1_stars_turned.png') });
+        assert.deepEqual([await onSquares(page, s.stars), s.onControl, s.onWord], [0, 0, 0], what + ', ' + k + ': no star on a square, a button, a picture or a word: ' + JSON.stringify(s));
+        if (WRITE || !base.spots[k]) return;
+        const lost = await onSquares(page, base.spots[k]);
+        notes.push('F1 ' + what + ', ' + k + ': ' + n[k] + ' stars; main ' + base.n[k] + ', of which ' + lost + ' would now lie on a square');
+        if (k !== 'zoom 0.45, slid') assert.ok(n[k] >= base.n[k] - lost, what + ', ' + k + ': ' + n[k] + ' stars, main had ' + base.n[k] + ' (' + lost + ' of them would now lie on a square)');
+      };
+      await check('own view');
+      // turned: one finger across the board
+      await touch(page, 'touchStart', [P]); for (let i = 1; i <= 6; i++) await touch(page, 'touchMove', [[P[0] + 20 * i, P[1] + 5 * i]]); await touch(page, 'touchEnd', []);
+      await idle3d(page);
+      assert.equal((await cam(page)).turned, true, what + ': turned');
+      await check('turned');
+      await pressReset(page);
+      // zoom 0.6: two fingers 60px apart spread to 100px
+      await two(page, [P[0] - 30, P[1]], [P[0] + 30, P[1]], 0, 0, 20, 4); await idle3d(page);
+      near((await cam(page)).zoom, 0.6, 1e-9, what + ': zoom 0.6');
+      await check('zoom 0.6');
+      // right in, and slid
+      await two(page, [P[0] - 30, P[1]], [P[0] + 30, P[1]], 0, 0, 90, 8);
+      await two(page, [P[0] - 40, P[1]], [P[0] + 40, P[1]], -40, 60, 0, 6); await idle3d(page);
+      await check('zoom 0.45, slid');
+      notes.push('F1 ' + what + ': stars ' + JSON.stringify(n));
+      out['stars ' + what] = { n, spots };
+    }
+    if (WRITE) { const all = fs.existsSync(BASE_FILE) ? JSON.parse(fs.readFileSync(BASE_FILE, 'utf8')) : {}; Object.assign(all, out); fs.writeFileSync(BASE_FILE, JSON.stringify(all, null, 1) + '\n'); notes.push('wrote ' + Object.keys(out).join(', ') + ' to u6-before.json'); }
+    return page;
+  }],
+  // Fix 2: the slide's limit. At zoom 0.45, from both sides, every corner square (and the one next to it) can be slid fully into
+  // the picture (upright: the part the board is fitted to, above the bubble), its middle clear of the bubble and every button,
+  // and a tap there is for it (its piece's name shows); pushed further, the board stays: it never leaves the picture.
+  ['F2: zoomed right in, a slide brings every corner square fully into the picture, clear of the bubble and the buttons, and a tap there picks it; the board never leaves the picture (both sides)', async (vp) => {
+    const size = vp.width === 360 ? { width: 360, height: 568 } : sizes(vp)[0], what = tag(size);
+    const page = await open(vp, size, { touch: true, game: game([]) });
+    const R = Math.round;
+    for (const side of ['White', 'Black']) {
+      if (side === 'Black') { await pressReset(page); await flip(page); }
+      let bb = await boardBox(page);
+      const C = [R((bb.pic.x + bb.pic.r) / 2), R((bb.pic.y + bb.pic.fb) / 2)], MX = Math.min(C[0] - 50, size.width - C[0] - 50), MY = Math.min(C[1] - bb.pic.y - 10, size.height - C[1] - 10);
+      await two(page, [C[0] - 30, C[1]], [C[0] + 30, C[1]], 0, 0, 90, 8); await idle3d(page);
+      assert.equal((await cam(page)).zoom, 0.45, what + ' ' + side + ': zoomed right in');
+      for (const sq of ['a1', 'a2', 'h1', 'h2', 'a7', 'a8', 'h7', 'h8']) {
+        const lim = (v, m) => Math.max(-m, Math.min(m, v));
+        let s = await sqSpot(page, sq), dir = [0, 0];
+        for (let i = 0; i < 12; i++) {
+          const dx = lim(C[0] - s.mid.x, MX), dy = lim(C[1] - s.mid.y, MY);
+          if (Math.abs(dx) + Math.abs(dy) < 2) break;
+          dir = [Math.sign(dx), Math.sign(dy)];
+          const was = s.mid;
+          await two(page, [C[0] - 40, C[1]], [C[0] + 40, C[1]], R(dx), R(dy), 0, 4);
+          s = await sqSpot(page, sq);
+          if (Math.hypot(s.mid.x - was.x, s.mid.y - was.y) < 0.5) break; // the limit
+        }
+        // pushed on the same way as far as a stroke goes: the board stays where the limit holds it
+        await two(page, [C[0] - 40, C[1]], [C[0] + 40, C[1]], R(dir[0] * MX), R(dir[1] * MY), 0, 4);
+        s = await sqSpot(page, sq); bb = await boardBox(page);
+        assert.ok(s.all, what + ' ' + side + ': ' + sq + ' is fully in the picture: ' + JSON.stringify(s));
+        assert.ok(s.midOk, what + ' ' + side + ': ' + sq + '’s middle is on screen, clear of the bubble and every button: ' + JSON.stringify(s));
+        assert.ok(bb.x <= C[0] && bb.r >= C[0] && bb.y <= C[1] && bb.b >= C[1], what + ' ' + side + ', ' + sq + ': the board has not left the picture: ' + JSON.stringify([bb, C]));
+        if (sq === 'a1' && side === 'White') await shot(page, 'fix1_a1_at_045');
+        assert.ok(s.pt, what + ' ' + side + ': a point of ' + sq + ' to tap');
+        await page.evaluate(() => { window.__coach.st.nm = null; });
+        await tap(page, R(s.pt.x), R(s.pt.y));
+        assert.equal(await page.evaluate(() => (window.__coach.st.nm || {}).sq || null), sq, what + ' ' + side + ': a tap at ' + fx(s.pt.x) + ',' + fx(s.pt.y) + ' picks ' + sq);
+        near((await cam(page)).zoom, 0.45, 1e-9, what + ' ' + side + ': still zoomed right in');
+      }
+    }
+    return page;
+  }],
+  // Fix 3: the mouse wheel keeps 0.6 as its closest zoom in every fit (only a pinch reaches 0.45, in full screen); a wheel notch
+  // in from a pinch's 0.45 does not jump
+  ['F3: in full screen the wheel zooms in to 0.6, no closer; a pinch still reaches 0.45, and the wheel from there does not jump', async (vp) => {
+    if (vp.width !== 915) return { skip: 'the wide screen (1280x900)' };
+    const size = { width: 1280, height: 900 }, what = tag(size);
+    const page = await open(vp, size, { touch: true });
+    const C = await page.evaluate(() => { const b = document.querySelector('.b3dcanvas').getBoundingClientRect(); return [Math.round(b.left + b.width / 2), Math.round(b.top + b.height / 2)]; });
+    const wheel = (dy, k) => page.evaluate(([x, y, d, n]) => { for (let i = 0; i < n; i++) document.querySelector('.b3dcanvas').dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: d, clientX: x, clientY: y })); }, [C[0], C[1], dy, k]);
+    await wheel(-100, 30); await frames(page);
+    let c = await cam(page);
+    assert.deepEqual([c.fit, c.zoom], ['full', 0.6], what + ', full screen: the wheel in as far as it goes stops at 0.6');
+    await pressReset(page);
+    await two(page, [C[0] - 30, C[1]], [C[0] + 30, C[1]], 0, 0, 90, 8);
+    assert.equal((await cam(page)).zoom, 0.45, what + ': a pinch reaches 0.45');
+    await wheel(-100, 1); assert.equal((await cam(page)).zoom, 0.45, what + ': a wheel notch in from 0.45 stays at 0.45');
+    await wheel(100, 1); near((await cam(page)).zoom, 0.45 * 1.08, 1e-9, what + ': a notch out from there: 0.45 x 1.08');
+    return page;
+  }],
+  // Fix 4: three fingers down, one lifts: the two that stay go on from where they are (start distance, start zoom and their
+  // middle taken again), so their next move makes no jump in zoom or slide. Exact pointer events on the picture.
+  ['F4: three fingers, one lifts: a 1px move of the two that stay changes the zoom and the slide by about nothing', async (vp) => {
+    const size = sizes(vp)[0], what = tag(size);
+    const page = await open(vp, size, { touch: true });
+    const r = await page.evaluate(async () => {
+      const cv = document.querySelector('.b3dcanvas'), b = cv.getBoundingClientRect(), D = window.Board3D.debug;
+      const fr = () => new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
+      const ev = (type, id, x, y) => cv.dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: 'touch', isPrimary: id === 11, clientX: x, clientY: y, bubbles: true, cancelable: true }));
+      const cx = b.left + b.width / 2, cy = b.top + b.height * 0.3, c = () => { const k = D.cam(); return { zoom: k.zoom, pan: k.pan }; };
+      ev('pointerdown', 11, cx - 50, cy); ev('pointerdown', 12, cx + 50, cy); await fr();
+      ev('pointermove', 11, cx - 80, cy); ev('pointermove', 12, cx + 80, cy); await fr(); // 100px apart to 160: zoom 0.625
+      const z1 = c();
+      ev('pointerdown', 13, cx - 100, cy + 240); await fr(); // a third finger
+      ev('pointerup', 11, cx - 80, cy); await fr(); // the first lifts: 12 and 13 stay, 300px apart (not 100)
+      const z2 = c();
+      ev('pointermove', 13, cx - 100, cy + 241); await fr(); // 1px
+      const z3 = c();
+      ev('pointerup', 12, cx + 80, cy); ev('pointerup', 13, cx - 100, cy + 241); await fr();
+      return { z1, z2, z3 };
+    });
+    notes.push('F4 ' + what + ': ' + JSON.stringify(r));
+    assert.ok(r.z1.zoom < 1, what + ': zoomed in by the pinch: ' + r.z1.zoom);
+    near(r.z3.zoom, r.z2.zoom, 0.01, what + ': after a finger lifts, a 1px move does not jump the zoom');
+    near(r.z3.pan[0], r.z2.pan[0], 1, what + ': nor slide the picture across'); near(r.z3.pan[1], r.z2.pan[1], 1, what + ': nor down');
+    return page;
+  }],
+  // Fix 7: a tap during the slide's ease-back (zoom 1 again) is for the square that was under the finger when it pressed, as a
+  // press during Reset view's glide (FS-D28). Exact pointer events.
+  ['F7: a tap while the slide eases back picks the square that was under the finger at the press', async (vp) => {
+    const size = sizes(vp)[0], what = tag(size);
+    const page = await open(vp, size, { touch: true, game: game([]) });
+    const r = await page.evaluate(async () => {
+      const cv = document.querySelector('.b3dcanvas'), b = cv.getBoundingClientRect(), D = window.Board3D.debug;
+      const fr = (n) => new Promise((res) => { let k = n || 2; const f = () => (k-- > 0 ? requestAnimationFrame(f) : res()); f(); });
+      const ev = (type, id, x, y) => cv.dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: 'touch', isPrimary: id === 21, clientX: x, clientY: y, bubbles: true, cancelable: true }));
+      const cx = b.left + b.width / 2, cy = b.top + b.height * 0.3;
+      // pinch to 0.5, slide to the right, pinch back to 1: the ease-back starts
+      ev('pointerdown', 21, cx - 50, cy); ev('pointerdown', 22, cx + 50, cy); await fr();
+      ev('pointermove', 21, cx - 100, cy); ev('pointermove', 22, cx + 100, cy); await fr();
+      for (let i = 1; i <= 4; i++) { ev('pointermove', 21, cx - 100 + 30 * i, cy); ev('pointermove', 22, cx + 100 + 30 * i, cy); await fr(); }
+      const slid = D.cam().pan[0];
+      ev('pointermove', 21, cx + 70, cy); ev('pointermove', 22, cx + 170, cy); await fr(1);
+      ev('pointerup', 21, cx + 70, cy); ev('pointerup', 22, cx + 170, cy);
+      // a press on a White piece in the near rows that no other piece's tag covers, as the picture is now
+      const tags = D.tags().filter((t) => t.visible && !t.gone), at = (q) => window.Board3D.screenOf(q);
+      const q = ['a2', 'b2', 'c2', 'd2', 'e2', 'f2', 'g2', 'h2', 'b1', 'c1', 'd1', 'e1', 'f1', 'g1'].find((s) => { const p = at(s); return p.x > b.left + 20 && p.x < b.right - 20 && p.y > b.top + 20 && p.y < b.bottom - 20 && tags.every((t) => t.sq === s || Math.hypot(t.sx - p.x, t.sy - p.y) > t.sr + 4); });
+      const p0 = at(q), pan0 = D.cam().pan[0];
+      window.__coach.st.nm = null;
+      ev('pointerdown', 23, p0.x, p0.y); await fr(8);
+      const pan1 = D.cam().pan[0], p1 = at(q), z = D.cam().zoom;
+      ev('pointerup', 23, p0.x, p0.y); await fr();
+      return { slid, q, pan0, pan1, moved: Math.hypot(p1.x - p0.x, p1.y - p0.y), sqw: Math.abs(at('b1').x - at('a1').x), zoom: z, nm: (window.__coach.st.nm || {}).sq || null };
+    });
+    notes.push('F7 ' + what + ': ' + JSON.stringify(r));
+    assert.ok(r.q, what + ': a piece to press');
+    assert.ok(r.zoom >= 1 && r.moved > r.sqw, what + ': the picture eased back by more than a square while the finger was down: ' + JSON.stringify(r));
+    assert.equal(r.nm, r.q, what + ': the tap is for ' + r.q + ', under the finger at the press');
     return page;
   }],
   // ---------- the screenshots for the review ----------

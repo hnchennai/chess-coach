@@ -730,8 +730,11 @@ const cases = [
       await page.locator('#coachStrip .bub b').click(); await page.waitForTimeout(150);
       g = await geo(page);
       assert.equal(g.strip, null); for (const k of ['x', 'y', 'w', 'h']) assert.equal(g.canvas[k], cv[k], what + ': the 3D picture does not change size when the bubble hides (' + k + ')');
-      // where the bubble was is the picture's table now: a tap there picks no square and plays nothing
+      // where the bubble was is the picture's table now: with a piece picked, a tap there picks no square and plays nothing (a
+      // tap on any other square would move the piece, pick another or let it go)
+      const from = await page.evaluate(() => { const g = new window.Chess(); window.__coach.hist().forEach((m) => g.move(m)); const f = g.moves({ verbose: true })[0].from; window.Board3D.debug.tap(f); return f; });
       const was = await page.evaluate(() => [window.__coach.st.sel, window.__coach.hist().length]);
+      assert.equal(was[0], from, what + ': a piece is picked first (' + from + ')');
       await page.mouse.click(mid.x, mid.y); await page.waitForTimeout(150);
       assert.deepEqual(await page.evaluate(() => [window.__coach.st.sel, window.__coach.hist().length]), was, what + ': a tap where the bubble was lands on no square');
       await page.locator('#fullRani').click(); g = await geo(page);

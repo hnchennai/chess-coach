@@ -560,13 +560,18 @@
   var cheerWait = 0;
   function cheer() { if (!booted || cheerWait) return; cheerWait = setTimeout(function () { cheerWait = 0; cheerNow(); }, 0); }
   function cheerNow() { Delight.cheer({ board: $('board'), strip: $('coachStrip'), frame: starFrame }); }
-  /* U6 (criterion 8): upright in full screen the 3D picture runs on under Rani's bubble. While the board is at its own view
-     (not turned, zoomed or slid) its squares are in the picture's top part (frame3d), and the stars go around that part, where
-     they went before U6. Turned, zoomed or slid: around the whole picture, so none is ever on a square. */
+  /* U6 (criterion 8, fix round 1, fix 1): upright in full screen the 3D picture runs on under Rani's bubble. The stars go
+     around the picture's top part (frame3d), where they went before U6, while the squares are inside it: at zoom 1 or further
+     out, at any angle. Zoomed in or slid, the squares reach past it: the stars go around the squares as they show (their box,
+     inside the picture), so none is on a square. */
   function starFrame() {
-    if (!st.v3d || !b3host || b3host.hidden || !window.Board3D || Board3D.isTurned()) return null;
-    var f = frame3d(), r = b3host.getBoundingClientRect();
-    return f > 0 && f < r.height ? { left: r.left, top: r.top, right: r.right, bottom: r.top + f, width: r.width, height: f } : null;
+    if (!st.v3d || !b3host || b3host.hidden || !window.Board3D) return null;
+    var f = frame3d(), r = b3host.getBoundingClientRect(), q = Board3D.squares ? Board3D.squares() : null;
+    if (!(f > 0 && f < r.height)) return null;
+    var o = { left: r.left, top: r.top, right: r.right, bottom: r.top + f };
+    if (q && (q.left < o.left - 1 || q.top < o.top - 1 || q.right > o.right + 1 || q.bottom > o.bottom + 1)) o = { left: Math.max(q.left, r.left), top: Math.max(q.top, r.top), right: Math.min(q.right, r.right), bottom: Math.min(q.bottom, r.bottom) };
+    o.width = o.right - o.left; o.height = o.bottom - o.top;
+    return o;
   }
   /* Settings: Sounds for everyone, Vibration on Android only (U3 wording: these two words only) */
   function renderSound() {

@@ -64,9 +64,14 @@ test('U6-D2, U6-D3: the CSS, the app and the 3D board agree on the frame; the ge
   assert.match(b3, /\(sp\.y1 - sp\.y0\) \/ frameK <= 1\.94/, 'the board is fitted to the frame’s height');
   assert.match(b3, /if \(frameK < 1\) oy \+= \(1 - frameK\) \* h \/ 2;/, 'and centred in it');
   assert.ok(!/data-fs|dataset\.fs|fullTop|boardcol/.test(b3), 'board3d.js still does not look at the page for it');
-  // criterion 8: the stars go around the squares' part at the board's own view, around the whole picture otherwise
+  // criterion 8 (fix round 1, fix 1): the stars go around the board's part of the picture while the squares are inside it (any
+  // angle), around the squares as they show (inside the picture) when they reach past it
   assert.match(app, /Delight\.cheer\(\{ board: \$\('board'\), strip: \$\('coachStrip'\), frame: starFrame \}\)/);
-  assert.match(app, /function starFrame\(\) \{\s*if \(!st\.v3d \|\| !b3host \|\| b3host\.hidden \|\| !window\.Board3D \|\| Board3D\.isTurned\(\)\) return null;/);
+  assert.match(app, /function starFrame\(\) \{\s*if \(!st\.v3d \|\| !b3host \|\| b3host\.hidden \|\| !window\.Board3D\) return null;\s*var f = frame3d\(\), r = b3host\.getBoundingClientRect\(\), q = Board3D\.squares \? Board3D\.squares\(\) : null;/);
+  assert.match(app, /var o = \{ left: r\.left, top: r\.top, right: r\.right, bottom: r\.top \+ f \};\s*if \(q && \(q\.left < o\.left - 1 \|\| q\.top < o\.top - 1 \|\| q\.right > o\.right \+ 1 \|\| q\.bottom > o\.bottom \+ 1\)\) o = \{ left: Math\.max\(q\.left, r\.left\), top: Math\.max\(q\.top, r\.top\), right: Math\.min\(q\.right, r\.right\), bottom: Math\.min\(q\.bottom, r\.bottom\) \};/, 'the frame, or the squares as they show');
+  assert.ok(!/isTurned/.test(app.slice(app.indexOf('function starFrame'), app.indexOf('function renderSound'))), 'not whether the view is turned');
+  assert.match(b3, /screenOf: screenOf, squares: squares,/, 'the 3D board tells where its squares are');
+  assert.match(b3, /var SQ4 = \[\[-4, -4\], \[4, -4\], \[-4, 4\], \[4, 4\]\];/, 'the corners of the squares');
   assert.match(dl, /n = stars\(o\.board, o\.frame\);/);
   for (const f of ['js/app.js', 'js/board3d.js', 'js/delight.js']) assert.equal(read('www/' + f), src(f), 'www/' + f + ' is built from src');
 });
@@ -76,7 +81,8 @@ test('U6-D5: the slide is the full fit’s, under zoom 1, once a frame from both
   assert.match(b3, /function slideOK\(\) \{ return fitName === 'full' && zoom < 1; \}/);
   assert.match(b3, /function slide\(\) \{[\s\S]*?if \(slideOK\(\) && \(mx !== drag\.mx \|\| my !== drag\.my\)\) \{ pan\.x \+= mx - drag\.mx; pan\.y \+= my - drag\.my;/, 'the picture moves as far as the fingers’ middle');
   assert.match(b3, /if \(dirty\) \{ placeCam\(\);/); assert.ok(b3.indexOf('slide();') < b3.indexOf('if (dirty) { placeCam();'), 'once a frame, before the picture is drawn');
-  assert.match(b3, /pan\.x = clamp\(pan\.x, -w \/ 2 \/ k, w \/ 2 \/ k\); pan\.y = clamp\(pan\.y, \(oy - h \/ 2\) \/ k, \(oy \+ h \/ 2\) \/ k\);/, 'the board’s middle stays in the picture');
+  // fix round 1, fix 2: the squares' edge stops at the picture's edge (down: at the lower edge of the board's part)
+  assert.match(b3, /if \(slideOK\(\)\) \{\s*cam\.setViewOffset\(w, h, 0, oy, w, h\);[\s\S]*?SQ4\.forEach\([\s\S]*?pan\.x = clamp\(pan\.x, Math\.min\(0, w - x1\) \/ k, Math\.max\(0, -x0\) \/ k\); pan\.y = clamp\(pan\.y, Math\.min\(0, frameK \* h - y1\) \/ k, Math\.max\(0, -y0\) \/ k\);\s*\}\s*cam\.setViewOffset\(w, h, pan\.x \? -pan\.x \* k : 0, pan\.y \? oy - pan\.y \* k : oy, w, h\);/, 'every square can come into view; the board never leaves it');
   assert.match(b3, /function panBack\(\) \{ return !!\(pan\.x \|\| pan\.y\) && !slideOK\(\) && !home; \}/, 'at zoom 1 or further out it eases back');
   assert.match(b3, /if \(panBack\(\)\) \{ if \(calm\(\)\) pan\.x = pan\.y = 0;/, 'with reduce motion at once');
   assert.match(b3, /az = azGoal = 0; pol = f\.pol; zoom = 1; pan\.x = pan\.y = 0; home = null;/, 'Reset view at once clears it');
@@ -85,4 +91,21 @@ test('U6-D5: the slide is the full fit’s, under zoom 1, once a frame from both
   assert.match(b3, /\|\| !!\(pan\.x \|\| pan\.y\)\); \} \/\* U6-D5: or slid \*\//, 'Reset view shows while a slide is on');
   assert.match(b3, /idle: function \(\) \{ return !anims\.length && !home && Math\.abs\(azGoal - az\) <= 0\.001 && !panBack\(\); \}/);
   const B = loadB3(); B.setFit('full'); assert.deepEqual(JSON.parse(JSON.stringify([B.isTurned()])), [false], 'a new board in full screen is not turned or slid');
+});
+
+test('U6 fix round 1: the wheel stops at 0.6 in every fit; three fingers, one lifts: the pinch goes on from there; a press while the slide eases back', () => {
+  const b3 = src('js/board3d.js');
+  // fix 3: the wheel never goes in past the normal box's closest, and a notch in from a pinch's 0.45 stays there
+  assert.match(b3, /addEventListener\('wheel', function \(e\) \{ e\.preventDefault\(\); if \(home\) landHome\(\); zoom = zoomTo\(Math\.max\(e\.deltaY > 0 \? zoom \* 1\.08 : zoom \/ 1\.08, Math\.min\(zoom, FITS\.normal\.zmin\)\)\);/);
+  const w = (zoom, dy) => Math.max(dy > 0 ? zoom * 1.08 : zoom / 1.08, Math.min(zoom, 0.6));
+  let z = 1; for (let i = 0; i < 30; i++) z = w(z, -1); assert.equal(z, 0.6, 'in as far as it goes: 0.6');
+  assert.equal(w(0.45, -1), 0.45, 'from 0.45 a notch in stays'); assert.equal(w(0.45, 1), 0.45 * 1.08, 'and a notch out goes out');
+  // fix 4: when one of three fingers lifts, the pinch starts again from the two that stay (distance, zoom, middle)
+  assert.match(b3, /function pinchFrom\(\) \{\s*var ids = Object\.keys\(ptrs\), a = ptrs\[ids\[0\]\], b = ptrs\[ids\[1\]\];\s*pinch0 = Math\.hypot\(a\.x - b\.x, a\.y - b\.y\);\s*if \(drag\) \{ drag\.d0 = zoom; drag\.mx = \(a\.x \+ b\.x\) \/ 2; drag\.my = \(a\.y \+ b\.y\) \/ 2; \}/);
+  assert.match(b3, /else if \(n === 2 && drag && drag\.pinch\) pinchFrom\(\);/, 'one of three lifts');
+  assert.match(b3, /else if \(ids\.length === 2\) \{ if \(drag\) \{ drag\.moved = true; drag\.pinch = true; \} pinchFrom\(\); \}/, 'the second finger comes down');
+  assert.match(b3, /else if \(ids\.length === 2\) pinchFrom\(\);/, 'after Reset view\'s jump');
+  // fix 7: a press while the slide eases back reads the square under the finger then (as during Reset view's glide)
+  assert.match(b3, /var pre; if \(home\) \{ pre = pick\(e\) \|\| null; landHome\(\); \}\s*\/\*[^*]*\*\/\s*else if \(panBack\(\)\) pre = pick\(e\) \|\| null;/);
+  for (const f of ['js/app.js', 'js/board3d.js']) assert.equal(read('www/' + f), src(f), 'www/' + f + ' is built from src');
 });

@@ -1006,7 +1006,9 @@ const cases = [
     return page;
   }],
   // ---------- the layout around the picture (FS-D24, FS1's rules still hold with the new parts) ----------
-  ['FS-D14, FS-D24: in full screen the bubble is never over the 3D picture, the picture’s size does not follow the message, and a long message fits or scrolls with its fade', async (vp) => {
+  // U6-D2 (in place of FS-D24): upright, the 3D picture now runs on under the bubble, which lies on its table: what stays is
+  // that the bubble, Rani's picture and the name line are never over a 3D square (sq: the board's four corners on screen)
+  ['FS-D14, FS-D24, U6-D2: in full screen the bubble is never over a 3D square, the picture’s size does not follow the message, and a long message fits or scrolls with its fade', async (vp) => {
     const sizes = vp.width === 360 ? [vp, { width: 360, height: 640 }, { width: 360, height: 568 }] : [vp];
     let page;
     for (const size of sizes) {
@@ -1015,23 +1017,23 @@ const cases = [
       page = await newPage(vp, club(), { game: GAME12, tab: 'play', set: 'ramayana', size, ls: SEEN });
       await openGame(page, size); await move(page, 'a2', 'a3'); await idle(page); await page.waitForFunction(() => /replied/.test(document.getElementById('coachStrip').textContent));
       await page.locator('#v3dBtn').click(); await wait3d(page); await enter(page); await page.waitForTimeout(200);
-      const geo = () => page.evaluate(() => { const r = (s) => { const e = document.querySelector(s); if (!e || !e.getClientRects().length) return null; const b = e.getBoundingClientRect(); return { x: b.left, y: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height }; }; const bub = document.querySelector('#coachStrip .bub'); return { cv: r('.b3dcanvas'), bub: r('#coachStrip .bub'), rani: r('#fullRani'), row: r('#playControls'), cut: bub ? bub.scrollHeight > bub.clientHeight + 1 : null, fade: document.getElementById('coachStrip').classList.contains('more'), text: bub ? bub.textContent : '', vh: innerHeight, sh: document.documentElement.scrollHeight }; });
+      const geo = () => page.evaluate(() => { const r = (s) => { const e = document.querySelector(s); if (!e || !e.getClientRects().length) return null; const b = e.getBoundingClientRect(); return { x: b.left, y: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height }; }; const bub = document.querySelector('#coachStrip .bub'); const D = window.Board3D.debug, p = [[-4, -4], [4, -4], [-4, 4], [4, 4]].map(([x, z]) => D.project(x, 0, z)); return { sq: { x: Math.min(...p.map((q) => q.x)), r: Math.max(...p.map((q) => q.x)), y: Math.min(...p.map((q) => q.y)), b: Math.max(...p.map((q) => q.y)) }, cv: r('.b3dcanvas'), bub: r('#coachStrip .bub'), rani: r('#fullRani'), row: r('#playControls'), cut: bub ? bub.scrollHeight > bub.clientHeight + 1 : null, fade: document.getElementById('coachStrip').classList.contains('more'), text: bub ? bub.textContent : '', vh: innerHeight, sh: document.documentElement.scrollHeight }; });
       const ov = (a, b) => Math.max(0, Math.min(a.r, b.r) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.b, b.b) - Math.max(a.y, b.y));
       let g = await geo();
       assert.ok(g.cv && g.bub && g.rani && g.row, what + ': the picture, the bubble, Rani and the buttons are on screen');
-      assert.equal(ov(g.bub, g.cv), 0, what + ': the bubble is not over the 3D picture'); assert.equal(ov(g.rani, g.cv), 0, what + ': nor Rani’s picture');
+      assert.equal(ov(g.bub, g.sq), 0, what + ': the bubble is not over a 3D square'); assert.equal(ov(g.rani, g.sq), 0, what + ': nor Rani’s picture');
       assert.match(g.text, /replied/); assert.ok(!g.cut || g.fade, what + ': the long message shows whole, or scrolls with a fade');
       assert.ok(g.sh <= g.vh, what + ': the page does not scroll');
-      const cv = g.cv;
+      const cv = g.cv, sq = g.sq;
       await page.locator('#coachStrip .bub b').click(); await page.waitForTimeout(150); g = await geo();
       assert.equal(g.bub, null); assert.deepEqual(g.cv, cv, what + ': the picture does not change when the bubble hides');
       await page.locator('#fullRani').click(); g = await geo(); assert.ok(g.bub); assert.deepEqual(g.cv, cv, what + ': nor when it shows again');
-      // a tapped piece's name line shows in the bubble's place, under the picture
+      // a tapped piece's name line shows in the bubble's place, under the squares
       const kn = await page.evaluate(() => { const g = new window.Chess(); window.__coach.hist().forEach((m) => g.move(m)); return g.SQUARES.find((q) => { const p = g.get(q); return p && p.color === 'w' && p.type === 'n'; }); });
       await page.evaluate((q) => window.Board3D.debug.tap(q), kn);
       const nm = await page.evaluate(() => { const e = document.getElementById('pieceLine'); if (!e || e.hidden || !e.getClientRects().length) return null; const b = e.getBoundingClientRect(); return { x: b.left, y: b.top, r: b.right, b: b.bottom, t: e.textContent }; });
       assert.ok(nm && /Hanuman/.test(nm.t), what + ': the name line shows for the tapped piece: ' + JSON.stringify(nm));
-      assert.equal(ov(nm, cv), 0, what + ': the name line is not over the 3D picture');
+      assert.equal(ov(nm, sq), 0, what + ': the name line is not over a 3D square');
       await shot(page, 'full-name-line');
     }
     return page;

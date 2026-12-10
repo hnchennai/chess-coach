@@ -263,11 +263,14 @@
     } catch (e) {}
     return out;
   }
-  function stars(board) {
+  /* frame: the box the squares are in, when it is smaller than the board's element (U6: the full screen 3D picture runs on under
+     Rani's bubble; the stars go around the squares, as before, not around the whole picture). Missing: the element's box. */
+  function stars(board, frame) {
     var d = doc(); if (!d || !board || !board.getClientRects().length) return 0;
     if (fx && fx.parentNode) fx.parentNode.removeChild(fx);
     clearTimeout(fxTimer);
-    var r = board.getBoundingClientRect(), w = W(), size = Math.max(14, Math.min(22, Math.round(r.width / 22)));
+    var b0 = board.getBoundingClientRect(), fr = null; try { fr = frame ? frame() : null; } catch (e) {}
+    var r = fr || b0, w = W(), size = Math.max(14, Math.min(22, Math.round(r.width / 22)));
     var spots = starSpots(r, w.innerWidth, w.innerHeight, size, keepOff(d, board)), hk = size * REACH / 2 + FLY;
     fx = d.createElement('div'); fx.className = 'cheerfx'; fx.setAttribute('aria-hidden', 'true');
     fx.innerHTML = spots.map(function (s, i) {
@@ -281,7 +284,7 @@
        the rest of the burst */
     function follow() {
       if (fx !== el || !el.parentNode) return;
-      var n = board.getBoundingClientRect(), dx = n.left - r.left, dy = n.top - r.top;
+      var n = board.getBoundingClientRect(), dx = n.left - b0.left, dy = n.top - b0.top;
       el.style.transform = 'translate(' + dx + 'px, ' + dy + 'px)';
       var av = keepOff(d, board), stars = el.children;
       spots.forEach(function (s, i) {
@@ -296,13 +299,14 @@
     fxTimer = setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); if (fx === el) fx = null; }, 760);
     return spots.length;
   }
-  /* o: { board, strip } elements (either may be missing or off screen) */
+  /* o: { board, strip } elements (either may be missing or off screen); o.frame: a function giving the squares' box, or null
+     for the board's own (stars) */
   function cheer(o) {
     o = o || {};
     play('chime');
     var moving = !cfg.still(), n = 0;
     if (moving) {
-      n = stars(o.board);
+      n = stars(o.board, o.frame);
       var s = o.strip;
       if (s && s.classList) { s.classList.remove('cheer'); void s.offsetWidth; s.classList.add('cheer'); clearTimeout(cheerTimer); cheerTimer = setTimeout(function () { s.classList.remove('cheer'); }, 650); }
       try { var C = W().Coach3D; if (C && C.cheer) C.cheer(); } catch (e) {}

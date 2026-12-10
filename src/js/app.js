@@ -559,7 +559,20 @@
      screen has been drawn for it */
   var cheerWait = 0;
   function cheer() { if (!booted || cheerWait) return; cheerWait = setTimeout(function () { cheerWait = 0; cheerNow(); }, 0); }
-  function cheerNow() { Delight.cheer({ board: $('board'), strip: $('coachStrip') }); }
+  function cheerNow() { Delight.cheer({ board: $('board'), strip: $('coachStrip'), frame: starFrame }); }
+  /* U6 (criterion 8, fix round 1, fix 1): upright in full screen the 3D picture runs on under Rani's bubble. The stars go
+     around the picture's top part (frame3d), where they went before U6, while the squares are inside it: at zoom 1 or further
+     out, at any angle. Zoomed in or slid, the squares reach past it: the stars go around the squares as they show (their box,
+     inside the picture), so none is on a square. */
+  function starFrame() {
+    if (!st.v3d || !b3host || b3host.hidden || !window.Board3D) return null;
+    var f = frame3d(), r = b3host.getBoundingClientRect(), q = Board3D.squares ? Board3D.squares() : null;
+    if (!(f > 0 && f < r.height)) return null;
+    var o = { left: r.left, top: r.top, right: r.right, bottom: r.top + f };
+    if (q && (q.left < o.left - 1 || q.top < o.top - 1 || q.right > o.right + 1 || q.bottom > o.bottom + 1)) o = { left: Math.max(q.left, r.left), top: Math.max(q.top, r.top), right: Math.min(q.right, r.right), bottom: Math.min(q.bottom, r.bottom) };
+    o.width = o.right - o.left; o.height = o.bottom - o.top;
+    return o;
+  }
   /* Settings: Sounds for everyone, Vibration on Android only (U3 wording: these two words only) */
   function renderSound() {
     var el = $('soundSet'); if (!el) return;
@@ -629,7 +642,7 @@
     /* onLost (G2a): the WebGL context was lost and did not come back: the flat board takes over, the saved choice stays.
        onView (FS2): the player turned or zoomed the board, or it is back at its start. onTurn: every step of a turn or zoom
        the player makes: the gesture line goes with the first one made while it is up (FS-D25) */
-    Board3D.enable(b3host, { onTap: function (s) { press(s); }, onLost: function () { if (st.v3d) set3d(false, true); }, onView: view3d, onTurn: function () { if (hintOn) hintGone(true); } }).then(function () { b3host.classList.remove('loading'); render(); })
+    Board3D.enable(b3host, { onTap: function (s) { press(s); }, onLost: function () { if (st.v3d) set3d(false, true); }, onView: view3d, onTurn: function () { if (hintOn) hintGone(true); }, frame: frame3d }).then(function () { b3host.classList.remove('loading'); render(); })
       .catch(function (e) { b3host.classList.remove('loading'); set3d(false, true); btn.textContent = '3D unavailable'; btn.setAttribute('aria-label', '3D unavailable'); btn.title = e && e.message ? e.message : 'Could not start the 3D board.'; });
     render();
   }
@@ -658,6 +671,15 @@
     b3host.appendChild(b3hint);
   }
   function fit3d() { if (window.Board3D && Board3D.setFit) Board3D.setFit(document.documentElement.dataset.fs === '1' ? 'full' : 'normal'); }
+  /* U6 (U6-D2, U6-D3): upright in full screen the 3D picture runs from the top line down to the bottom row, under Rani's bubble
+     (CSS: the grid's rows 2 to 4), but the board stays where it was when the picture ended where her zone begins: it is fitted
+     to the picture's top part, as tall as the band and the board's square (rows 2 and 3, read from the grid as it is laid out).
+     The 3D board asks whenever the picture changes size. 0: the whole picture (the normal box, sideways and wide screens). */
+  function frame3d() {
+    if (document.documentElement.dataset.fs !== '1' || !b3host) return 0;
+    var col = b3host.closest('.boardcol'), t = col ? getComputedStyle(col).gridTemplateRows.split(' ').map(parseFloat) : [];
+    return t.length === 5 ? t[1] + t[2] : 0;
+  }
   /* The 3D board says the player's turn or zoom is on (true) or the view is back at its start (false) */
   function view3d(turned) {
     rvTurned = !!turned;

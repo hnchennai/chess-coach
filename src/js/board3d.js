@@ -15,10 +15,22 @@ var Board3D = (function () {
      set across the picture (18 degrees from the left edge to the right, whatever the picture's shape), so the far rows are
      wider too and the board looks the same on an upright phone, a phone held sideways and a wide screen; its frame (FRF)
      is taller, so the tallest figure and its tag keep their room above the far row.
-     The player's own turn and zoom ride on either fit. home: Reset view under way (where it started, and when). */
-  var FITS = { normal: { pol: 0.6, fov: 32 }, full: { pol: 0.4, hfov: 18 } }, fitName = 'normal', home = null, toldView = null;
+     The player's own turn and zoom ride on either fit. home: Reset view under way (where it started, and when).
+     U6-D4: zmin, the closest zoom: the full fit goes closer (0.45) than the normal box (0.6). */
+  var FITS = { normal: { pol: 0.6, fov: 32, zmin: 0.6 }, full: { pol: 0.4, hfov: 18, zmin: 0.45 } }, fitName = 'normal', home = null, toldView = null;
   var POL_MIN = 0.28, POL_MAX = 1.12;
   function fovOf(name, aspect) { var f = FITS[name]; return f.hfov ? 2 * Math.atan(Math.tan(f.hfov * Math.PI / 360) / Math.min(1, aspect)) * 180 / Math.PI : f.fov; }
+  /* U6-D3: the app may say that the board belongs in the picture's top part only, f px of its h (opts.frame: the picture runs on
+     under Rani's bubble). The lens is then the one a picture f px tall would have, widened to the whole height, so the board is
+     drawn at the same size, and placeCam puts it in that top part: on screen it is exactly where the shorter picture had it.
+     frameK: f / h, or 1 (the board is fitted to the whole picture, as before). */
+  var frameK = 1;
+  function lensOf(name, w, h, f) { return f > 0 && f < h ? 2 * Math.atan(Math.tan(fovOf(name, w / f) * Math.PI / 360) * h / f) * 180 / Math.PI : fovOf(name, w / h); }
+  /* U6-D5: the player's slide, in px of the picture (x to the right, y down). Two fingers that move together slide the picture
+     while they pinch, in the full fit and closer than its start (zoom under 1) only. placeCam keeps the board's middle in the
+     picture; at zoom 1 or further out the slide eases back to nothing (loop). Reset view brings it back too. */
+  var pan = { x: 0, y: 0 };
+  function slideOK() { return fitName === 'full' && zoom < 1; }
   /* FS-D18: the phone's reduce motion setting, read the way the rest of the app reads it, at the moment it matters */
   function calm() { return !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
   /* FS-D16: has a press slid too far to be a tap? A finger or a pen may slide 14px, in any direction. A mouse keeps today's
@@ -26,7 +38,7 @@ var Board3D = (function () {
   function soft(type) { return type === 'touch' || type === 'pen'; }
   /* Fix round 1 (4): a zoom that ends within a hundredth of the fit's own size IS that size (a wheel notch in and one out
      come to 1.004), so the view that looks unturned is unturned and Reset view does not show for nothing */
-  function zoomTo(z) { z = clamp(z, 0.6, 1.25); return Math.abs(z - 1) < 0.01 ? 1 : z; }
+  function zoomTo(z) { z = clamp(z, FITS[fitName].zmin, 1.25); return Math.abs(z - 1) < 0.01 ? 1 : z; }
   function slid(type, dx, dy) { return soft(type) ? Math.hypot(dx, dy) > 14 : Math.abs(dx) + Math.abs(dy) > 7; }
   var lost = false, lostTimer = 0, lostN = 0, restoredN = 0, LOST_MS = 4000;
   var geoCache = {}, matCache = {};
@@ -450,7 +462,12 @@ var Board3D = (function () {
   function fit() {
     if (!host) return false;
     var w = host.clientWidth, h = host.clientHeight || w; if (!w) return false;
-    if (w !== sizeW || renderer.domElement.height !== Math.round(h * renderer.getPixelRatio())) { renderer.setSize(w, h, false); renderer.domElement.style.width = '100%'; renderer.domElement.style.height = '100%'; cam.aspect = w / h; cam.fov = fovOf(fitName, w / h); cam.updateProjectionMatrix(); sizeW = w; }
+    if (w !== sizeW || renderer.domElement.height !== Math.round(h * renderer.getPixelRatio())) {
+      renderer.setSize(w, h, false); renderer.domElement.style.width = '100%'; renderer.domElement.style.height = '100%';
+      var f = 0; try { f = opts.frame ? +opts.frame() || 0 : 0; } catch (e) {} /* U6-D3: asked whenever the picture changes size */
+      frameK = f > 0 && f < h ? f / h : 1;
+      cam.aspect = w / h; cam.fov = lensOf(fitName, w, h, f); cam.updateProjectionMatrix(); sizeW = w;
+    }
     return true;
   }
   var FR = [[-4.05, 0, -4.05], [4.05, 0, -4.05], [-4.05, 0, 4.05], [4.05, 0, 4.05], [-3.5, 1.1, -3.5], [3.5, 1.1, -3.5], [-3.5, 1.1, 3.5], [3.5, 1.1, 3.5], [0, 0, 4.4], [0, 0, -4.4]];
@@ -458,6 +475,7 @@ var Board3D = (function () {
      them) and it reaches the lower edge of the letters under the near row (4.55). On an upright phone the width decides and
      the board fills it; in a square picture (a phone held sideways, a wide screen, a short phone) the height decides by a
      hair, so no crown is cut and the letters stay in view. */
+  var SQ4 = [[-4, -4], [4, -4], [-4, 4], [4, 4]]; /* U6: the corners of the squares (x, z), on the board's top */
   var FRF = FR.map(function (p) { return [p[0], p[1] ? 2 : 0, p[1] || p[0] ? p[2] : p[2] > 0 ? 4.55 : -4.55]; });
   var vv = null;
   function setCam(d) {
@@ -473,10 +491,23 @@ var Board3D = (function () {
   function placeCam() {
     cam.clearViewOffset();
     var lo = 6, hi = 40, sp, fr = fitName === 'full' ? FRF : FR;
-    for (var it = 0; it < 18; it++) { var mid = (lo + hi) / 2; setCam(mid); sp = span(fr); if (Math.max(-sp.x0, sp.x1) <= 0.995 && sp.y1 - sp.y0 <= 1.94) hi = mid; else lo = mid; }
+    /* U6-D3: the height is measured against the frame's own (frameK: the picture's top part that holds the board) */
+    for (var it = 0; it < 18; it++) { var mid = (lo + hi) / 2; setCam(mid); sp = span(fr); if (Math.max(-sp.x0, sp.x1) <= 0.995 && (sp.y1 - sp.y0) / frameK <= 1.94) hi = mid; else lo = mid; }
     setCam(hi * zoom); sp = span(fr);
-    var w = renderer.domElement.width, h = renderer.domElement.height, cy = (sp.y1 + sp.y0) / 2;
-    cam.setViewOffset(w, h, 0, -cy * h / 2 * Math.min(1, zoom), w, h);
+    var w = renderer.domElement.width, h = renderer.domElement.height, cy = (sp.y1 + sp.y0) / 2, oy = -cy * h / 2 * Math.min(1, zoom), k = renderer.getPixelRatio();
+    /* U6-D3: centred in the frame, not in the whole picture: up by half of what the picture has below the frame */
+    if (frameK < 1) oy += (1 - frameK) * h / 2;
+    /* U6-D5 (fix round 1, fix 2): the slide moves the picture. It stops where an edge of the squares (their box on screen, not
+       slid) comes in to the picture's edge: across, its left or right edge; down, its top edge, or its lower edge at the lower
+       edge of the part the board is fitted to (upright: clear of the bubble). So every square can be slid fully into view, and
+       the board never leaves it. A side that is in view already does not slide. */
+    if (slideOK()) {
+      cam.setViewOffset(w, h, 0, oy, w, h);
+      var x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      SQ4.forEach(function (p) { vv.set(p[0], 0, p[1]).project(cam); var x = (vv.x + 1) / 2 * w, y = (1 - vv.y) / 2 * h; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); });
+      pan.x = clamp(pan.x, Math.min(0, w - x1) / k, Math.max(0, -x0) / k); pan.y = clamp(pan.y, Math.min(0, frameK * h - y1) / k, Math.max(0, -y0) / k);
+    }
+    cam.setViewOffset(w, h, pan.x ? -pan.x * k : 0, pan.y ? oy - pan.y * k : oy, w, h);
     var ry = Math.atan2(cam.position.x, cam.position.z);
     var tilt = -(Math.PI / 2 - pol) * 0.45;
     var low = clamp((pol - POL0) / (POL1 - POL0), 0, 1);
@@ -519,18 +550,23 @@ var Board3D = (function () {
          under the finger is read first, with the camera as it is drawn (fix round 2): the tap on release is for what was
          pressed, though the picture has moved on under the finger. */
       var pre; if (home) { pre = pick(e) || null; landHome(); }
+      /* U6 (fix round 1, fix 7): the same while a slide eases back: the tap is for the square under the finger at the press */
+      else if (panBack()) pre = pick(e) || null;
       ptrs[e.pointerId] = { x: e.clientX, y: e.clientY }; try { cv.setPointerCapture(e.pointerId); } catch (er) {}
       var ids = Object.keys(ptrs);
       /* sx, sy: where the press began (the tap is for the square under that point, FS-D16). lx, ly: the last point that was still a tap. */
       if (ids.length === 1) drag = { x: e.clientX, y: e.clientY, az: az, pol: pol, moved: false, type: e.pointerType, sx: e.clientX, sy: e.clientY, lx: e.clientX, ly: e.clientY, pre: pre };
       /* pinch (fix round 1, 2): once two fingers have been down, a finger that stays when the other lifts does nothing until all are up */
-      else if (ids.length === 2) { var a = ptrs[ids[0]], b = ptrs[ids[1]]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); drag && (drag.moved = true); drag && (drag.pinch = true); drag && (drag.d0 = zoom); }
+      else if (ids.length === 2) { if (drag) { drag.moved = true; drag.pinch = true; } pinchFrom(); }
     });
     cv.addEventListener('pointermove', function (e) {
       if (!ptrs[e.pointerId]) { hover(e); return; }
       ptrs[e.pointerId] = { x: e.clientX, y: e.clientY };
       var ids = Object.keys(ptrs);
-      if (ids.length === 2 && pinch0 && drag) { var a = ptrs[ids[0]], b = ptrs[ids[1]], d = Math.hypot(a.x - b.x, a.y - b.y); zoom = zoomTo(drag.d0 * pinch0 / Math.max(20, d)); told(true); kick(); return; }
+      if (ids.length === 2 && pinch0 && drag) {
+        var a = ptrs[ids[0]], b = ptrs[ids[1]], d = Math.hypot(a.x - b.x, a.y - b.y);
+        zoom = zoomTo(drag.d0 * pinch0 / Math.max(20, d)); told(true); kick(); return; /* the slide: loop (slide) */
+      }
       if (!drag || drag.pinch) return;
       var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
       if (!drag.moved && slid(drag.type, dx, dy)) {
@@ -545,11 +581,22 @@ var Board3D = (function () {
     function up(e) {
       var wasTap = drag && !drag.moved && Object.keys(ptrs).length === 1;
       delete ptrs[e.pointerId];
-      if (!Object.keys(ptrs).length) { if (wasTap && e.type === 'pointerup') tapSq(drag.pre !== undefined ? drag.pre : pick({ clientX: drag.sx, clientY: drag.sy })); drag = null; pinch0 = 0; }
+      var n = Object.keys(ptrs).length;
+      if (!n) { if (wasTap && e.type === 'pointerup') tapSq(drag.pre !== undefined ? drag.pre : pick({ clientX: drag.sx, clientY: drag.sy })); drag = null; pinch0 = 0; }
+      else if (n === 2 && drag && drag.pinch) pinchFrom(); /* fix round 1, fix 4: three fingers, one lifts: the two that stay go on from here */
     }
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-    /* a wheel notch: out by 1.08, in by 1 / 1.08 (fix round 2: exact opposites, so as many notches back is the same view again) */
-    cv.addEventListener('wheel', function (e) { e.preventDefault(); if (home) landHome(); zoom = zoomTo(e.deltaY > 0 ? zoom * 1.08 : zoom / 1.08); told(true); kick(); }, { passive: false });
+    /* a wheel notch: out by 1.08, in by 1 / 1.08 (fix round 2: exact opposites, so as many notches back is the same view again).
+       U6 (fix round 1, fix 3): in no fit does the wheel go in past 0.6 (the normal box's closest); only a pinch goes closer in
+       full screen, and a notch in from there stays where it is */
+    cv.addEventListener('wheel', function (e) { e.preventDefault(); if (home) landHome(); zoom = zoomTo(Math.max(e.deltaY > 0 ? zoom * 1.08 : zoom / 1.08, Math.min(zoom, FITS.normal.zmin))); told(true); kick(); }, { passive: false });
+  }
+  /* The pinch starts from the two fingers down now: their distance, the zoom now and their middle (U6-D5). When the second
+     finger comes down, after Reset view's jump, and when one of three lifts (fix round 1, fix 4). */
+  function pinchFrom() {
+    var ids = Object.keys(ptrs), a = ptrs[ids[0]], b = ptrs[ids[1]];
+    pinch0 = Math.hypot(a.x - b.x, a.y - b.y);
+    if (drag) { drag.d0 = zoom; drag.mx = (a.x + b.x) / 2; drag.my = (a.y + b.y) / 2; }
   }
   var lastHover = 0;
   function hover(e) {
@@ -561,7 +608,7 @@ var Board3D = (function () {
   }
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
   /* FS-D15: has the player turned or zoomed away from the fit's own view? (Reset view under way counts as back already.) */
-  function turned() { var f = FITS[fitName]; return !home && (Math.abs(azGoal) > 0.001 || Math.abs(pol - f.pol) > 0.001 || Math.abs(zoom - 1) > 0.001); }
+  function turned() { var f = FITS[fitName]; return !home && (Math.abs(azGoal) > 0.001 || Math.abs(pol - f.pol) > 0.001 || Math.abs(zoom - 1) > 0.001 || !!(pan.x || pan.y)); } /* U6-D5: or slid */
   /* The app is told when that changes (opts.onView): it shows or hides Reset view, and the gesture line goes */
   /* own: the player's own gesture did it (a turn, a pinch, the wheel): the app hears of every such step (opts.onTurn), also
      when the view was turned already (fix round 2: the gesture line goes with the first gesture the player makes while it is up) */
@@ -574,26 +621,26 @@ var Board3D = (function () {
      finger or the mouse is turning the board (fix round 1, 3c), at once: the turn under way then goes on from the start. */
   function resetView() {
     if (drag || calm() || !on || !renderer) { landHome(); return; }
-    home = { az: az, pol: pol, zoom: zoom, t0: performance.now(), d: 320 }; azGoal = 0;
+    home = { az: az, pol: pol, zoom: zoom, px: pan.x, py: pan.y, t0: performance.now(), d: 320 }; azGoal = 0;
     told(); kick();
   }
   /* The camera is at the fit's start, now: the end of a glide, or a jump. The picture's camera is placed in the same step
      (a tap may be read before the next frame), a drag or pinch under way is re-based on it, and the app is told. */
   function landHome() {
     var f = FITS[fitName], ids = Object.keys(ptrs);
-    az = azGoal = 0; pol = f.pol; zoom = 1; home = null;
+    az = azGoal = 0; pol = f.pol; zoom = 1; pan.x = pan.y = 0; home = null;
     if (drag) {
       drag.az = az; drag.pol = pol; drag.d0 = zoom;
       if (ids.length === 1) { drag.x = ptrs[ids[0]].x; drag.y = ptrs[ids[0]].y; }
-      else if (ids.length === 2) pinch0 = Math.hypot(ptrs[ids[0]].x - ptrs[ids[1]].x, ptrs[ids[0]].y - ptrs[ids[1]].y);
+      else if (ids.length === 2) pinchFrom();
     }
     if (on && renderer && !lost && fit()) placeCam();
     told(); kick();
   }
   function goHome(now) {
     var e = ease((now - home.t0) / home.d), f = FITS[fitName];
-    az = azGoal = home.az * (1 - e); pol = home.pol + (f.pol - home.pol) * e; zoom = home.zoom + (1 - home.zoom) * e;
-    if (e >= 1) { az = azGoal = 0; pol = f.pol; zoom = 1; home = null; }
+    az = azGoal = home.az * (1 - e); pol = home.pol + (f.pol - home.pol) * e; zoom = home.zoom + (1 - home.zoom) * e; pan.x = home.px * (1 - e); pan.y = home.py * (1 - e);
+    if (e >= 1) { az = azGoal = 0; pol = f.pol; zoom = 1; pan.x = pan.y = 0; home = null; }
   }
   /* FS-D14: the app says which fit the picture is in ('normal' or 'full'). What the player turned comes along: the same
      tilt away from the fit's own height, inside the same limits. */
@@ -601,14 +648,21 @@ var Board3D = (function () {
     if (!FITS[n] || n === fitName) return;
     var by = FITS[n].pol - FITS[fitName].pol; fitName = n;
     pol = clamp(pol + by, POL_MIN, POL_MAX); if (home) home.pol += by; if (drag) drag.pol += by;
+    /* U6: the zoom comes along inside the new fit's range (0.45 in full screen is the normal box's 0.6); a slide belongs to
+       the full screen picture only and is not taken along (U6-D5) */
+    zoom = zoomTo(zoom); pan.x = pan.y = 0; if (home) { home.px = home.py = 0; home.zoom = Math.max(home.zoom, FITS[n].zmin); }
     sizeW = 0; told(); kick();
   }
 
   /* ---------- highlights & arrows ---------- */
-  var hlGeo = null, dotGeo = null, ringGeo = null, hlMats = {};
+  var hlGeo = null, dotGeo = null, ringGeo = null, dotRimGeo = null, ringRimGeo = null, hlMats = {};
+  /* U6: a move dot and a capture ring are green with a pale edge, so they show on a dark square (a dark green marble hid the
+     plain green dot) as well as on a light one */
+  var HL_RIM = '#fbf3df';
   function hlMat(c, o) { var k = c + o; return hlMats[k] || (hlMats[k] = new T.MeshBasicMaterial({ color: col(c), transparent: true, opacity: o, depthWrite: false })); }
   function addHl(sq, c, o, kind) {
-    var p = sqPos(sq), g = kind === 'dot' ? (dotGeo || (dotGeo = new T.CircleGeometry(0.15, 24))) : kind === 'ring' ? (ringGeo || (ringGeo = new T.RingGeometry(0.38, 0.47, 32))) : (hlGeo || (hlGeo = new T.PlaneGeometry(1, 1)));
+    var p = sqPos(sq), g = kind === 'dot' ? (dotGeo || (dotGeo = new T.CircleGeometry(0.13, 24))) : kind === 'ring' ? (ringGeo || (ringGeo = new T.RingGeometry(0.38, 0.46, 32)))
+      : kind === 'dotrim' ? (dotRimGeo || (dotRimGeo = new T.CircleGeometry(0.19, 24))) : kind === 'ringrim' ? (ringRimGeo || (ringRimGeo = new T.RingGeometry(0.35, 0.49, 32))) : (hlGeo || (hlGeo = new T.PlaneGeometry(1, 1)));
     var m = new T.Mesh(g, hlMat(c, o)); m.rotation.x = -Math.PI / 2; m.position.set(p.x, 0.012 + hlGroup.children.length * 0.0004, p.z); m.renderOrder = 2; hlGroup.add(m);
   }
   function clear(g) { while (g.children.length) { var c = g.children.pop(); if (c.geometry && c.userData.own) c.geometry.dispose(); } }
@@ -620,7 +674,7 @@ var Board3D = (function () {
     if (s.bad) addHl(s.bad, '#d64545', 0.55);
     if (s.check) addHl(s.check, '#e03b3b', 0.6);
     if (s.sel) addHl(s.sel, '#2f9e5b', 0.55);
-    Object.keys(s.targets || {}).forEach(function (q) { s.targets[q] === 'cap' ? addHl(q, '#1f6b4a', 0.8, 'ring') : addHl(q, '#1f6b4a', 0.55, 'dot'); });
+    Object.keys(s.targets || {}).forEach(function (q) { var cap = s.targets[q] === 'cap'; addHl(q, HL_RIM, 0.9, cap ? 'ringrim' : 'dotrim'); addHl(q, '#1f6b4a', 1, cap ? 'ring' : 'dot'); });
   }
   function drawArrows(s) {
     clear(arGroup);
@@ -727,10 +781,24 @@ var Board3D = (function () {
     if (!fit()) return;
     if (home) { goHome(now); dirty = true; }
     if (Math.abs(azGoal - az) > 0.001 && !drag) { az += (azGoal - az) * 0.18; dirty = true; }
+    slide();
+    if (panBack()) { if (calm()) pan.x = pan.y = 0; else { pan.x *= 0.82; pan.y *= 0.82; if (Math.abs(pan.x) + Math.abs(pan.y) < 0.5) pan.x = pan.y = 0; } dirty = true; if (!pan.x && !pan.y) told(); } /* U6-D5; with reduce motion at once, as Reset view */
     if (anims.length) { step(now); dirty = true; }
     if (dirty) { placeCam(); renderer.render(scene, cam); dirty = false; if (afterDraw.length) { var q = afterDraw; afterDraw = []; q.forEach(function (f) { try { f(); } catch (e) {} }); } }
-    if (anims.length || home || (Math.abs(azGoal - az) > 0.001 && !drag)) raf = requestAnimationFrame(loop);
+    if (anims.length || home || (Math.abs(azGoal - az) > 0.001 && !drag) || panBack()) raf = requestAnimationFrame(loop);
   }
+  /* U6-D5: while two fingers pinch, the picture moves as far as their middle has moved since the last frame (placeCam holds
+     the limit), if the zoom is then under 1. Read once a frame, from where the fingers are by then, not on each finger's own
+     event: there, one finger's step would move the middle by half and, for that moment, zoom in a little under 1, which must
+     not slide the picture at zoom 1. A touch screen reports both fingers' steps before the frame. */
+  function slide() {
+    var ids = Object.keys(ptrs); if (!drag || !drag.pinch || ids.length !== 2 || drag.mx == null) return;
+    var a = ptrs[ids[0]], b = ptrs[ids[1]], mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    if (slideOK() && (mx !== drag.mx || my !== drag.my)) { pan.x += mx - drag.mx; pan.y += my - drag.my; dirty = true; told(true); }
+    drag.mx = mx; drag.my = my;
+  }
+  /* U6-D5: a slide that is left at zoom 1 or further out eases back to nothing (Reset view's glide does its own) */
+  function panBack() { return !!(pan.x || pan.y) && !slideOK() && !home; }
 
   /* ---------- public API ---------- */
   function enable(container, o) {
@@ -758,10 +826,17 @@ var Board3D = (function () {
   }
   function resize() { sizeW = 0; kick(); }
   window.addEventListener('resize', function () { if (on) resize(); });
+  /* U6 (fix round 1, fix 1): the box on screen of the board's squares, as the picture is drawn (Rani's cheer stars keep off it) */
+  function squares() {
+    if (!renderer || !T) return null;
+    var r = renderer.domElement.getBoundingClientRect(), v = new T.Vector3(), o = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
+    SQ4.forEach(function (p) { v.set(p[0], 0, p[1]).project(cam); var x = r.left + (v.x + 1) / 2 * r.width, y = r.top + (1 - v.y) / 2 * r.height; o.left = Math.min(o.left, x); o.right = Math.max(o.right, x); o.top = Math.min(o.top, y); o.bottom = Math.max(o.bottom, y); });
+    return o;
+  }
   function screenOf(sq, front) { var p = sqPos(sq), v = new T.Vector3(p.x, 0, p.z + (front ? (white ? 0.38 : -0.38) : 0)).project(cam), r = renderer.domElement.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }; }
   /* What the scene holds, for the browser checks (tests/e2e/g1.spec.js). Nothing in the app calls these. */
   var debug = {
-    idle: function () { return !anims.length && !home && Math.abs(azGoal - az) <= 0.001; },
+    idle: function () { return !anims.length && !home && Math.abs(azGoal - az) <= 0.001 && !panBack(); },
     ready: function () { return !!(on && T && renderer && state && theme === state.theme && pieces.length === state.pos.length); },
     /* every tag in the scene: its piece, whether it is drawn, where it is in the world and on screen, and whether it faces the camera */
     tags: function () {
@@ -801,7 +876,8 @@ var Board3D = (function () {
     cam: function () {
       fit(); placeCam(); cam.updateMatrixWorld(true); var v = cam.view;
       return { pos: cam.position.toArray(), quat: cam.quaternion.toArray(), proj: cam.projectionMatrix.toArray(), fov: cam.fov, aspect: cam.aspect, view: v ? [v.fullWidth, v.fullHeight, v.offsetX, v.offsetY, v.width, v.height] : null,
-        az: az, pol: pol, zoom: zoom, fit: fitName, turned: turned(), w: renderer.domElement.width, h: renderer.domElement.height, pr: renderer.getPixelRatio() };
+        az: az, pol: pol, zoom: zoom, fit: fitName, turned: turned(), w: renderer.domElement.width, h: renderer.domElement.height, pr: renderer.getPixelRatio(),
+        pan: [pan.x + 0, pan.y + 0], frame: frameK }; /* U6: the slide (px) and the part of the picture's height the board is fitted to */
     },
     /* where a point of the scene is on screen (the camera is placed first: a change may not have been drawn yet) */
     project: function (x, y, z) { fit(); placeCam(); var v = new T.Vector3(x, y, z).project(cam), r = renderer.domElement.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }; },
@@ -831,6 +907,7 @@ var Board3D = (function () {
     /* test only: hold Reset view's glide at ms after its start, drawn (a press that comes in the middle of it, fs2.spec.js) */
     glideAt: function (ms) { if (!home) return false; home.t0 = performance.now() - ms; goHome(performance.now()); fit(); placeCam(); renderer.render(scene, cam); dirty = false; return !!home; },
     slid: slid, fitOf: function (name, aspect) { return FITS[name] ? { pol: FITS[name].pol, fov: fovOf(name, aspect) } : null; },
+    lensOf: lensOf, zoomTo: zoomTo, /* U6: the lens of a picture whose top part holds the board, and the zoom range of the fit it is in (tests/u6.test.js) */
     show: function (v) { showTags(v); kick(); },
     /* the mean time to draw one frame, in ms, with tags on or off: n frames, each one finished before the next starts */
     bench: function (n, tags) {
@@ -857,5 +934,5 @@ var Board3D = (function () {
       return { tags: tags, tagGeometries: Object.keys(geos).length, tagMaterials: Object.keys(ms).length, calls: renderer.info.render.calls, w: renderer.domElement.width, h: renderer.domElement.height };
     }
   };
-  return { enable: enable, disable: disable, sync: sync, resize: resize, screenOf: screenOf, loadThree: load, isOn: function () { return on; }, setFit: setFit, resetView: resetView, isTurned: turned, drawn: drawn, debug: debug };
+  return { enable: enable, disable: disable, sync: sync, resize: resize, screenOf: screenOf, squares: squares, loadThree: load, isOn: function () { return on; }, setFit: setFit, resetView: resetView, isTurned: turned, drawn: drawn, debug: debug };
 })();

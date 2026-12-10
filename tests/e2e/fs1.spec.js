@@ -50,6 +50,8 @@ const geo = (page) => page.evaluate(() => {
   return { fs: de.dataset.fs || null, vw: innerWidth, vh: innerHeight, sw: de.scrollWidth, sh: de.scrollHeight, sy: scrollY,
     top: r('#fullTop'), exit: r('#fullExit'), text: r('#fullText'), name: tx('#fullName'), place: tx('#fullPlace'), think: on($('#fullThink')), label: $('#fullText') ? $('#fullText').getAttribute('aria-label') : null,
     v3d: r('#v3dBtn'), v3dText: tx('#v3dBtn'), fullBtn: r('#fullBtn'), board: r('#board'), is3d: $('#board').classList.contains('is3d'), host: r('.b3d'), canvas: r('.b3dcanvas'),
+    // U6: the 3D squares' box on screen (the board's four corners), as the picture now runs on under the bubble (U6-D2)
+    sq: (() => { const D = window.Board3D && window.Board3D.debug; if (!$('#board').classList.contains('is3d') || !on($('.b3dcanvas')) || !D || !D.ready()) return null; const p = [[-4, -4], [4, -4], [-4, 4], [4, 4]].map(([x, z]) => D.project(x, 0, z)), xs = p.map((q) => q.x), ys = p.map((q) => q.y); const b = { x: Math.min(...xs), y: Math.min(...ys), r: Math.max(...xs), b: Math.max(...ys) }; return Object.assign(b, { w: b.r - b.x, h: b.b - b.y }); })(),
     // strip: the bubble's words; rani: her picture, a button in full screen; zone: the two together
     strip: r('#coachStrip .bub'), zone: r('#coachStrip'), rani: r('#fullRani'), raniLabel: $('#fullRani') ? $('#fullRani').getAttribute('aria-label') : null, raniOpen: $('#fullRani') ? $('#fullRani').getAttribute('aria-expanded') : null, raniTitle: $('#fullRani') ? $('#fullRani').getAttribute('title') : null,
     stripText: tx('#coachStrip .bub'), clamp: sp && on(sp) ? { cut: sp.scrollHeight > sp.clientHeight + 1, lines: getComputedStyle(sp).webkitLineClamp } : null,
@@ -99,13 +101,14 @@ function layoutOk(g, vp, what) {
   if (g.zone && !PRE13) {
     // fix 13: Rani's picture is always there with a message, a button of at least 44px, clear of the board in both views
     assert.ok(g.rani && g.rani.w >= 44 && g.rani.h >= 44, what + ': Rani’s picture is a button of at least 44px: ' + JSON.stringify(g.rani));
-    inside(g.rani, g, what + ': Rani’s picture'); assert.equal(overlap(g.rani, g.board), 0, what + ': Rani’s picture covers no square and no part of the 3D picture');
+    // U6-D2: upright in full screen the 3D picture runs on under Rani's bubble: she lies on it, never on a square (g.sq)
+    inside(g.rani, g, what + ': Rani’s picture'); assert.equal(overlap(g.rani, g.sq || g.board), 0, what + ': Rani’s picture covers no square');
     assert.deepEqual([g.raniOpen, g.raniLabel, PRER2 ? null : g.raniTitle], g.strip || (PRER2 && g.pname) ? ['true', 'Hide message', null] : ['false', 'Show message', null], what + ': it says what a tap does');
     if (g.row) assert.ok(g.rani.b <= g.row.y + 0.5, what + ': Rani’s picture is above the buttons');
   }
   if (g.strip) {
     inside(g.strip, g, what + ': the bubble');
-    assert.equal(overlap(g.strip, g.board), 0, what + ': the bubble covers no square of the flat board and no part of the 3D picture (fix 5)');
+    assert.equal(overlap(g.strip, g.sq || g.board), 0, what + ': the bubble covers no square of the flat board or of the 3D board (fix 5; U6-D2: it lies on the 3D picture)');
     if (!UP(vp)) assert.ok(g.strip.x >= g.board.r - 0.5, what + ': sideways and wide, the bubble is beside the board');
     if (g.row) assert.ok(g.strip.b <= g.row.y + 0.5, what + ': the bubble is above the buttons');
   }
@@ -235,7 +238,9 @@ const cases = [
     for (const k of ['x', 'y', 'w', 'h']) { near(g.host[k], g.board[k], 0.5, '3D: the picture fills the board area (' + k + ')'); near(g.canvas[k], g.board[k], 0.5, '3D: the canvas fills it (' + k + ')'); }
     if (UP(vp)) {
       // FS1: the whole space between the top line and the bottom row (the camera fit is FS2)
-      near(g.board.w, g.vw, 0.5, 'upright 3D: as wide as the screen'); near(g.board.y, g.top.b, 1, 'upright 3D: from the top line'); assert.ok(g.board.b < g.row.y - 40, 'upright 3D: it ends where the bubble’s zone begins (fix 5: not down to the bottom row)');
+      // U6-D2 (in place of fix 5): down to the bottom row, under the bubble; the squares end above the bubble's zone
+      near(g.board.w, g.vw, 0.5, 'upright 3D: as wide as the screen'); near(g.board.y, g.top.b, 1, 'upright 3D: from the top line'); near(g.board.b, g.row.y, 1, 'upright 3D: down to the bottom row (U6-D2)');
+      assert.ok(g.sq && g.sq.b < g.row.y - 40, 'upright 3D: the squares end where the bubble’s zone begins: ' + JSON.stringify(g.sq));
       assert.ok(g.board.h > before.board.h + 100, 'S1: the 3D board area is clearly bigger than before: ' + g.board.h + ' vs ' + before.board.h);
     } else flatOk(g, vp, 'sideways and wide 3D');
     assert.deepEqual(await same(), { cv: true, ld: 0, on: true, ready: true, lost: 0 }, 'C8: entering did not rebuild the 3D picture (same canvas, no "Loading 3D board")');
@@ -244,7 +249,10 @@ const cases = [
     await page.locator('#v3dBtn').click(); await page.waitForFunction(() => !document.getElementById('board').classList.contains('is3d'));
     const g3 = g;
     g = await geo(page); layoutOk(g, vp, 'switched to 2D'); flatOk(g, vp, 'switched to 2D'); assert.equal(g.v3dText, '3D view');
-    near(g3.board.b, g.board.b, 0.5, 'the 3D picture’s lower edge is the flat board’s lower edge, so the bubble’s zone is the same in both views (fix 5)');
+    // U6-D2, U6-D3 (in place of fix 5's "the 3D picture's lower edge is the flat board's"): the 3D squares end no lower than the
+    // flat board, so the bubble's zone holds no square in either view
+    if (UP(vp)) assert.ok(g3.sq.b <= g.board.b + 0.5, 'the 3D squares end no lower than the flat board: ' + g3.sq.b + ' vs ' + g.board.b);
+    else near(g3.board.b, g.board.b, 0.5, 'sideways and wide: the 3D picture’s lower edge is the flat board’s lower edge');
     // S3: Arjun taps the 3D switch on the flat board: the 3D board shows, still in full screen
     await page.locator('#v3dBtn').click(); await wait3d(page); await fits();
     g = await geo(page); layoutOk(g, vp, 'switched to 3D'); assert.equal(g.is3d, true);
@@ -702,7 +710,9 @@ const cases = [
     return page;
   }],
   // ---------- fixes 5 and 6: the bubble's zone on short and tall upright windows ----------
-  ['Fix 5: 3D upright at five sizes: the bubble and Rani’s picture never lie over the 3D picture, whose size never follows the message', async (vp) => {
+  // U6-D2 (in place of FS-D24): the 3D picture now runs on under the bubble, so the bubble lies on the picture's table: what
+  // stays is that it never lies over a square and the picture's size never follows the message
+  ['Fix 5: 3D upright at five sizes: the bubble and Rani’s picture never lie over a 3D square, and the picture’s size never follows the message', async (vp) => {
     if (vp.width !== 360) return newPage(vp, club(), {});
     let page;
     for (const [w, h] of [[360, 800], [360, 740], [360, 640], [360, 568], [320, 568]]) {
@@ -713,14 +723,20 @@ const cases = [
       await page.locator('#v3dBtn').click(); await wait3d(page); await enter(page); await page.waitForTimeout(200);
       let g = await geo(page);
       layoutOk(g, size, what);
-      assert.ok(g.strip && g.rani && g.canvas, what + ': the bubble, the picture and the canvas are on screen');
-      assert.equal(overlap(g.strip, g.canvas), 0, what + ': the bubble is not over the 3D picture'); assert.equal(overlap(g.rani, g.canvas), 0, what + ': nor Rani’s picture');
-      assert.ok(g.canvas.b <= g.strip.y + 0.5, what + ': the bubble is under the 3D picture (FS-D24)');
+      assert.ok(g.strip && g.rani && g.canvas && g.sq, what + ': the bubble, the picture, the canvas and the squares are on screen');
+      assert.equal(overlap(g.strip, g.sq), 0, what + ': the bubble is not over a 3D square'); assert.equal(overlap(g.rani, g.sq), 0, what + ': nor Rani’s picture');
+      assert.ok(g.sq.b <= g.strip.y + 0.5, what + ': the bubble is under the squares'); near(g.canvas.b, g.row.y, 1, what + ': the picture runs down to the bottom row (U6-D2)');
       const cv = g.canvas, mid = { x: g.strip.x + g.strip.w / 2, y: g.strip.y + g.strip.h / 2 };
       await page.locator('#coachStrip .bub b').click(); await page.waitForTimeout(150);
       g = await geo(page);
       assert.equal(g.strip, null); for (const k of ['x', 'y', 'w', 'h']) assert.equal(g.canvas[k], cv[k], what + ': the 3D picture does not change size when the bubble hides (' + k + ')');
-      assert.equal(await page.evaluate((p) => { const e = document.elementFromPoint(p.x, p.y); return !!e && !!e.closest('#board'); }, mid), false, what + ': a tap where the bubble was does not land on the 3D picture');
+      // where the bubble was is the picture's table now: with a piece picked, a tap there picks no square and plays nothing (a
+      // tap on any other square would move the piece, pick another or let it go)
+      const from = await page.evaluate(() => { const g = new window.Chess(); window.__coach.hist().forEach((m) => g.move(m)); const f = g.moves({ verbose: true })[0].from; window.Board3D.debug.tap(f); return f; });
+      const was = await page.evaluate(() => [window.__coach.st.sel, window.__coach.hist().length]);
+      assert.equal(was[0], from, what + ': a piece is picked first (' + from + ')');
+      await page.mouse.click(mid.x, mid.y); await page.waitForTimeout(150);
+      assert.deepEqual(await page.evaluate(() => [window.__coach.st.sel, window.__coach.hist().length]), was, what + ': a tap where the bubble was lands on no square');
       await page.locator('#fullRani').click(); g = await geo(page);
       assert.ok(g.strip, what + ': Rani’s picture brings the message back'); for (const k of ['x', 'y', 'w', 'h']) assert.equal(g.canvas[k], cv[k], what + ': nor when it shows again (' + k + ')');
     }

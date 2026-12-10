@@ -996,8 +996,10 @@ header h1 { margin-right: auto; } /* the gear stays right when the engine pill i
    The band is one third of the free height and the zone two thirds, as long as the zone keeps 190px; on shorter windows
    the band gives way, down to nothing (the board then sits right under the top line and the zone gets all of it). The bubble stands on the bottom row inside its zone only (capped to it; a longer message
    scrolls inside the bubble, with a fade at its lower edge), so it never covers a square and the board never moves when a
-   message comes, goes or is hidden. The 3D picture takes the band and the square (FS-D24): it ends where the zone begins, so
-   the bubble is never over it and its size never depends on the message.
+   message comes, goes or is hidden. The 3D picture takes the band, the square and the zone (U6-D2, in place of FS-D24): it
+   runs from the top line down to the bottom row and the bubble lies on top of it, but the board itself is drawn where it was
+   when the picture ended where the zone begins (U6-D3, app.js frame3d), so the bubble is over the table, never over a square,
+   and the picture's size never depends on the message.
    Sideways and wide (FS-D12, landscape): the board's side is the height under the top line; the bubble and the buttons are a
    column beside it (up to 560px wide; wider screens centre the pair). */
 html[data-fs], html[data-fs] body { overflow: hidden; }
@@ -1042,7 +1044,10 @@ html[data-fs] #pvTag { position: static; grid-column: 2; grid-row: 1; align-self
 /* the board */
 html[data-fs] .boardrow { display: contents; }
 html[data-fs] .boardrow > .board { grid-row: 3; grid-column: 1; position: relative; inset: auto; z-index: auto; flex: none; justify-self: center; width: var(--fsb); height: var(--fsb); max-width: none; aspect-ratio: auto; margin: 0; border-radius: 0; box-shadow: none; }
-html[data-fs] .boardrow > .board.is3d { grid-row: 2 / 4; justify-self: stretch; align-self: stretch; width: auto; height: auto; }
+html[data-fs] .boardrow > .board.is3d { grid-row: 2 / 5; justify-self: stretch; align-self: stretch; width: auto; height: auto; }
+/* U6-D3: the gesture line stays under the board's letters, where the board's square ends, not at the picture's lower edge
+   (under the bubble) */
+@media (orientation: portrait) { html[data-fs] .b3dhint:not(.b3side) { bottom: auto; top: calc(var(--fsband) + var(--fsb)); transform: translate(-50%, -100%); } }
 /* the bubble (FS-D11): the coach strip. Rani's picture is a button (app.js fsBub): it stays in its place at the bottom left
    and shows or hides the message; a tap on the words hides them (.away); the name line stands in the words' place (.named) */
 html[data-fs] .coachstrip { display: none; }

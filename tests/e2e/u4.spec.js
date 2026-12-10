@@ -57,7 +57,9 @@ const row = (page) => page.evaluate(() => {
   const c = document.getElementById('lookCard'), bs = c ? [...c.querySelectorAll('button')] : [], b = bs[0];
   if (!b || !b.getClientRects().length) return null;
   const r = b.getBoundingClientRect();
-  return { n: bs.length, lines: b.innerText.split('\n').map((s) => s.trim()).filter(Boolean), h: r.height, w: r.width, sets: c.querySelectorAll('[data-set], img, .pv').length, card: c.getBoundingClientRect().height };
+  return { n: bs.length, lines: b.innerText.split('\n').map((s) => s.trim()).filter(Boolean), h: r.height, w: r.width, sets: c.querySelectorAll('[data-set], .pv').length, card: c.getBoundingClientRect().height,
+    pic: (() => { const i = b.querySelector('img'), t = b.querySelector('b'); if (!i) return null; const q = i.getBoundingClientRect(), tr = t.getBoundingClientRect(); // U7-D1
+      return { src: i.getAttribute('src'), alt: i.getAttribute('alt'), ok: i.complete && i.naturalWidth > 0, w: q.width, h: q.height, left: q.right <= tr.left, inRow: q.top >= r.top && q.bottom <= r.bottom, n: b.querySelectorAll('img').length }; })() };
 });
 // The set picker in Settings: every tile, measured in one step
 const picker = (page) => page.evaluate(() => {
@@ -343,9 +345,10 @@ const cases = [
     assert.equal(P.heads, 0, 'no group headings');
     assert.equal(P.grids, 1, 'one grid');
     const xs = [...new Set(P.tiles.map((t) => t.x))];
-    assert.equal(xs.length, 2, 'two columns: ' + xs);
+    const COLS = vp.width >= 600 ? 3 : 2; // U7-D2: three where the sheet is at its full width
+    assert.equal(xs.length, COLS, COLS + ' columns: ' + xs);
     P.tiles.forEach((t, i) => {
-      assert.equal(t.x, xs.sort((a, b) => a - b)[i % 2], t.id + ': left to right, then the next row');
+      assert.equal(t.x, xs.sort((a, b) => a - b)[i % COLS], t.id + ': left to right, then the next row');
       assert.ok(t.h >= 44, t.id + ': at least 44px tall: ' + t.h);
       assert.ok(t.img && t.img.ok, t.id + ': its picture is drawn: ' + JSON.stringify(t.img));
       assert.equal(t.img.alt, '', t.id + ': the picture is not read out (the name is)');
@@ -365,7 +368,7 @@ const cases = [
     assert.equal(P.line.hidden, 'true', 'Q4: hidden from screen readers, which hear the note on the picked tile');
     assert.ok(P.line.color === muted && P.line.size <= 13, 'Q4: small, muted text: ' + JSON.stringify(P.line));
     const rows = [...new Set(P.tiles.map((t) => t.y))];
-    assert.equal(rows.length, Math.ceil(ORDER.length / 2), 'rows of two');
+    assert.equal(rows.length, Math.ceil(ORDER.length / COLS), 'rows of ' + COLS);
     const on = P.tiles.filter((t) => t.pressed === 'true');
     assert.deepEqual(on.map((t) => t.id), ['ramayana'], 'one tile is marked as picked, the current set');
     assert.ok(on[0].on && on[0].marks > 0, 'marked by a check mark, not by colour alone');
@@ -571,6 +574,68 @@ const cases = [
     return page;
   }],
   // ---------- the screenshots for the review (U4_SHOTS only) ----------
+  // ---------- U7: the set's picture in the row, three columns on a wide screen, sharper pictures ----------
+  ['U7-D1: the Home row shows the picked set’s picture left of the words, 4:3, says nothing new to a screen reader, keeps the row’s height, and follows a pick', async (vp) => {
+    const page = await newPage(vp, club(), { set: 'ramayana', tab: 'coach' });
+    await page.waitForFunction(() => { const i = document.querySelector('#lookCard img'); return i && i.complete; });
+    let r = await row(page);
+    assert.ok(r.pic && r.pic.n === 1, 'one picture in the row: ' + JSON.stringify(r));
+    assert.ok(/img\/sets\/ramayana\.webp$/.test(r.pic.src) && r.pic.ok, 'the picked set’s picture, drawn: ' + JSON.stringify(r.pic));
+    assert.equal(r.pic.alt, '', 'no words of its own');
+    assert.ok(Math.abs(r.pic.w / r.pic.h - 4 / 3) < 0.02 && r.pic.w >= 48 && r.pic.w <= 72, 'small and 4:3: ' + JSON.stringify(r.pic));
+    assert.ok(r.pic.left && r.pic.inRow, 'left of the words, inside the row: ' + JSON.stringify(r.pic));
+    assert.deepEqual(r.lines, ['Coach and pieces', 'Queen Rani · Ramayana'], 'the words are as before');
+    assert.ok(r.h >= 44 && r.card <= 100, 'still one row: ' + r.h + ', card ' + r.card);
+    const a = await ax(page, ROW);
+    assert.ok(a.role === 'button' && /^Coach and pieces/.test(a.name) && !/webp|picture|image/i.test(a.name), 'the button’s name is its words only: ' + JSON.stringify(a));
+    if (SHOTS) { await page.locator('#lookCard').scrollIntoViewIfNeeded(); for (const scheme of ['light', 'dark']) { await page.emulateMedia({ colorScheme: scheme }); await shot(page, 'u7-row-' + scheme, { clip: await page.locator('#lookCard').boundingBox() }); } await page.emulateMedia({ colorScheme: 'light' }); }
+    await page.evaluate(() => { window.__row = document.querySelector('#lookCard button'); });
+    await page.locator(ROW).click(); await page.waitForFunction(() => !document.getElementById('settingsSheet').hidden);
+    await page.locator('#lookSet [data-set="norse"]').click();
+    await page.waitForFunction(() => { const i = document.querySelector('#lookCard img'); return i && /norse\.webp$/.test(i.getAttribute('src')) && i.complete && i.naturalWidth > 0; });
+    await page.locator('#lookSet [data-coach="gaja"]').click();
+    await page.keyboard.press('Escape');
+    r = await row(page);
+    assert.ok(/norse\.webp$/.test(r.pic.src) && r.pic.n === 1, 'the picture follows the pick: ' + JSON.stringify(r.pic));
+    assert.equal(await page.evaluate(() => window.__row === document.querySelector('#lookCard button')), true, 'the row is the same button (focus comes back to it)');
+    assert.equal(await focused(page, ROW), true, 'and focus is on it');
+    return page;
+  }],
+  ['U7-D1 / S7: a set picture that cannot load: the row shows its words alone, as before U7', async (vp) => {
+    const page = await newPage(vp, club(), { set: 'ramayana', tab: 'coach' });
+    await page.context().route(/img\/sets\/wizard\.webp/, (r) => r.abort());
+    await page.reload(); await page.waitForFunction(() => window.__coach && window.Placement); // the pictures load with the page
+    await page.locator(ROW).click(); await page.waitForFunction(() => !document.getElementById('settingsSheet').hidden);
+    await page.locator('#lookSet [data-set="wizard"]').click();
+    await page.waitForFunction(() => !document.querySelector('#lookCard img'));
+    await page.keyboard.press('Escape');
+    const r = await row(page);
+    assert.equal(r.pic, null, 'no broken picture');
+    assert.deepEqual(r.lines, ['Coach and pieces', 'Queen Rani · Wizard Academy'], 'the words');
+    assert.ok(r.h >= 44, 'at least 44px: ' + r.h);
+    assert.equal(await focused(page, ROW), true, 'focus comes back to the row');
+    page.errors = page.errors.filter((e) => !/Failed to load resource/.test(e)); // the aborted picture, on purpose
+    return page;
+  }],
+  ['U7-D2 / U7-D3: three columns from 600 wide (two on a phone), words not cut; every picture is 480x360 and no tile draws it larger than it is', async (vp) => {
+    const page = await newPage(vp, improver(), { set: 'ramayana', tab: 'coach' });
+    await openGear(page); await picsLoaded(page);
+    const P = await picker(page), cols = new Set(P.tiles.map((t) => t.x)).size, dpr = await page.evaluate(() => devicePixelRatio);
+    assert.equal(cols, vp.width >= 600 ? 3 : 2, 'columns at ' + vp.width);
+    note(vp.width + ' picker: ' + cols + ' columns, ' + Math.round(P.h) + 'px long, tile ' + Math.round(P.tiles[0].w) + 'px');
+    const cut = await page.evaluate(() => [...document.querySelectorAll('#lookSet [data-set] b, #lookSet [data-set] small')].filter((e) => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > e.closest('[data-set]').getBoundingClientRect().right).map((e) => e.textContent));
+    assert.deepEqual(cut, [], 'no name or group is cut or runs out of its tile');
+    P.tiles.forEach((t) => {
+      assert.deepEqual([t.img.nw, t.img.nh], [480, 360], t.id + ': the picture’s own size');
+      assert.ok(t.img.w * Math.min(dpr, 2) <= 480, t.id + ': sharp at two dots to the pixel: drawn ' + Math.round(t.img.w) + 'px wide');
+      assert.ok(t.h >= 44 && t.w >= 100, t.id + ': a tile is big enough to tap and to see: ' + Math.round(t.w) + 'x' + Math.round(t.h));
+    });
+    const mark = P.tiles.filter((t) => t.on && t.marks >= 1 && t.pressed === 'true').map((t) => t.id);
+    assert.deepEqual(mark, ['ramayana'], 'the picked tile is marked');
+    if (SHOTS) for (const scheme of ['light', 'dark']) { await page.emulateMedia({ colorScheme: scheme }); await page.evaluate(() => document.querySelector('#lookSet .setgrid').scrollIntoView({ block: 'start' })); await shot(page, 'u7-picker-' + scheme); }
+    await page.emulateMedia({ colorScheme: 'light' });
+    return page;
+  }],
   ['Shots (fix round 1): folded Home, the picker top and bottom, the Classic tile, light and dark (360 only)', async (vp) => {
     const page = await newPage(vp, club(), { set: 'classic', tab: 'coach' });
     if (!SHOTS || vp.width !== 360) return page;

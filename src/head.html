@@ -401,10 +401,12 @@ header { justify-content: space-between; align-items: center; }
 .setbtn b { font-size: 14px; }
 .setbtn small { color: var(--muted); font-size: 12px; }
 .setnote { margin: 10px 0 0; font-size: 12.5px; color: var(--muted); }
-/* U4 (docs/specs/home-sets.product.md). The set picker (U4-D3): one grid, two columns at every width; a tile is the set's
+/* U4 (docs/specs/home-sets.product.md). The set picker (U4-D3): one grid, two columns on a phone (three from 600px, U7-D2); a tile is the set's
    picture (a see-through WebP, so it sits on the tile in light and dark), its name and its group. The picked tile has the
    accent border and a check in its corner (criterion 5: more than colour). */
 .setgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* U7-D2: three columns where the sheet is at its full width (480px), so the picker is four rows, not six. A phone keeps two. */
+@media (min-width: 600px) { .setgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .settile { position: relative; padding: 6px 6px 8px; gap: 0; min-width: 0; }
 .settile .setpic, .settile .pv { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; margin-bottom: 4px; border-radius: 6px; }
 .settile .pv { display: flex; flex-wrap: wrap; align-content: center; justify-content: center; }
@@ -426,6 +428,8 @@ header { justify-content: space-between; align-items: center; }
 .lookrow b, .foldbtn .rowt { font-size: 15px; font-weight: 600; } /* the methods card's title is a row title too */
 .lookrow small { font-size: 13px; color: var(--muted); }
 .lookrow svg, .foldbtn svg { flex: none; color: var(--muted); }
+/* U7-D1: the picked set's picture in the row (a see-through WebP, as in the picker's tile) */
+.lookrow .rowpic { flex: none; width: 56px; height: 42px; object-fit: contain; }
 .lookrow:focus-visible, .foldbtn:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .foldbtn:focus-visible { outline-offset: -3px; } /* U5 criterion 10: inside the title row, clear of the open card's first line */
 /* The folded cards (U4-D2, U4-D6): the title row is the button; its arrow turns when the card opens, the inside fades in when

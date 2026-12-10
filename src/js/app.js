@@ -2728,9 +2728,17 @@
      rewrites the coach and set line, so the row stays the same button: closing Settings brings focus back to it. */
   function lookRow() {
     var el = $('lookCard'); if (!el) return;
-    var S = Avatar.SETS[st.theme] || Avatar.SETS.classic, t = Avatar.coachName() + ' · ' + S.name, sm = el.querySelector('.lookrow small');
-    if (sm) { if (sm.textContent !== t) sm.textContent = t; return; }
-    el.innerHTML = '<button class="lookrow" type="button" data-act="lookopen"><span><b>Coach and pieces</b><small>' + esc(t) + '</small></span>' + GOI + '</button>';
+    var id = Avatar.SETS[st.theme] ? st.theme : 'classic', S = Avatar.SETS[id], t = Avatar.coachName() + ' · ' + S.name, btn = el.querySelector('.lookrow'), sm = btn && btn.querySelector('small');
+    if (sm) { if (sm.textContent !== t) sm.textContent = t; }
+    else { el.innerHTML = '<button class="lookrow" type="button" data-act="lookopen"><span><b>Coach and pieces</b><small>' + esc(t) + '</small></span>' + GOI + '</button>'; btn = el.querySelector('.lookrow'); }
+    /* U7-D1: the picked set's picture at the row's left, the same file as its tile in the picker (in the app, already
+       loaded with the page). It has no words (alt=""): the row's text names the set. A pick changes the picture in place,
+       so the row stays the same button. A picture that cannot load is left out (the picker's handler below marks it), and
+       the row is then its words alone, as before U7. */
+    var im = btn.querySelector('.rowpic');
+    if (picBad[id]) { if (im) im.parentNode.removeChild(im); }
+    else if (!im) btn.insertAdjacentHTML('afterbegin', '<img class="rowpic" src="' + picSrc(id) + '" alt="" width="56" height="42" decoding="async" draggable="false" data-pic="' + id + '">');
+    else if (im.dataset.pic !== id) { im.dataset.pic = id; im.src = picSrc(id); }
   }
   /* U4 (U4-D3, U4-D7, U4-D8): one grid of every set, two columns, in today's order (the old headings' order, then the order
      the sets were added), no headings. A tile: a picture made once from the app's own 3D pieces (scripts/set-pictures.js,

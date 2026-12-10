@@ -2,7 +2,7 @@
 // knight with a black king behind, as Board3D builds them for the 3D view (the marble set for Classic, the character figures
 // for the themed sets). Run by hand when a set is added or its 3D pieces change; build.sh only copies the files it writes
 // (src/img/sets/<id>.webp into www/img/sets). Nothing here ships in the app.
-// Run: NODE_PATH=<dir with playwright> node scripts/set-pictures.js [--only <id>[,<id>]] [--out <dir>] [--q 0.8]
+// Run: NODE_PATH=<dir with playwright> node scripts/set-pictures.js [--only <id>[,<id>]] [--out <dir>] [--w 480] [--q 0.8]
 //   Needs Playwright with Chromium (headless, WebGL by SwiftShader). It serves www/ (three.js, the marble model) with the
 //   source files from src/js, and reaches Board3D's piece builder through a copy of board3d.js that hands it out.
 //   The background is see-through, so a picture sits on the tile in light and dark. Prints each file's size and the total.
@@ -15,7 +15,8 @@ const ROOT = path.join(__dirname, '..');
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const OUT = path.resolve(arg('out', path.join(ROOT, 'src/img/sets')));
 const ONLY = arg('only', '') ? arg('only').split(',') : null;
-const W = 320, H = 240, SS = 3, Q = +arg('q', 0.8); // the picture's size (twice a phone tile), drawn 3x larger and scaled down
+// U7-D3: 480x360, about three times a phone tile, so a picture is sharp on a phone that draws 3 dots to the pixel (320x240 until U7)
+const W = +arg('w', 480), H = Math.round(W * 3 / 4), SS = 3, Q = +arg('q', 0.8); // the picture's size, drawn 3x larger and scaled down
 const JS = ['avatar', 'themes', 'board3d', 'ramayana3d', 'mahabharata3d', 'panchatantra3d', 'greek3d', 'norse3d', 'egypt3d', 'chola3d', 'wizard3d', 'dragon3d', 'heroes3d'];
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png', '.bin': 'application/octet-stream' };
 

@@ -357,8 +357,14 @@ const cases = [
     // the rating is there, the stage opponent is not beaten
     page = await seeded(vp, improver({ course: done(...TACTICS), rating: 1250, rn: 30 }), { tab: 'coach' });
     c = await cont(page);
-    assert.equal(c.kicker, 'Continue'); assert.equal(c.title, 'Beat the Improver engine'); assert.equal(c.button, 'Play now'); assert.equal(c.bar, null);
-    assert.equal(c.next, 'Beat the Improver engine');
+    assert.equal(c.kicker, 'Continue'); assert.equal(c.title, 'Beat Rani’s partner at Improver level'); assert.equal(c.button, 'Play now'); assert.equal(c.bar, null);
+    assert.equal(c.next, 'Beat Rani’s partner at Improver level');
+    // D54: the longer title stays inside the card; the longest strength name, "Strong club", takes at most two lines at 360
+    await shot(page, vp, 'd54-beat-card', '#contCard');
+    const fit = await page.evaluate(() => { const t = document.querySelector('#contCard .bh-title'), k = document.querySelector('#contCard'); t.textContent = 'Beat Rani’s partner at Strong club level';
+      const r = t.getBoundingClientRect(), kr = k.getBoundingClientRect(); const o = { lines: Math.round(r.height / parseFloat(getComputedStyle(t).lineHeight)), inside: r.left >= kr.left && r.right <= kr.right + 0.5, over: t.scrollWidth > t.clientWidth + 1 };
+      t.textContent = 'Beat Rani’s partner at Improver level'; return o; });
+    assert.ok(fit.inside && !fit.over && fit.lines <= 2, 'D54 title fits: ' + JSON.stringify(fit));
     await page.locator('#contCard .bh-go').click();
     await page.waitForFunction(() => window.__coach.st.tab === 'play');
     assert.equal(await st(page, 'level'), 3, 'a game against the stage opponent'); assert.deepEqual(await page.evaluate(() => window.__coach.hist()), []);
@@ -366,7 +372,7 @@ const cases = [
     // with an unfinished game: Resume game, and the game is kept
     page = await seeded(vp, improver({ course: done(...TACTICS), rating: 1250, rn: 30 }), { tab: 'coach', game: Object.assign({}, GAME_OPEN, { level: 3 }) });
     c = await cont(page);
-    assert.equal(c.title, 'Beat the Improver engine'); assert.equal(c.button, 'Resume game'); // fix round 1: the old "Back to my game" reads "Resume game"
+    assert.equal(c.title, 'Beat Rani’s partner at Improver level'); assert.equal(c.button, 'Resume game'); // fix round 1: the old "Back to my game" reads "Resume game"
     await homeRules(page, 'game goal with a game going');
     await page.locator('#contCard .bh-go').click();
     assert.equal(await st(page, 'tab'), 'play'); assert.deepEqual(await page.evaluate(() => window.__coach.hist()), GAME_OPEN.sans);

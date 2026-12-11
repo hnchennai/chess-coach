@@ -88,7 +88,7 @@
       resources: [['1001 Chess Exercises for Beginners (Masetti and Messa)', ''], ['Steps Method, Step 2', 'https://newinchess.com/the-complete-step-by-step-method-and-all-additional-workbooks'], ['Lichess Puzzle Themes (free)', 'https://lichess.org/training/themes']] },
     { stage: 3, level: 3, name: 'Endgames and calculation', band: '1100 to 1400', target: 1400, beat: 4,
       why: 'Capablanca advised learning endgames early: with few pieces you learn what each one can really do. You also start calculating two moves deep without moving pieces.',
-      method: ['Drill each basic ending against Stockfish until you can win it every time.', 'Solve mate-in-2 puzzles without touching the pieces. Say the whole line before you move.', 'Play longer games and look for the plan, not just the next move.'],
+      method: ['Drill each basic ending against Rani’s partner until you can win it every time.', 'Solve mate-in-2 puzzles without touching the pieces. Say the whole line before you move.', 'Play longer games and look for the plan, not just the next move.'],
       routine: ['10 min: one endgame drill', '15 min: calculation puzzles', 'Weekly: 3 slow games, each reviewed'],
       resources: [['Silman’s Complete Endgame Course (organised by rating)', ''], ['Lichess Practice: checkmates and endgames (free)', 'https://lichess.org/practice']] },
     { stage: 4, level: 4, name: 'Strategy and openings', band: '1300 to 1700', target: 1600, beat: 5,

@@ -25,6 +25,7 @@ The whole app works offline: Stockfish, the 3D board, puzzles and lessons are in
 ## Credits
 - Stockfish and Stockfish.js (GPLv3): sources linked above. Nets by Chris Bao (sscg13).
 - 3D marble set: "A Beautiful Game", original assets by Moeen Sayed and Mujtaba Sayed for SideFX, from the MaterialX Project (ASWF), glTF by Ed Mackey, CC BY 4.0. Simplified and resized for this app; the Classic picture in the set picker (src/img/sets/classic.webp) is drawn from it.
+- Puzzles: about 3,000 come from the Lichess puzzle database, released under CC0, https://database.lichess.org/#puzzles. Picked and checked by `scripts/puzzle-bank.js`. The other 353 were mined from engine games for this app.
 - three.js (MIT), chess.js (BSD-2-Clause), Capacitor (MIT)
 - Fonts, bundled in `www/fonts/` so the app needs no network for them, each under the SIL Open Font License 1.1 (`OFL.txt` in each font's folder). The files are the latin and symbols subsets served by Google Fonts (fonts.google.com):
   - Bodoni Moda, by Owen Earl (indestructible type*), https://github.com/indestructible-type/Bodoni
@@ -57,5 +58,6 @@ The whole app works offline: Stockfish, the 3D board, puzzles and lessons are in
 
 - Edit files in `src/`, then run `sh scripts/build.sh` to rebuild `www/`.
 - The set picker's pictures (`src/img/sets/<set>.webp`) are made by hand from the app's own 3D pieces: `node scripts/set-pictures.js` (needs Playwright with Chromium). Run it when a set is added or its 3D pieces change; the build only copies the files.
+- The puzzle bank (`src/js/puzzles.js`) is made by `node scripts/puzzle-bank.js <lichess_db_puzzle.csv>` (see the top of the script). Run it only to change the bank; the build only copies the file.
 - Tests: `node --test tests/*.test.js`, and the browser checks in `tests/e2e/`.
 - Handoff notes for the next session: `.crew/HANDOFF.md`.

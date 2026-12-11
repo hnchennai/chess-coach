@@ -30,6 +30,9 @@ Improver and Club players (and Beginners with "Show everything" on) for Home. Ev
 | U4-D10 | A tile whose group is the same word as its name shows the name only | Suresh, 2026-12-06 |
 | U4-D11 | The Settings title and Close button stay in view while Settings scrolls | Suresh, 2026-12-06 |
 | U4-D12 | Each time Home opens, the stage card shows the player's own stage | Suresh, 2026-12-06 |
+| U7-D1 | The Home row shows the picked set's small 3D picture at its left, before the words. The picture has no words of its own. If its file cannot load, the row is its words alone. This adds to U4-D1 | Suresh asked 2026-12-10; place and size by Claude, told to Suresh |
+| U7-D2 | The set picker has three columns where Settings is at its full width (screens 600 px wide or more) and two on a phone. Settings keeps its width. This changes U4-D3 for wide screens | Suresh asked 2026-12-10; three, not four, by Claude, told to Suresh |
+| U7-D3 | The set pictures are 480 x 360 (320 x 240 before), so they are sharp on a phone. Together they stay under 300 KB | Suresh asked 2026-12-10; size by Claude, told to Suresh |
 
 ## New wording
 None. The Home row uses the existing title "Coach and pieces" and the existing coach and set names.
@@ -53,6 +56,8 @@ None. The Home row uses the existing title "Coach and pieces" and the existing c
 6. Picking a set changes the pieces in 2D and 3D as today, is saved as today, and leaves Settings open with focus on the picked tile.
 7. Every set has its own picture; the Classic picture shows white and black pieces correctly. All pictures together add less than 300 KB to the app. The picker works offline.
 8. Light and dark; 360, 412 and 1280 wide; reduce motion (the fold has no animation then). No console errors. No new network calls. Beginner Home unchanged.
+9. U7-D1: the Home row has one picture, the picked set's, left of the words, 4:3 and 48 to 72 px wide. The row keeps its words, stays one row at least 44 px tall, and is still read as "Coach and pieces" with the coach and set. A pick changes the picture at once. A picture that cannot load is left out.
+10. U7-D2, U7-D3: the picker has three columns at 1280 wide and two at 360 and 412; no name or group is cut. Every picture file is 480 x 360, and all together are under 300 KB.
 
 ## Out of scope
 Changing the card order or the cards' content. The coach choice. Wording drift in the set notes (U5). Home for Beginners.

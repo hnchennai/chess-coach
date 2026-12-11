@@ -54,3 +54,17 @@ test('D53: the signed lines', () => {
   assert.ok(unit('structures').lesson[2].text.endsWith('separates a strong club player from an expert.'));
   assert.equal(C.METHODS.find((m) => /small steps/.test(m.name)).how.split('. ')[1], 'The Dutch Steps Method teaches this way, from the first rules all the way to expert level.');
 });
+
+// D54: the two lines D53 missed. The stage 3 method names Rani's partner; the "beat" step (Continue card, next step, milestone)
+// reads "Beat Rani's partner at <strength> level". The milestone keeps its number for players who see ratings.
+test('D54: no engine words in the roadmap up to stage 3, nor in the beat step', () => {
+  C.ROADMAP.filter((s) => s.stage <= 3).forEach((s) => [s.why].concat(s.method, s.routine).forEach((t) => assert.ok(!/stockfish|engine/i.test(t), t)));
+  assert.ok(C.ROADMAP[2].method.includes('Drill each basic ending against Rani’s partner until you can win it every time.'));
+  for (const f of ['src/js/app.js', 'www/js/app.js', 'src/js/flow.js', 'www/js/flow.js']) {
+    const src = fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+    assert.ok(!/' engine/.test(src.split('\n').filter((l) => /Beat /.test(l)).join('\n')), f);
+  }
+  const app = fs.readFileSync(path.join(__dirname, '../src/js/app.js'), 'utf8');
+  assert.ok(app.includes("'Beat Rani’s partner at ' + OPP[S.beat].name + ' level (~' + OPP[S.beat].elo + ')'"), 'milestone');
+  assert.ok(app.includes("'Beat Rani’s partner at ' + OPP[S.beat].name + ' level', sub:"), 'next step');
+});

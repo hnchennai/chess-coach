@@ -139,7 +139,8 @@ test('Continue card: rated puzzles to reach the stage target', () => {
 });
 test('Continue card: beat the stage opponent: Play now, or Resume game with an unfinished game', () => {
   let c = F.cont({ kind: 'beat', name: 'Improver' }, false);
-  assert.equal(c.kicker, 'Continue'); assert.equal(c.title, 'Beat the Improver engine'); assert.equal(c.button, 'Play now'); assert.equal(c.go, 'next'); assert.equal(c.bar, null);
+  assert.equal(c.kicker, 'Continue'); assert.equal(c.title, 'Beat Rani’s partner at Improver level'); // D54 assert.equal(c.button, 'Play now'); assert.equal(c.go, 'next'); assert.equal(c.bar, null);
+  assert.equal(F.cont({ kind: 'beat', name: 'Strong club' }, false).title, 'Beat Rani’s partner at Strong club level');
   c = F.cont({ kind: 'beat', name: 'Improver' }, true);
   assert.equal(c.button, 'Resume game'); assert.equal(c.go, 'back');
 });

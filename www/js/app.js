@@ -3079,7 +3079,7 @@
     var out = [
       { t: 'Finish the Level ' + S.level + ' course units', v: done + '/' + us.length, ok: done === us.length },
       { t: 'Puzzle rating ' + S.target + '+', v: Math.round(prof.rating) + '', ok: prof.rating >= S.target, rt: true },
-      { t: plain() ? 'Beat Rani’s practice partner' : 'Beat the ' + OPP[S.beat].name + ' engine (~' + OPP[S.beat].elo + ')', v: bestWinLevel() >= beatLevel(S) ? 'done' : 'not yet', ok: bestWinLevel() >= beatLevel(S) }
+      { t: plain() ? 'Beat Rani’s practice partner' : 'Beat Rani’s partner at ' + OPP[S.beat].name + ' level (~' + OPP[S.beat].elo + ')', v: bestWinLevel() >= beatLevel(S) ? 'done' : 'not yet', ok: bestWinLevel() >= beatLevel(S) }
     ].filter(function (m) { return !(m.rt && plain()); }); /* D30: a Beginner's stage has no rating goal */
     if (S.stage === 6) out.push({ t: 'Review 3 finished games with the coach', v: Math.min((prof.reviewed || []).length, 3) + '/3', ok: (prof.reviewed || []).length >= 3 });
     return out;
@@ -3095,7 +3095,7 @@
     if (us.length) { var u = us[0], k = nextPart(u); return { info: { kind: 'lesson', unit: u, part: k }, label: PART_NAME[k] + ': ' + u.title, sub: partDesc(u, k), go: function () { st.unitOpen = u.id; startPart(u.id, k); } }; }
     var nx = nextUnit();
     if (!plain() && prof.rating < S.target) return { info: { kind: 'puzzles', target: S.target }, label: 'Rated puzzles to reach ' + S.target, sub: 'Your rating is ' + Math.round(prof.rating) + '. Ten puzzles a day moves it fastest.', go: function () { trainStart('rated'); } };
-    if (bestWinLevel() < beatLevel(S)) return { info: { kind: 'beat', name: OPP[S.beat].name }, label: plain() ? 'Beat Rani’s practice partner' : 'Beat the ' + OPP[S.beat].name + ' engine', sub: 'Play slowly, blunder-check every move, and review the game after.', go: function () { newGame(false, { level: beatLevel(S) }); } };
+    if (bestWinLevel() < beatLevel(S)) return { info: { kind: 'beat', name: OPP[S.beat].name }, label: plain() ? 'Beat Rani’s practice partner' : 'Beat Rani’s partner at ' + OPP[S.beat].name + ' level', sub: 'Play slowly, blunder-check every move, and review the game after.', go: function () { newGame(false, { level: beatLevel(S) }); } };
     if (nx) { var k2 = nextPart(nx); return { info: { kind: 'lesson', unit: nx, part: k2 }, label: PART_NAME[k2] + ': ' + nx.title, sub: partDesc(nx, k2), go: function () { st.unitOpen = nx.id; startPart(nx.id, k2); } }; }
     return { info: { kind: 'sharp' }, label: 'Keep sharp: puzzles at your level', sub: 'You’ve finished the roadmap. Keep playing stronger opponents.', go: function () { trainStart('rated'); } };
   }

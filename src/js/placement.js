@@ -16,7 +16,8 @@
   function pick(bank, kind, seed, avoid) {
     var B = BANDS[kind], n = Profile.puzzleCount(kind); if (!B || !n) return [];
     var skip = {}; (avoid || []).forEach(function (id) { skip[id] = 1; });
-    var pool = (bank || []).map(norm).filter(function (p) {
+    /* P1-D15: the level check keeps to the app's first 353 puzzles (the Lichess ones have ids that start with L), so it is as hard as before */
+    var pool = (bank || []).filter(function (p) { return !/^L/.test(String(p.i)); }).map(norm).filter(function (p) {
       return !skip[p.id] && p.rating >= B.min && p.rating <= B.max && p.sol.length && p.themes.some(function (t) { return B.themes.indexOf(t) > -1; });
     }).sort(function (a, b) { return a.rating - b.rating || (a.id < b.id ? -1 : 1); });
     var r = rng(seed + ':' + kind), out = [];

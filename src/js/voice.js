@@ -46,9 +46,12 @@
     s = s.replace(/&(#x?[0-9a-f]+|[a-z][a-z0-9]*);/gi, entity);
     s = s.replace(/[‘’ʼ]/g, "'").replace(/…/g, '.').replace(/[–—]/g, ', ').replace(/×/g, ' takes ');
     s = s.replace(SAN, function (all, pre, core, sfx, at) {
-      var w = sanWords(core, sfx), start = !/\S/.test(s.slice(0, at) + pre) || /[.!?]\s*$/.test(s.slice(0, at) + pre);
-      return pre + (start ? w.charAt(0).toUpperCase() + w.slice(1) : w);
+      var w = sanWords(core, sfx), before = s.slice(0, at) + pre, num = /\d\.+\s*$/.test(before); /* "2.Nf3": a move number, not a sentence end */
+      var start = !num && (!/\S/.test(before) || /[.!?]\s*$/.test(before));
+      return pre + (num && pre === '.' ? ' ' : '') + (start ? w.charAt(0).toUpperCase() + w.slice(1) : w);
     });
+    /* a pawn move with check or mate ("e4+", "d8#"): the square stays as it is, the sign is said */
+    s = s.replace(/(^|[^\w-])([a-h][1-8])([+#])(?![\w-])/g, function (all, pre, sq, sfx) { return pre + sq + (sfx === '#' ? ' checkmate' : ' check'); });
     /* a sign that stands alone (the notation lesson: "+ is check") has a name; "&" is "and" */
     s = s.replace(/(^|\s)\+(?=\s|$)/g, '$1plus').replace(/(^|\s)#(?=\s|$)/g, '$1hash').replace(/(^|\s)=(?=\s|$)/g, '$1equals').replace(/&/g, ' and ');
     s = s.replace(/[^\p{L}\p{N}\s.,;:!?'()%-]/gu, ' ');
@@ -62,11 +65,15 @@
   /* RS-D3, RS-D13: Indian English if the phone has it, else another English, else null */
   function tag(l) { return typeof l === 'string' ? l.replace(/_/g, '-') : ''; }
   function isEn(l) { return /^en(-|$)/i.test(tag(l)); }
-  function pickLang(list) {
-    var en = (Array.isArray(list) ? list : []).filter(isEn).map(tag), want = ['en-in', 'en-gb', 'en-us'], i, j;
-    for (i = 0; i < want.length; i++) for (j = 0; j < en.length; j++) if (en[j].toLowerCase() === want[i]) return en[j].slice(0, 2).toLowerCase() + '-' + en[j].slice(3).toUpperCase();
-    return en.length ? en[0] : null;
+  /* The English tags of a list, best first: en-IN, en-GB, en-US, then the others as listed */
+  function langs(list) {
+    var en = (Array.isArray(list) ? list : []).filter(isEn).map(tag), want = ['en-in', 'en-gb', 'en-us'], out = [], i, j;
+    function add(l) { if (out.indexOf(l) < 0) out.push(l); }
+    for (i = 0; i < want.length; i++) for (j = 0; j < en.length; j++) if (en[j].toLowerCase() === want[i]) add(en[j].slice(0, 2).toLowerCase() + '-' + en[j].slice(3).toUpperCase());
+    for (j = 0; j < en.length; j++) if (want.indexOf(en[j].toLowerCase()) < 0) add(en[j]);
+    return out;
   }
+  function pickLang(list) { var l = langs(list); return l.length ? l[0] : null; }
   function pickVoice(list) {
     var en = [], i;
     try { for (i = 0; list && i < list.length; i++) if (list[i] && isEn(list[i].lang)) en.push(list[i]); } catch (e) { return null; }
@@ -107,10 +114,24 @@
       if (!r || typeof r.then !== 'function') return again();
       r.then(function (x) {
         if (g !== gen) return;
-        var l = pickLang(x && x.languages);
-        if (l) found({ kind: 'app', lang: l, plugin: P }); else again();
+        confirm(P, g, langs(x && x.languages), again);
       }).catch(again);
     } catch (e) { again(); }
+  }
+  /* Fix round 1: a listed language may not be usable (the plugin's speak refuses it): each tag is confirmed with
+     isLanguageSupported, best first. rest: the tags after the one taken, for one more pick if speak is refused. */
+  function confirm(P, g, list, none) {
+    if (g !== gen || eng) return;
+    if (!list.length) return none();
+    var l = list[0], rest = list.slice(1);
+    function take() { if (g === gen && !eng) found({ kind: 'app', lang: l, plugin: P, rest: rest }); }
+    function next() { confirm(P, g, rest, none); }
+    if (typeof P.isLanguageSupported !== 'function') return take();
+    try {
+      var r = P.isLanguageSupported({ lang: l });
+      if (!r || typeof r.then !== 'function') return next();
+      r.then(function (x) { if (x && x.supported === true) take(); else next(); }, function () { next(); });
+    } catch (e) { next(); }
   }
   /* Asked at the start, and again when the app has a reason to (Settings opens): a voice installed meanwhile is found */
   function probe() {
@@ -132,16 +153,23 @@
   /* RS-D10: she stops at once. keep: a place ('say': her note) whose line is left to finish. */
   function stop(keep) { if (talk && keep && talk.slot === keep) return; if (quiet()) note({ kind: 'stop' }); }
   var seq = 0;
-  function utter(slot, id, text) {
+  function utter(slot, id, text, retry) {
     quiet();
-    var me = { slot: slot, id: id, n: ++seq };
+    var me = { slot: slot, id: id, n: ++seq }, e0 = eng;
     /* the line ended, or failed (swallowed: RS-D13). A line that was stopped for a newer one is neither. */
     function over(bad) { if (talk !== me) return; talk = null; if (bad) note({ kind: 'error', slot: slot, id: id }); }
+    /* Fix round 1, Android: speak was refused: once, the next English tag is taken and this line is read with it */
+    function refused() {
+      var mine = talk === me; over(true);
+      if (retry || eng !== e0 || e0.moved || !e0.rest || !e0.rest.length) return;
+      e0.moved = true; e0.lang = e0.rest[0];
+      if (mine) utter(slot, id, text, true);
+    }
     talk = me;
     try {
       if (eng.kind === 'app') {
         var r = eng.plugin.speak({ text: text, lang: eng.lang, rate: RATE, pitch: 1, volume: 1, queueStrategy: 0 });
-        if (r && typeof r.then === 'function') r.then(function () { over(false); }, function () { over(true); });
+        if (r && typeof r.then === 'function') r.then(function () { over(false); }, refused);
       } else {
         var w = W(), u = new w.SpeechSynthesisUtterance(text);
         u.text = text; u.lang = eng.lang; u.voice = eng.voice; u.rate = RATE;
@@ -162,7 +190,9 @@
   var cur = {}, done = [];
   function show(slot, id, parts, o) {
     o = o || {};
-    if (cur[slot] === id) return 'same';
+    /* a redraw: nothing happens. Fix round 1: unless she is reading the line of another place (the player left a review or
+       a lesson for the game): that one stops (RS-D10). Her own note ('say') is not a place on a screen. */
+    if (cur[slot] === id) { if (talk && talk.slot !== slot && talk.slot !== 'say') stop(); return 'same'; }
     cur[slot] = id;
     var was = done.indexOf(slot + '|' + id) > -1;
     if (!was) { done.push(slot + '|' + id); if (done.length > 400) done.splice(0, done.length - 400); }

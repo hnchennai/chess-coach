@@ -382,3 +382,63 @@ test('AC12: package.json pins the plugin at exactly 8.0.2, CI checks it after ca
   const readme = fs.readFileSync(path.join(__dirname, '../README.md'), 'utf8');
   assert.match(readme, /@capacitor-community\/text-to-speech[^\n]*MIT/);
 });
+
+/* ---------- fix round 1 ---------- */
+test('fix 6: a pawn move with check keeps "check"; a move after its move number is not a new sentence', () => {
+  assert.equal(V.toSpeech('Play e4+ now'), 'Play e4 check now');
+  assert.equal(V.toSpeech('Then d8# ends it'), 'Then d8 checkmate ends it');
+  assert.equal(V.toSpeech('1.e4 e5 2.Nf3 Nc6'), '1.e4 e5 2. knight to f3 knight to c6');
+  assert.equal(V.toSpeech('After 2. Nf3 comes 2...Nc6'), 'After 2. knight to f3 comes 2. knight to c6');
+  assert.equal(V.toSpeech('Good. Nf3+ wins'), 'Good. Knight to f3 check wins', 'a real sentence start keeps its capital');
+  assert.match(V.toSpeech('e4+ and 2.Nf3'), CLEAN);
+});
+test('fix 2: a line being spoken in one place is stopped when another place is the one on screen, even if that place’s line is not new', () => {
+  const f = fakeWeb(EN); V.reset({ win: f.win, on: () => true });
+  V.show('play', 'g1', null); // the game's line, seen
+  assert.equal(V.show('rv', 'r1', ['Best move', 'Good.'], { again: true }), 'read'); assert.equal(V.talking(), true);
+  const c = f.S.cancels;
+  assert.equal(V.show('play', 'g1', null), 'same'); // back on the game: nothing new there
+  assert.equal(V.talking(), false, 'the review line is stopped'); assert.ok(f.S.cancels > c);
+  // her own note is not a place on a screen: a redraw under it leaves it
+  V.say('k1', ['I will read my lines aloud.']); assert.equal(V.talking(), true);
+  assert.equal(V.show('play', 'g1', null), 'same'); assert.equal(V.talking(), true);
+});
+function fakePlugin2(langs, ok, o) {
+  const f = fakePlugin(langs, o); f.T.asked = [];
+  f.T.isLanguageSupported = (x) => { f.T.asked.push(x.lang); return ok === 'reject' ? Promise.reject(new Error('x')) : Promise.resolve({ supported: ok.indexOf(x.lang) > -1 }); };
+  f.T.speak = (x) => { f.T.calls.push('speak'); f.T.speaks.push(x); return (o && o.bad || []).indexOf(x.lang) > -1 ? Promise.reject(new Error('This language is not supported.')) : new Promise((r) => { f.T.done = r; }); };
+  return f;
+}
+const later = (ms) => new Promise((r) => setTimeout(r, ms || 10));
+test('fix 4, Android: the language is confirmed with isLanguageSupported, Indian English first, then the other English tags', async () => {
+  let f = fakePlugin2(['hi-IN', 'en-US', 'en-IN', 'en-GB'], ['en-IN']); V.reset({ win: f.win, on: () => true }); await later();
+  assert.equal(V.lang(), 'en-IN'); assert.deepEqual(f.T.asked, ['en-IN']);
+  f = fakePlugin2(['hi-IN', 'en-US', 'en-IN', 'en-GB', 'en-AU'], ['en-US', 'en-AU']); V.reset({ win: f.win, on: () => true }); await later();
+  assert.equal(V.lang(), 'en-US', 'en-IN and en-GB are listed but not usable'); assert.deepEqual(f.T.asked, ['en-IN', 'en-GB', 'en-US']);
+  f = fakePlugin2(['en-US', 'en-IN'], []); let ready = 0; V.reset({ win: f.win, on: () => true, ready: () => ready++, retry: [] }); await later();
+  assert.equal(V.available(), false, 'none usable: no voice'); assert.equal(ready, 0); assert.equal(V.show('play', 'a', ['Hello']), 'stop'); assert.equal(f.T.speaks.length, 0);
+  f = fakePlugin2(['en-US', 'en-IN'], 'reject'); V.reset({ win: f.win, on: () => true, retry: [] }); await later();
+  assert.equal(V.available(), false, 'the question fails: no voice, no error');
+});
+test('fix 4, Android: speak is refused for the language: she picks the next English tag once and reads the line with it', async () => {
+  const f = fakePlugin2(['en-IN', 'en-GB', 'en-US'], ['en-IN', 'en-GB', 'en-US'], { bad: ['en-IN', 'en-GB'] });
+  V.reset({ win: f.win, on: () => true }); await later();
+  assert.equal(V.lang(), 'en-IN');
+  assert.equal(V.show('ls', 'p1', ['Hello there'], { again: true }), 'read'); await later();
+  assert.deepEqual(f.T.speaks.map((x) => x.lang), ['en-IN', 'en-GB'], 'one more try, with the next tag');
+  assert.equal(V.lang(), 'en-GB'); assert.equal(V.talking(), false);
+  assert.equal(V.log.filter((x) => x.kind === 'error').length >= 1, true);
+  V.show('ls', 'p2', ['Next page'], { again: true }); await later();
+  assert.deepEqual(f.T.speaks.map((x) => x.lang), ['en-IN', 'en-GB', 'en-GB'], 'once only: no more walking');
+  // a line that was replaced while it failed is not read late
+  const g = fakePlugin2(['en-IN', 'en-US'], ['en-IN', 'en-US'], { bad: ['en-IN'] });
+  V.reset({ win: g.win, on: () => true }); await later();
+  V.show('ls', 'p1', ['One'], { again: true }); V.stop(); await later();
+  assert.deepEqual(g.T.speaks.map((x) => x.text), ['One.'], 'stopped meanwhile: not tried again');
+});
+test('fix 3, fix 7: the switch answers the offer; "Book move" is not one of her read lines', () => {
+  const app = fs.readFileSync(path.join(__dirname, '../src/js/app.js'), 'utf8');
+  assert.match(app, /d\.act === 'voice'\)[^\n]*prof\.voiceAsked = true/);
+  assert.doesNotMatch(app, /said\(\{ title: 'Book move/);
+  assert.match(fs.readFileSync(path.join(__dirname, '../docs/specs/rani-speaks.product.md'), 'utf8'), /RS-D18/);
+});

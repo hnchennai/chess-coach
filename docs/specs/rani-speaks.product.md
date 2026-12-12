@@ -34,6 +34,7 @@ Every player. Android is the product. The web version uses the browser's own voi
 | RS-D15 | Android uses the phone's own text to speech through the plugin `@capacitor-community/text-to-speech` 8.0.2 (MIT, exact version). The app downloads no voice and sends no text anywhere. No new permission; nothing new on the Data safety form | Decided by Claude, told to Suresh |
 | RS-D16 | The switch keeps the name "Rani reads aloud" whichever coach picture is chosen. One voice for all coach pictures | Decided by Claude, told to Suresh |
 | RS-D17 | The partner's move line ("Why the partner played ...") is not read. Only Rani's own bubble is | Decided by Claude, told to Suresh |
+| RS-D18 | Any use of the "Rani reads aloud" switch counts as the answer to the offer: the offer is not shown again, and an offer that is waiting or showing goes away | Decided by Claude, told to Suresh |
 
 ## New wording (all of it)
 | Where | Text |

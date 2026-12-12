@@ -566,7 +566,8 @@
     }
     if (st.mode === 'review' && st.rv) {
       var rv = st.rv, n = rv.ply ? rv.notes[rv.ply - 1] : null, mine = rv.ply > 0 && (rv.ply - 1) % 2 === (rv.user === 'w' ? 0 : 1);
-      return { slot: 'rv', id: vid(rv) + '|' + rv.ply + '|' + (n ? 1 : 0), parts: n && mine && CLS[n.cls] ? [CLS[n.cls].title, n.text, n.tip] : null, card: $('coach'), again: true }; /* RS-D17: not the partner's move */
+      var lm = pl && rv.ply ? lastMove(rv.g) : null, sw = lm ? Words.say(lm, lm.color === rv.user) : ''; /* her bubble's headline (renderStrip) */
+      return { slot: 'rv', id: vid(rv) + '|' + rv.ply + '|' + (n ? 1 : 0), parts: n && mine && CLS[n.cls] ? [CLS[n.cls].title, n.text, n.tip] : null, bub: n && mine && CLS[n.cls] && sw ? sw + ' ' + CLS[n.cls].title + '.' : '', card: $('coach'), again: true }; /* RS-D17: not the partner's move */
     }
     if (st.mode === 'lesson' && st.ls) {
       var L = st.ls, step = L.unit.lesson[L.i];
@@ -584,10 +585,24 @@
     try {
       if (!booted) return;
       var v = voiceNow(); if (!v) return;
-      if (!vShown($('coachStrip')) && !vShown(v.card)) { Voice.stop('say'); return; }
+      var onCard = vShown(v.card);
+      if (!vShown($('coachStrip')) && !onCard) { voiceGone(); return; }
       var sh = $('settingsSheet');
-      Voice.show(v.slot, v.id, v.parts ? v.parts.map(speak) : null, { again: !!v.again, quiet: !!(sh && !sh.hidden) || Placement.isOpen() });
+      /* RS-D7 (fix round 1): the words on screen. The coach card shows the tip line; her bubble by the board does not, and
+         its headline can be its own (v.bub: a Beginner's review step). */
+      var parts = v.parts ? (vShown($('coachStrip')) ? [v.bub || v.parts[0], v.parts[1]] : v.parts) : null;
+      Voice.show(v.slot, v.id, parts ? parts.map(speak) : null, { again: !!v.again, quiet: !!(sh && !sh.hidden) || Placement.isOpen() });
     } catch (e) {}
+  }
+  /* Fix round 1: her line is not on screen. While a screen opens the page is drawn more than once, and between two drawings
+     nothing may be laid out: she is stopped only if the line is still not there after this turn. */
+  var vGoneT = null;
+  function voiceGone() {
+    if (vGoneT) return;
+    vGoneT = setTimeout(function () {
+      vGoneT = null;
+      try { var v = voiceNow(); if (!v || (!vShown($('coachStrip')) && !vShown(v.card))) Voice.stop('say'); } catch (e) {}
+    }, 0);
   }
   /* The line on screen when the app starts was read before: it is never read by itself (the first render) */
   function voiceBoot() { try { var v = voiceNow(); if (v) Voice.seen(v.slot, v.id); } catch (e) {} }
@@ -2497,7 +2512,7 @@
   function bookMove(from, to) {
     var B = st.bk, s = st.ses, want = B.line.moves[B.ply], g = B.g, mv = g.move({ from: from, to: to, promotion: 'q' });
     if (!mv) return; st.sel = null; resetHints();
-    if (mv.san === want) { B.ply++; s.msg = said({ title: 'Book move ✓', mv: mv.san, text: cap1(describe(mv, 'your')) + '.' }); render(); bookAuto(); return; }
+    if (mv.san === want) { B.ply++; s.msg = { title: 'Book move ✓', mv: mv.san, text: cap1(describe(mv, 'your')) + '.' }; /* RS1 fix round 1: a quick line, not read */ render(); bookAuto(); return; }
     B.mistakes++; B.wait = true; render();
     setTimeout(function () {
       if (st.bk !== B) return; /* G2b */
@@ -3785,7 +3800,7 @@
     if (d.act === 'tags') { prof.pieceTags = !tagsOn(); saveProfile(); render(); renderLook(); return; }
     if (d.act === 'sound') { prof.sound = !soundOn(); saveProfile(); renderSound(); if (soundOn()) Delight.unlock(); return; } /* U3-D1 */
     if (d.act === 'buzz') { prof.buzz = !buzzOn(); saveProfile(); renderSound(); return; } /* U3-D2 */
-    if (d.act === 'voice') { prof.voice = !voiceOn(); saveProfile(); renderSound(); if (!voiceOn()) Voice.stop(); return; } /* RS-D4, RS-D10: off stops her at once */
+    if (d.act === 'voice') { prof.voice = !voiceOn(); prof.voiceAsked = true; saveProfile(); renderSound(); if (!voiceOn()) Voice.stop(); if (noteCur && noteCur.kind === 'voice') nextNote(); return; } /* RS-D4, RS-D10: off stops her at once. RS-D18: any use of the switch is the answer to the offer */
     if (d.act === 'settings') { openSettings(); return; }
     if (d.act === 'lookopen') { openSettings('look'); return; } /* U4-D1: Home's row */
     if (d.act === 'settingsclose') { closeSettings(); return; }

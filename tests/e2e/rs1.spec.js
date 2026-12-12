@@ -276,7 +276,7 @@ const cases = [
     let v = await V(page);
     const fb = await st(page, 'fb');
     assert.equal(v.said.length, 1, 'once: ' + JSON.stringify(v.said.map((x) => x.text)));
-    assert.equal(v.said[0].text, await line(page, [fb.title, fb.text, fb.tip]));
+    assert.equal(v.said[0].text, await line(page, PH(vp) ? [fb.title, fb.text] : [fb.title, fb.text, fb.tip]), 'the tip line is on the coach card, not in her bubble');
     assert.doesNotMatch(v.said[0].text, /Checking your move|Why the|Engine replied|You played/, 'RS-D11, RS-D17');
     assert.doesNotMatch(v.said[0].text, SAN, 'no move is spelled as notation');
     if (!PH(vp)) { // wide: the coach card is on screen: what is spoken is what it shows
@@ -323,7 +323,7 @@ const cases = [
     await solvePuzzle(page); await waitSaid(page, 1); await settle(page, 400);
     let v = await V(page); let msg = (await st(page, 'ses')).msg;
     assert.match(msg.title, /^Solved/);
-    assert.equal(v.said[v.said.length - 1].text, await line(page, [msg.title, msg.text, msg.tip]));
+    assert.equal(v.said[v.said.length - 1].text, await line(page, PH(vp) ? [msg.title, msg.text] : [msg.title, msg.text, msg.tip]));
     const heard = v.said.length; assert.ok(v.said.every((x) => !/keep going|Your move again|to move/.test(x.text)), 'passing lines are not read: ' + JSON.stringify(v.said.map((x) => x.text)));
     assert.equal(v.said.filter((x) => /^Solved/.test(x.text)).length, 1, 'once');
     // Next: she stops, the new puzzle's opening line is not read
@@ -340,8 +340,8 @@ const cases = [
     await page.waitForFunction(() => window.__coach.st.pz.done, null, { timeout: 60000 }); await settle(page, 500);
     msg = (await st(page, 'ses')).msg; v = await V(page);
     assert.equal(v.said.length, heard + 1, 'the new feedback, once');
-    assert.equal(v.said[heard].text, await line(page, [msg.title, msg.text, msg.tip]));
-    if (/^Not quite/.test(msg.title)) { assert.match(v.said[heard].text, /^Not quite\. The winning move was (king|queen|rook|bishop|knight|[a-h]|castles) /); assert.match(v.said[heard].text, /review list tomorrow\.$/, 'the tip line comes last'); }
+    assert.equal(v.said[heard].text, await line(page, PH(vp) ? [msg.title, msg.text] : [msg.title, msg.text, msg.tip]));
+    if (/^Not quite/.test(msg.title)) { assert.match(v.said[heard].text, /^Not quite\. The winning move was (king|queen|rook|bishop|knight|[a-h][1-8]?|castles) /); assert.equal(/review list tomorrow\.$/.test(v.said[heard].text), !PH(vp), 'the tip line comes last, where it shows (the card)'); }
     await shot(page, 'puzzle-' + vp.width);
     await allClean(page);
     return page;
@@ -354,7 +354,7 @@ const cases = [
     await settle(page, 400);
     await solvePuzzle(page); await waitSaid(page, 1); await settle(page, 500);
     const v = await V(page), msg = (await st(page, 'ses')).msg;
-    assert.equal(v.said.filter((x) => /^Solved/.test(x.text)).length, 1); assert.equal(v.said[v.said.length - 1].text, await line(page, [msg.title, msg.text, msg.tip]));
+    assert.equal(v.said.filter((x) => /^Solved/.test(x.text)).length, 1); assert.equal(v.said[v.said.length - 1].text, await line(page, PH(vp) ? [msg.title, msg.text] : [msg.title, msg.text, msg.tip]));
     await allClean(page);
     return page;
   }],
@@ -382,7 +382,7 @@ const cases = [
     assert.deepEqual(await said(page), [], 'the start of the game');
     await page.locator('#navNext').click(); await waitSaid(page, 1); await settle(page, 300);
     let v = await V(page);
-    assert.equal(v.said.length, 1); assert.equal(v.said[0].text, 'Best move. A strong first move. It takes the center. Next: bring a knight out.'.replace('Best move', await page.evaluate(() => document.getElementById('vTitle').textContent)));
+    assert.equal(v.said.length, 1); assert.equal(v.said[0].text, ('Best move. A strong first move. It takes the center.' + (PH(vp) ? '' : ' Next: bring a knight out.')).replace('Best move', await page.evaluate(() => document.getElementById('vTitle').textContent)));
     const c0 = v.cancels;
     await page.locator('#navNext').click(); await settle(page, 400); // the partner's move
     v = await V(page); assert.equal(v.said.length, 1, 'the partner’s move is not read'); assert.ok(v.cancels > c0, 'and the old line stops'); assert.equal(v.speaking, false);
@@ -581,6 +581,102 @@ const cases = [
     assert.equal((await V(p2)).said[0].lang, 'en-US'); assert.equal((await V(p2)).said[0].rate, 0.9);
     await allClean(p2);
     return p2;
+  }],
+  // ---------- fix round 1 ----------
+  ['Fix 1: with a game in progress the first lesson page is read: through the seam, and through real taps (Learn, the lesson, Start)', async (vp) => {
+    const page = await open(vp, on(club()), { game: game(['e4', 'e5', 'Nf3', 'Nc6']) });
+    await settle(page, 400);
+    await page.evaluate(() => window.__coach.startPart('fork', 'learn'));
+    await waitSaid(page, 1); await settle(page, 500);
+    let v = await V(page);
+    assert.equal(v.said.length, 1); assert.equal(v.said[0].text, await line(page, await lessonParts(page)));
+    assert.equal(v.speaking, true, 'and she is not cut off: ' + JSON.stringify(await page.evaluate(() => window.Voice.log.map((x) => x.kind))));
+    await page.context().close();
+    const p2 = await open(vp, on(club()), { game: game(['e4', 'e5', 'Nf3', 'Nc6']) });
+    await settle(p2, 400);
+    await goTab(p2, 'path');
+    await settle(p2, 300);
+    await p2.locator('#levels [data-unit="kq"]').click(); // the player's own level is open in the list
+    await p2.locator('#unitView [data-part="learn"]').first().click();
+    await p2.waitForFunction(() => window.__coach.st.mode === 'lesson');
+    await waitSaid(p2, 1); await settle(p2, 500);
+    v = await V(p2);
+    assert.equal(v.said.length, 1); assert.equal(v.said[0].text, await line(p2, await lessonParts(p2))); assert.equal(v.speaking, true);
+    await lessonNext(p2, vp); await waitSaid(p2, 2); await settle(p2, 300);
+    assert.equal((await V(p2)).speaking, true);
+    await allClean(p2);
+    return p2;
+  }],
+  ['Fix 2 (AC8): she stops when the player leaves a review or a lesson for the game (Resume game on a wide screen, Close on a phone)', async (vp) => {
+    // a review opened in the middle of a game
+    const page = await open(vp, on(club()), { game: REVIEW });
+    await openGame(page, vp);
+    await page.locator('#reviewBtn').click(); await page.waitForFunction(() => window.__coach.st.mode === 'review');
+    await page.locator('#navFirst').click(); await page.locator('#navNext').click(); await waitSaid(page, 1); await settle(page, 200);
+    assert.equal((await V(page)).speaking, true);
+    if (PH(vp)) await G.closeX(page); else await page.locator('#modeExit').click();
+    await settle(page, 300);
+    let v = await V(page); assert.equal(v.speaking, false, 'left the review: she stops'); assert.equal(v.said.length, 1);
+    await page.context().close();
+    // a lesson page, then back to the game
+    const p2 = await open(vp, on(club()), { game: REVIEW });
+    await p2.evaluate(() => window.__coach.startPart('fork', 'learn')); await waitSaid(p2, 1); await settle(p2, 400);
+    assert.equal((await V(p2)).speaking, true);
+    if (PH(vp)) await G.closeX(p2); else { await goTab(p2, 'play'); const b = p2.locator('#modeExit'); if (await b.isVisible()) await b.click(); }
+    await settle(p2, 300);
+    v = await V(p2); assert.equal(v.speaking, false, 'left the lesson: she stops'); assert.equal(v.said.length, 1);
+    return p2;
+  }],
+  ['Fix 3 (RS-D18): any use of the switch is the answer to the offer', async (vp) => {
+    const page = await open(vp, club());
+    await home(page); await page.waitForFunction(() => !document.getElementById('raniNote').hidden);
+    await page.keyboard.press('Escape'); await settle(page, 200);
+    await page.evaluate(() => window.__coach.openSettings());
+    await page.locator('#soundSet [data-act="voice"]').click(); await page.locator('#soundSet [data-act="voice"]').click();
+    let p = await savedProf(page); assert.equal(p.voice, false); assert.equal(p.voiceAsked, true, 'on then off: asked');
+    await closeSet(page);
+    await reload(page); await home(page); await settle(page, 700);
+    assert.equal(await noteNow(page), null, 'no offer after a restart');
+    await page.context().close();
+    // the offer is up, Settings is opened over it, the switch is turned on
+    const p2 = await open(vp, club());
+    await home(p2); await p2.waitForFunction(() => !document.getElementById('raniNote').hidden);
+    await p2.evaluate(() => window.__coach.openSettings());
+    await p2.locator('#soundSet [data-act="voice"]').click();
+    await closeSet(p2); await settle(p2, 300);
+    assert.equal(await noteNow(p2), null, 'the offer is gone');
+    p = await savedProf(p2); assert.equal(p.voice, true); assert.equal(p.voiceAsked, true);
+    assert.deepEqual(await said(p2), []);
+    return p2;
+  }],
+  ['Fix 5 (RS-D7): in a review a Beginner on a phone hears the headline in her bubble; the tip is read only where it shows', async (vp) => {
+    const page = await open(vp, on(prof()), { game: REVIEW });
+    await openGame(page, vp);
+    await page.locator('#reviewBtn').click(); await page.waitForFunction(() => window.__coach.st.mode === 'review');
+    await page.locator('#navFirst').click(); await page.locator('#navNext').click(); await waitSaid(page, 1); await settle(page, 300);
+    const t = (await said(page))[0];
+    const tipShown = await page.evaluate(() => { const e = document.getElementById('vTip'), b = document.getElementById('coachStrip'); return !b.getClientRects().length && !!(e && !e.hidden && e.getClientRects().length); }); // her bubble by the board has no tip line
+    assert.equal(/Next: bring a knight out\.$/.test(t), tipShown, 'the tip is read only where it shows: ' + t);
+    if (PH(vp)) {
+      const bub = await page.evaluate(() => { const b = document.querySelector('#coachStrip .bub'); return [b.querySelector('b').textContent, b.querySelector('span').innerHTML]; });
+      assert.equal(t, await line(page, bub), 'her bubble, word for word');
+      assert.match(t, /^You moved /);
+    } else {
+      const dom = await page.evaluate(() => { const g = (id) => document.getElementById(id), tip = g('vTip'); return [g('vTitle').textContent, g('vText').innerHTML, tip.hidden ? '' : tip.innerHTML]; });
+      assert.equal(t, await line(page, dom), 'the coach card, word for word');
+    }
+    await allClean(page);
+    return page;
+  }],
+  ['Fix 7: the opening drill’s "Book move" line is not read (a quick line)', async (vp) => {
+    const page = await open(vp, on(club()));
+    await page.evaluate(() => window.__coach.startPart('rep', 'apply'));
+    await page.waitForFunction(() => window.__coach.st.mode === 'book' && window.__coach.st.bk && !window.__coach.st.bk.wait); await settle(page, 300);
+    const mv = await page.evaluate(() => { const B = window.__coach.st.bk, C = new window.Chess(B.g.fen()), m = C.move(B.line.moves[B.ply]); return m.from + m.to; });
+    await page.locator('#board .sq[data-sq="' + mv.slice(0, 2) + '"]').click(); await page.locator('#board .sq[data-sq="' + mv.slice(2, 4) + '"]').click();
+    await page.waitForFunction(() => window.__coach.st.bk.ply >= 1); await settle(page, 400);
+    assert.deepEqual(await said(page), []);
+    return page;
   }],
   // ---------- criterion 13: phones and wide, light and dark ----------
   ['AC13: light and dark: the offer and the switch are readable, inside the screen, with 44px tap targets', async (vp) => {

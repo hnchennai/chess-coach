@@ -69,6 +69,7 @@ function seedFn([pk, p, gk, g, tk, tab, ck, coach]) {
 }
 async function newPage(vp, init, extra, opts) {
   const ctx = await browser.newContext(Object.assign({ viewport: vp, deviceScaleFactor: 1 }, opts || {}));
+  await require('./novoice.js')(ctx); // RS1: a browser with no speech, whatever voices this machine has
   await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
   if (init) await ctx.addInitScript(init.fn, init.arg);
   if (extra) await ctx.addInitScript(extra.fn, extra.arg);

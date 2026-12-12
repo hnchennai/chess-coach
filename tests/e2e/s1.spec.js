@@ -23,6 +23,7 @@ const closeX = (page) => page.locator('#actClose').click();
 const GEAR = '#settingsBtn:visible, #actGear:visible';
 async function newPage(vp, init) {
   const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 1 });
+  await require('./novoice.js')(ctx); // RS1: a browser with no speech, whatever voices this machine has
   await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
   if (init) await ctx.addInitScript(init.fn, init.arg);
   const page = await ctx.newPage();

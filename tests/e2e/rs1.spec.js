@@ -101,6 +101,8 @@ const lessonParts = (page) => page.evaluate(() => { const L = window.__coach.st.
 const lessonNext = (page, vp) => page.locator(PH(vp) ? '#navNext' : '#unitView [data-lnav="1"]').click();
 const lessonBack = (page, vp) => page.locator(PH(vp) ? '#navPrev' : '#unitView [data-lnav="-1"]').click();
 const hide = (page, h) => page.evaluate((x) => { Object.defineProperty(document, 'hidden', { value: x, configurable: true }); Object.defineProperty(document, 'visibilityState', { value: x ? 'hidden' : 'visible', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }, h);
+// Fix round 2: is a tip line of hers on screen (the coach card's, or the session card's)? Then it is read, on a phone too.
+const tipVis = (page) => page.evaluate(() => [document.getElementById('vTip')].concat([].slice.call(document.querySelectorAll('#sessionCard .tip'))).some((e) => e && !e.hidden && e.getClientRects().length > 0));
 const REVIEW = game(['e4', 'e5', 'Nf3', 'Nc6'], { notes: { 0: { cls: 'best', text: 'A strong first move. It takes the center.', tip: '<b>Next:</b> bring a knight out.', side: 'u' }, 1: { why: [{ c: 'g', h: 'It answers in the center.' }] }, 2: { cls: 'good', text: 'Nf3 develops a piece.', side: 'u' }, 3: { why: [{ c: 'g', h: 'It defends e5.' }] } }, ann: { 0: 'best', 2: 'good' } });
 
 const cases = [
@@ -340,8 +342,9 @@ const cases = [
     await page.waitForFunction(() => window.__coach.st.pz.done, null, { timeout: 60000 }); await settle(page, 500);
     msg = (await st(page, 'ses')).msg; v = await V(page);
     assert.equal(v.said.length, heard + 1, 'the new feedback, once');
-    assert.equal(v.said[heard].text, await line(page, PH(vp) ? [msg.title, msg.text] : [msg.title, msg.text, msg.tip]));
-    if (/^Not quite/.test(msg.title)) { assert.match(v.said[heard].text, /^Not quite\. The winning move was (king|queen|rook|bishop|knight|[a-h][1-8]?|castles) /); assert.equal(/review list tomorrow\.$/.test(v.said[heard].text), !PH(vp), 'the tip line comes last, where it shows (the card)'); }
+    const tv = await tipVis(page); if (!PH(vp)) assert.equal(tv, !!msg.tip);
+    assert.equal(v.said[heard].text, await line(page, tv ? [msg.title, msg.text, msg.tip] : [msg.title, msg.text]));
+    if (/^Not quite/.test(msg.title)) { assert.match(v.said[heard].text, /^Not quite\. The winning move was (king|queen|rook|bishop|knight|[a-h][1-8]?|castles) /); assert.equal(/review list tomorrow\.$/.test(v.said[heard].text), tv, 'the tip line comes last, where it shows (the card)'); }
     await shot(page, 'puzzle-' + vp.width);
     await allClean(page);
     return page;
@@ -382,7 +385,7 @@ const cases = [
     assert.deepEqual(await said(page), [], 'the start of the game');
     await page.locator('#navNext').click(); await waitSaid(page, 1); await settle(page, 300);
     let v = await V(page);
-    assert.equal(v.said.length, 1); assert.equal(v.said[0].text, ('Best move. A strong first move. It takes the center.' + (PH(vp) ? '' : ' Next: bring a knight out.')).replace('Best move', await page.evaluate(() => document.getElementById('vTitle').textContent)));
+    assert.equal(v.said.length, 1); assert.equal(v.said[0].text, ('Best move. A strong first move. It takes the center.' + ((await tipVis(page)) ? ' Next: bring a knight out.' : '')).replace('Best move', await page.evaluate(() => document.getElementById('vTitle').textContent)));
     const c0 = v.cancels;
     await page.locator('#navNext').click(); await settle(page, 400); // the partner's move
     v = await V(page); assert.equal(v.said.length, 1, 'the partner’s move is not read'); assert.ok(v.cancels > c0, 'and the old line stops'); assert.equal(v.speaking, false);
@@ -655,11 +658,12 @@ const cases = [
     await page.locator('#reviewBtn').click(); await page.waitForFunction(() => window.__coach.st.mode === 'review');
     await page.locator('#navFirst').click(); await page.locator('#navNext').click(); await waitSaid(page, 1); await settle(page, 300);
     const t = (await said(page))[0];
-    const tipShown = await page.evaluate(() => { const e = document.getElementById('vTip'), b = document.getElementById('coachStrip'); return !b.getClientRects().length && !!(e && !e.hidden && e.getClientRects().length); }); // her bubble by the board has no tip line
+    const tipShown = await page.evaluate(() => { const e = document.getElementById('vTip'), b = document.getElementById('coachStrip'); return !!(e && !e.hidden && e.getClientRects().length); }); // fix round 2: read wherever the tip line is on screen
     assert.equal(/Next: bring a knight out\.$/.test(t), tipShown, 'the tip is read only where it shows: ' + t);
     if (PH(vp)) {
       const bub = await page.evaluate(() => { const b = document.querySelector('#coachStrip .bub'); return [b.querySelector('b').textContent, b.querySelector('span').innerHTML]; });
-      assert.equal(t, await line(page, bub), 'her bubble, word for word');
+      const tip = await page.evaluate(() => { const e = document.getElementById('vTip'); return e && !e.hidden && e.getClientRects().length ? e.innerHTML : ''; });
+      assert.equal(t, await line(page, tip ? bub.concat([tip]) : bub), 'her bubble, word for word, then the tip line under the board when it is on screen');
       assert.match(t, /^You moved /);
     } else {
       const dom = await page.evaluate(() => { const g = (id) => document.getElementById(id), tip = g('vTip'); return [g('vTitle').textContent, g('vText').innerHTML, tip.hidden ? '' : tip.innerHTML]; });

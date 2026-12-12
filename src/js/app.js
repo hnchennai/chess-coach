@@ -588,9 +588,9 @@
       var onCard = vShown(v.card);
       if (!vShown($('coachStrip')) && !onCard) { voiceGone(); return; }
       var sh = $('settingsSheet');
-      /* RS-D7 (fix round 1): the words on screen. The coach card shows the tip line; her bubble by the board does not, and
-         its headline can be its own (v.bub: a Beginner's review step). */
-      var parts = v.parts ? (vShown($('coachStrip')) ? [v.bub || v.parts[0], v.parts[1]] : v.parts) : null;
+      /* RS-D7 (fix round 1): the words on screen. Her bubble by the board has no tip line and its headline can be its own
+         (v.bub: a Beginner's review step). Fix round 2: the tip is read when the coach card that shows it is on screen too. */
+      var parts = v.parts ? (vShown($('coachStrip')) ? [v.bub || v.parts[0], v.parts[1]].concat(onCard && v.parts[2] ? [v.parts[2]] : []) : v.parts) : null;
       Voice.show(v.slot, v.id, parts ? parts.map(speak) : null, { again: !!v.again, quiet: !!(sh && !sh.hidden) || Placement.isOpen() });
     } catch (e) {}
   }

@@ -159,8 +159,10 @@
     /* the line ended, or failed (swallowed: RS-D13). A line that was stopped for a newer one is neither. */
     function over(bad) { if (talk !== me) return; talk = null; if (bad) note({ kind: 'error', slot: slot, id: id }); }
     /* Fix round 1, Android: speak was refused: once, the next English tag is taken and this line is read with it */
-    function refused() {
+    function refused(err) {
       var mine = talk === me; over(true);
+      /* only the language refusal moves her to the next tag; any other error is swallowed and the next line is tried as normal (scenario 10) */
+      if (!/language/i.test(String((err && err.message) || err || ''))) return;
       if (retry || eng !== e0 || e0.moved || !e0.rest || !e0.rest.length) return;
       e0.moved = true; e0.lang = e0.rest[0];
       if (mine) utter(slot, id, text, true);

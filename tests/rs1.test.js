@@ -442,3 +442,14 @@ test('fix 3, fix 7: the switch answers the offer; "Book move" is not one of her 
   assert.doesNotMatch(app, /said\(\{ title: 'Book move/);
   assert.match(fs.readFileSync(path.join(__dirname, '../docs/specs/rani-speaks.product.md'), 'utf8'), /RS-D18/);
 });
+
+test('fix round 2, Android: a speak error that is not about the language does not change her language (scenario 10)', async () => {
+  const f = fakePlugin2(['en-IN', 'en-GB'], ['en-IN', 'en-GB']);
+  f.T.speak = (x) => { f.T.speaks.push(x); return f.T.speaks.length === 1 ? Promise.reject(new Error('Failed to read text.')) : new Promise(() => {}); };
+  V.reset({ win: f.win, on: () => true }); await later();
+  V.show('ls', 'p1', ['Hello there'], { again: true }); await later();
+  assert.deepEqual(f.T.speaks.map((x) => x.lang), ['en-IN'], 'the failed line is not read again');
+  assert.equal(V.lang(), 'en-IN'); assert.equal(V.talking(), false);
+  V.show('ls', 'p2', ['Next page'], { again: true }); await later();
+  assert.deepEqual(f.T.speaks.map((x) => x.lang), ['en-IN', 'en-IN'], 'the next line is tried as normal, still Indian English');
+});

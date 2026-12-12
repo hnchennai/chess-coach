@@ -103,6 +103,8 @@ const lessonBack = (page, vp) => page.locator(PH(vp) ? '#navPrev' : '#unitView [
 const hide = (page, h) => page.evaluate((x) => { Object.defineProperty(document, 'hidden', { value: x, configurable: true }); Object.defineProperty(document, 'visibilityState', { value: x ? 'hidden' : 'visible', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }, h);
 // Fix round 2: is a tip line of hers on screen (the coach card's, or the session card's)? Then it is read, on a phone too.
 const tipVis = (page) => page.evaluate(() => [document.getElementById('vTip')].concat([].slice.call(document.querySelectorAll('#sessionCard .tip'))).some((e) => e && !e.hidden && e.getClientRects().length > 0));
+// a missed puzzle's line: a piece move ("knight to f3"), a pawn capture ("e takes d5"), castling, or a quiet pawn move, which ends the sentence ("e4.")
+const NOTQ = /^Not quite\. The winning move was (?:(?:king|queen|rook|bishop|knight|castles|[a-h][1-8]?) |[a-h][1-8]\. )/;
 const REVIEW = game(['e4', 'e5', 'Nf3', 'Nc6'], { notes: { 0: { cls: 'best', text: 'A strong first move. It takes the center.', tip: '<b>Next:</b> bring a knight out.', side: 'u' }, 1: { why: [{ c: 'g', h: 'It answers in the center.' }] }, 2: { cls: 'good', text: 'Nf3 develops a piece.', side: 'u' }, 3: { why: [{ c: 'g', h: 'It defends e5.' }] } }, ann: { 0: 'best', 2: 'good' } });
 
 const cases = [
@@ -344,8 +346,32 @@ const cases = [
     assert.equal(v.said.length, heard + 1, 'the new feedback, once');
     const tv = await tipVis(page); if (!PH(vp)) assert.equal(tv, !!msg.tip);
     assert.equal(v.said[heard].text, await line(page, tv ? [msg.title, msg.text, msg.tip] : [msg.title, msg.text]));
-    if (/^Not quite/.test(msg.title)) { assert.match(v.said[heard].text, /^Not quite\. The winning move was (king|queen|rook|bishop|knight|[a-h][1-8]?|castles) /); assert.equal(/review list tomorrow\.$/.test(v.said[heard].text), tv, 'the tip line comes last, where it shows (the card)'); }
+    if (/^Not quite/.test(msg.title)) { assert.match(v.said[heard].text, NOTQ); assert.equal(/review list tomorrow\.$/.test(v.said[heard].text), tv, 'the tip line comes last, where it shows (the card)'); }
     await shot(page, 'puzzle-' + vp.width);
+    await allClean(page);
+    return page;
+  }],
+  // The rated set deals a puzzle at random, so the case above meets a quiet pawn move ("e4.") only now and then: here it is dealt on purpose
+  ['AC4: a missed puzzle whose winning move is a quiet pawn move: "The winning move was e4."', async (vp) => {
+    const page = await open(vp, on(club()));
+    const want = await page.evaluate(() => {
+      const c = window.__coach, r = c.getProf().rating, pool = c.PZ.filter((p) => !p.hand && Math.abs(p.rating - r) <= 120);
+      const k = pool.findIndex((p) => { const m = new window.Chess(p.fen).move({ from: p.sol[0].slice(0, 2), to: p.sol[0].slice(2, 4) }); return m && /^[a-h][1-8]$/.test(m.san); });
+      const real = Math.random; Math.random = () => (k + 0.5) / pool.length; c.trainStart('rated'); Math.random = real;
+      return pool[k].id;
+    });
+    await page.waitForFunction(() => window.__coach.st.pz && !window.__coach.st.pz.wait); await settle(page, 600);
+    assert.equal(await page.evaluate(() => window.__coach.st.pz.p.id), want, 'the quiet pawn move puzzle was dealt');
+    const bad = await page.evaluate(() => {
+      const z = window.__coach.st.pz, sol = z.p.sol[0], ms = new window.Chess(z.g.fen()).moves({ verbose: true }).filter((m) => m.from + m.to !== sol.slice(0, 4) && !m.promotion);
+      const q = ms.filter((m) => !m.captured && m.san.indexOf('+') < 0 && m.san.indexOf('#') < 0)[0] || ms[0]; return q.from + q.to;
+    });
+    await page.locator('#board .sq[data-sq="' + bad.slice(0, 2) + '"]').click(); await page.locator('#board .sq[data-sq="' + bad.slice(2, 4) + '"]').click();
+    await page.waitForFunction(() => window.__coach.st.pz.done, null, { timeout: 60000 }); await settle(page, 500);
+    const msg = (await st(page, 'ses')).msg, v = await V(page);
+    assert.match(msg.title, /^Not quite/); assert.equal(v.said.length, 1, 'read once');
+    assert.match(v.said[0].text, /^Not quite\. The winning move was [a-h][1-8]\. /);
+    assert.match(v.said[0].text, NOTQ);
     await allClean(page);
     return page;
   }],

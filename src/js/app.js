@@ -531,6 +531,7 @@
     if (st.fs || $('coachStrip').classList.contains('more')) fsFade(); /* FS1 fix 6: after the rows above are set, so the bubble's room is final */
     stripCue(); /* U2-D11: likewise */
     hint3d(); /* FS2 (FS-D17): the gesture line, the first time a 3D board is on screen */
+    voiceLine(); /* RS1: a new line of Rani's is read, once */
   }
   /* ---------- U3: Delight (docs/specs/delight.product.md). Sounds, the buzz, the 2D slide and Rani's cheer (delight.js). ----------
      U3-D8: a single move on the board (the player's, the partner's, a puzzle's reply, a lesson's shown move, a review step) sounds
@@ -541,6 +542,79 @@
   var RMQ = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
   function stillMotion() { return !!(RMQ && RMQ.matches); } /* U3-D6: no slide, no stars, Rani still; sounds and the buzz stay */
   Delight.configure({ sound: soundOn, buzz: buzzOn, android: onAndroid, still: stillMotion });
+  /* ---------- RS1: Rani speaks (docs/specs/rani-speaks.product.md; the rules and the engines are in voice.js). ----------
+     RS-D1: off until the player says yes. RS-D2: she reads a lesson page, her comment on the player's move in a game, puzzle
+     and drill feedback and a review comment on the player's move, and nothing else. RS-D7: the headline, then the text, then
+     the tip, in the words on screen (speak(): a Beginner's plain words). */
+  var VOICE_COPY = { sw: 'Rani reads aloud', ask: 'Shall I read my lines aloud?', yes: 'Yes, read aloud', no: 'Not now', note: 'I’ll read my lines aloud. You can turn this off in Settings.' };
+  function voiceOn() { return prof.voice === true; }
+  /* A line of Rani's gets a number the first time it is seen (vid), so a redraw is the same line and the same words for a new
+     move are a new one (RS-D9). said(): the lines she reads: her answer to the player's move or answer. Every other line (the
+     start of a game or a puzzle, a hint, a line saved before a restart) stops her and is not read. */
+  var vIds = new WeakMap(), vSay = new WeakSet(), vN = 0, lsSeq = 0;
+  function vid(o) { var k = vIds.get(o); if (!k) { k = 'm' + (++vN); vIds.set(o, k); } return k; }
+  function said(o) { if (o) { vid(o); vSay.add(o); } return o; }
+  function vShown(el) { return !!(el && el.getClientRects().length); }
+  /* The line now in Rani's bubble: { slot, id, parts, card, again }, or null for a passing line (RS-D11: "Checking your
+     move"), which changes nothing. parts: null for a line she does not read. card: where it shows on a wide screen (on a
+     phone and in full screen it is the bubble by the board). */
+  function voiceNow() {
+    var pl = plain(), m;
+    if (st.mode === 'play') {
+      m = st.fb; if (m && m.tmp) return null;
+      return { slot: 'play', id: m ? vid(m) : 'none', parts: m && vSay.has(m) ? [m.title, m.text, m.tip] : null, card: $('coach') };
+    }
+    if (st.mode === 'review' && st.rv) {
+      var rv = st.rv, n = rv.ply ? rv.notes[rv.ply - 1] : null, mine = rv.ply > 0 && (rv.ply - 1) % 2 === (rv.user === 'w' ? 0 : 1);
+      return { slot: 'rv', id: vid(rv) + '|' + rv.ply + '|' + (n ? 1 : 0), parts: n && mine && CLS[n.cls] ? [CLS[n.cls].title, n.text, n.tip] : null, card: $('coach'), again: true }; /* RS-D17: not the partner's move */
+    }
+    if (st.mode === 'lesson' && st.ls) {
+      var L = st.ls, step = L.unit.lesson[L.i];
+      return { slot: 'ls', id: lsSeq + '|' + L.unit.id + '|' + L.i, parts: [L.unit.title, step ? step.text : ''], card: document.querySelector('#unitView .lessoncard'), again: true };
+    }
+    if (st.ses && st.mode !== 'friend') {
+      m = st.ses.finished ? null : st.ses.msg;
+      return { slot: 'ses', id: st.ses.finished ? 'end' : m ? vid(m) : 'none', parts: m && vSay.has(m) ? [(pl && m.titlePlain) || m.title, m.text, m.tip] : null, card: $('sessionCard') };
+    }
+    return { slot: 'none', id: 'none', parts: null, card: null };
+  }
+  /* Called after every drawing. A new line stops the old one and is read once (RS-D9). A line that is not on screen (the
+     player closed the activity or changed tab) stops her (RS-D10) and is read when the player comes to it. */
+  function voiceLine() {
+    try {
+      if (!booted) return;
+      var v = voiceNow(); if (!v) return;
+      if (!vShown($('coachStrip')) && !vShown(v.card)) { Voice.stop('say'); return; }
+      var sh = $('settingsSheet');
+      Voice.show(v.slot, v.id, v.parts ? v.parts.map(speak) : null, { again: !!v.again, quiet: !!(sh && !sh.hidden) || Placement.isOpen() });
+    } catch (e) {}
+  }
+  /* The line on screen when the app starts was read before: it is never read by itself (the first render) */
+  function voiceBoot() { try { var v = voiceNow(); if (v) Voice.seen(v.slot, v.id); } catch (e) {} }
+  /* RS-D5, RS-D6: the one-time offer, a Rani note on Home: when the player has a level, the voice is there (RS-D13), no other
+     note is up and the level check is closed. Once per app start; an answer is final (prof.voiceAsked). It is not made before
+     this session's profile is settled (as the level offer), so an answer given on another phone is known first. */
+  var voiceOffered = false;
+  function onHome() { return st.tab === 'coach' && !(phone() && st.scr === 'act'); }
+  function voiceOffer() {
+    try {
+      if (!booted || voiceOffered || !prof.level || prof.voiceAsked || voiceOn() || !Voice.available() || !cloudSettled()) return;
+      if (!onHome() || noteCur || noteQ.length || Placement.isOpen() || inActivity()) return;
+      voiceOffered = true; queueNote({ kind: 'voice', key: 'voice', text: VOICE_COPY.ask });
+    } catch (e) {}
+  }
+  function answerVoice(yes) {
+    var n = noteCur; if (!n || n.kind !== 'voice') return;
+    noteCur = null;
+    prof.voiceAsked = true; if (yes) prof.voice = true;
+    saveProfile(); renderSound();
+    if (yes) noteQ.unshift({ kind: 'info', text: VOICE_COPY.note, key: 'voiceyes' });
+    nextNote();
+    if (yes) Voice.say('yes' + Date.now(), [VOICE_COPY.note]); /* RS-D5: she reads that note aloud */
+  }
+  /* RS-D6: the offer is a Home note: it goes, unanswered, when the player leaves Home (nothing saved, as Esc) */
+  function voiceOfferLeft() { if (noteCur && noteCur.kind === 'voice' && !onHome()) nextNote(); }
+  Voice.configure({ on: function () { return voiceOn(); }, ready: function () { try { renderSound(); voiceOffer(); } catch (e) {} } });
   var seen = { k: null, fen: null }, dropped = false;
   function seenMove(g) {
     var k = st.pv ? 'pv' : st.mode, fen = g.fen(), p = seen;
@@ -573,11 +647,12 @@
     o.width = o.right - o.left; o.height = o.bottom - o.top;
     return o;
   }
-  /* Settings: Sounds for everyone, Vibration on Android only (U3 wording: these two words only) */
+  /* Settings: Sounds for everyone, Vibration on Android only (U3 wording: these two words only). RS1 (RS-D4): "Rani reads
+     aloud" under them, only where the phone or browser has an English voice (RS-D13). */
   function renderSound() {
     var el = $('soundSet'); if (!el) return;
     var row = function (act, on, label) { return '<button class="switchrow" type="button" role="switch" aria-checked="' + on + '" data-act="' + act + '"><span><b>' + label + '</b></span><i class="sw" aria-hidden="true"></i></button>'; };
-    var h = row('sound', soundOn(), 'Sounds') + (onAndroid() ? row('buzz', buzzOn(), 'Vibration') : '');
+    var h = row('sound', soundOn(), 'Sounds') + (onAndroid() ? row('buzz', buzzOn(), 'Vibration') : '') + (Voice.available() ? row('voice', voiceOn(), VOICE_COPY.sw) : ''); /* RS-D4, RS-D13 */
     if (el._h === h) return;
     var a = document.activeElement, keep = a && el.contains(a) && a.dataset ? a.dataset.act : null;
     el._h = h; el.innerHTML = h;
@@ -1797,7 +1872,7 @@
     gradeUserMove(fenBefore, mv, gameAt(G.history(), ply + 1), st.user).then(function (n) {
       if (gid !== st.gid) return;
       st.notes[ply] = n; st.ann[ply] = n.cls; if (n.tag) st.tags[ply] = n.tag; st.evalW = n.ev;
-      st.fb = { cls: n.cls, sym: CLS[n.cls].sym, title: CLS[n.cls].title, mv: 'You played ' + mv.san, words: words, text: n.text, tip: n.tip };
+      st.fb = said({ cls: n.cls, sym: CLS[n.cls].sym, title: CLS[n.cls].title, mv: 'You played ' + mv.san, words: words, text: n.text, tip: n.tip }); /* RS1: her comment on the player's move is read */
     }).catch(function () { if (gid !== st.gid) return; st.fb = { cls: 'info', sym: '♙', title: 'Move played', mv: mv.san, words: words }; }).then(function () {
       if (gid !== st.gid) return; /* a new game was started while this move was being checked */
       checkGoal(); save();
@@ -1955,7 +2030,7 @@
     st.recorded = true; checkGoal();
     /* U5-D10: the end card says how the game ended; Rani keeps her own comment on the last move (never the end card's words),
        and its tip goes: the game is over */
-    if (st.fb && st.fb.tip) { st.fb = Object.assign({}, st.fb); delete st.fb.tip; }
+    if (st.fb && st.fb.tip) { var fb0 = st.fb; st.fb = Object.assign({}, fb0); delete st.fb.tip; if (vSay.has(fb0)) { vIds.set(st.fb, vid(fb0)); vSay.add(st.fb); } /* RS1: the same line */ }
     st.unseen = Flow.endsUnseen({ wide: !phone(), mode: st.mode, scr: st.scr }); /* G-D36: it ended while the player was elsewhere */
     var s = summarize(st.ann, st.tags, st.user, G.history());
     prof.games.unshift({ id: 'g' + Date.now(), d: Date.now(), r: r.r, user: st.user, level: st.level, acc: s.acc, counts: s.counts, tags: s.tags, sans: G.history(), ann: st.ann });
@@ -2177,7 +2252,7 @@
     if (solved) {
       P.done = true;
       if (!P.counted) { P.counted = true; s.cnt = true; s.ok = true; s.right++; if (isDaily(s)) dailyResult(s, P.p.id, true); recordPuzzle(P.p, true); }
-      s.msg = { title: alt ? 'Solved (another way!)' : 'Solved!', text: puzzleLesson(P.p) };
+      s.msg = said({ title: alt ? 'Solved (another way!)' : 'Solved!', text: puzzleLesson(P.p) }); /* RS1: puzzle feedback is read */
       s.canNext = true; render(); cheer(); return; /* U3: a solved puzzle (sets, the daily puzzle) */
     }
     P.step++;
@@ -2202,7 +2277,7 @@
       P.g.undo(); var wm = findMove(P.g, want);
       st.arrows = wm ? [{ from: wm.from, to: wm.to, color: 'var(--c-best)' }] : [];
       P.done = true; P.wait = false;
-      s.msg = { title: 'Not quite', mv: 'You played ' + mv.san, text: (wm ? 'The winning move was ' + mvc(wm) + '. ' : '') + puzzleLesson(P.p), tip: 'This puzzle comes back in your review list tomorrow.' };
+      s.msg = said({ title: 'Not quite', mv: 'You played ' + mv.san, text: (wm ? 'The winning move was ' + mvc(wm) + '. ' : '') + puzzleLesson(P.p), tip: 'This puzzle comes back in your review list tomorrow.' });
       s.canNext = true; s.canRetry = !isDaily(s); render(); /* D1: one try a day */
     }, 600);
   }
@@ -2271,7 +2346,7 @@
     q.answered = true;
     var right = sayBlunder === q.it.blunder, fa = document.activeElement, kb = fa === $('qSafe') || fa === $('qBlunder');
     if (!s.cnt) { s.cnt = true; s.ok = right; if (right) s.right++; else s.wrong++; var d = dayRec(); d.puz++; if (right) d.solved++; } /* G2b: an item dealt again after Resume counts once */
-    quizVerdict(q, right);
+    quizVerdict(q, right); said(s.msg); /* RS1: the answer to a fresh answer is read (not one that comes back answered) */
     s.canNext = true; saveProfile(); render();
     /* U5 criterion 9: on a wide screen there is no Next under the board; the focus goes to the set card's Next (render gives
        the row's Next the focus where there is one) */
@@ -2395,6 +2470,7 @@
     if (D.goal === 'hold' && end === 'draw') end = 'held';
     if (end === 'win' || end === 'held') { s.right = 1; markUnit(D.unit, 'apply'); s.msg = end === 'held' ? { title: 'Draw held!', text: 'You defended for ' + D.moves + ' moves against Stockfish. That is real endgame technique.' } : { title: 'Checkmate in ' + D.moves + ' moves!', text: 'Drill passed. That technique is yours now.' }; }
     else { s.wrong = 1; s.msg = { title: end === 'draw' ? (g.in_stalemate() ? 'Stalemate, a draw' : 'Draw') : end === 'limit' ? 'Out of moves' : 'Lost', text: end === 'draw' && g.in_stalemate() ? 'The king had no moves but wasn’t in check. Leave it a square until you can mate.' : 'Use Hint when you’re unsure, and follow the method from the lesson.' }; }
+    said(s.msg); /* RS1: the drill's result is read */
     s.end = { passed: end === 'win' || end === 'held' }; /* F1: the drill's end card (renderSession) */
     s.late = phone() && !actOpen(); /* round 2, item 1 */
     renderPath();
@@ -2421,13 +2497,13 @@
   function bookMove(from, to) {
     var B = st.bk, s = st.ses, want = B.line.moves[B.ply], g = B.g, mv = g.move({ from: from, to: to, promotion: 'q' });
     if (!mv) return; st.sel = null; resetHints();
-    if (mv.san === want) { B.ply++; s.msg = { title: 'Book move ✓', mv: mv.san, text: cap1(describe(mv, 'your')) + '.' }; render(); bookAuto(); return; }
+    if (mv.san === want) { B.ply++; s.msg = said({ title: 'Book move ✓', mv: mv.san, text: cap1(describe(mv, 'your')) + '.' }); render(); bookAuto(); return; }
     B.mistakes++; B.wait = true; render();
     setTimeout(function () {
       if (st.bk !== B) return; /* G2b */
       g.undo(); var w = g.move(want); g.undo(); B.wait = false;
       st.arrows = [{ from: w.from, to: w.to, color: 'var(--c-best)' }];
-      s.msg = { title: 'Not the book move', mv: 'You played ' + mv.san, text: 'The repertoire move is ' + mvc(w) + ': it ' + describe(w, 'your') + '. Play it to continue.' };
+      s.msg = said({ title: 'Not the book move', mv: 'You played ' + mv.san, text: 'The repertoire move is ' + mvc(w) + ': it ' + describe(w, 'your') + '. Play it to continue.' });
       render();
     }, 500);
   }
@@ -2435,7 +2511,7 @@
   function bookDone() {
     var B = st.bk, s = st.ses; B.done = true;
     if (!s.cnt) { s.cnt = true; s.ok = B.mistakes === 0; if (B.mistakes === 0) s.right++; else s.wrong++; }
-    s.msg = { title: B.mistakes === 0 ? 'Line complete, no mistakes' : 'Line complete', text: B.mistakes ? B.mistakes + ' mistake' + (B.mistakes === 1 ? '' : 's') + '. Repeat it until it’s automatic.' : 'You know this one.' };
+    s.msg = said({ title: B.mistakes === 0 ? 'Line complete, no mistakes' : 'Line complete', text: B.mistakes ? B.mistakes + ' mistake' + (B.mistakes === 1 ? '' : 's') + '. Repeat it until it’s automatic.' : 'You know this one.' });
     s.canNext = true; render();
   }
   function puzzleHintData() {
@@ -2449,7 +2525,7 @@
   function startLesson(id) {
     stow('learn'); /* G2b: replaces what waits on Learn; a set on Train waits on (phones) */
     clearSession(); st.rv = null; st.af = false; rateReset(); /* D2 (fix 3): a happy moment not yet asked about ends when a new activity starts */
-    st.mode = 'lesson'; st.ls = { unit: UNIT[id], i: 0, g: null, side: 'w' };
+    st.mode = 'lesson'; st.ls = { unit: UNIT[id], i: 0, g: null, side: 'w' }; lsSeq++; /* RS1: a lesson started again is read again */
     openAct(); switchTab('path'); showLessonStep();
   }
   function showLessonStep() {
@@ -2503,6 +2579,7 @@
         '<div class="lessonnav"><div class="dots">' + L.unit.lesson.map(function (_, i) { return '<i class="' + (i === L.i ? 'on' : '') + '"></i>'; }).join('') + '</div>' +
         '<div style="display:flex;gap:8px"><button class="btn" type="button" data-lnav="-1"' + (L.i === 0 ? ' disabled' : '') + '>‹ Back</button><button class="btn primary" type="button" data-lnav="1">' + (L.i === L.unit.lesson.length - 1 ? 'Finish lesson ✓' : 'Next ›') + '</button></div></div></div>' +
         '';
+      voiceLine(); /* RS1: the lesson page is on screen now */
       return;
     }
     if (st.unitOpen && UNIT[st.unitOpen]) {
@@ -2800,7 +2877,10 @@
     applyLevel(); dropStaleOffers();
     $('coachStrip').dataset.k = ''; decorateChips(true); /* chips and the strip cache follow the level (D32) */
     render();
-    var sh = $('settingsSheet'); if (sh && !sh.hidden) { renderLevelCard(); renderLook(); } /* an open sheet shows the merged level and switch (R2-6) */
+    var sh = $('settingsSheet'); if (sh && !sh.hidden) { renderLevelCard(); renderLook(); renderSound(); } /* an open sheet shows the merged level and switch (R2-6); RS1: and the merged voice switch */
+    if (!voiceOn()) Voice.stop(); /* RS1: turned off on another phone (a merge): she stops */
+    if (noteCur && noteCur.kind === 'voice' && (prof.voiceAsked || voiceOn())) nextNote(); /* RS-D14: answered on another phone: the offer goes */
+    voiceOffer();
     renderRemind(); remindSync(); /* D2 (DP-D19): the reminder follows whether the Daily puzzle card is offered */
     if (st.tab === 'coach') renderCoach(); else if (st.tab === 'path') renderPath(); else if (st.tab === 'train') renderTrain(); else if (st.tab === 'progress') renderProgress();
   }
@@ -2864,9 +2944,9 @@
       saveProfile(); refreshUI();
       if (r.skippedFirst) showNote('You’re starting as a Beginner. You can take the check again in Settings.', 'level');
       afterLevel(); focusTab(); /* never leave focus on the page body */
-      startOfferCheck(); focusOffer();
+      startOfferCheck(); voiceOffer(); focusOffer(); /* RS-D6: the level check is closed */
     },
-    cancel: function () { renderSlots(); var a = document.activeElement; if (!a || a === document.body) focusTab(); startOfferCheck(); focusOffer(); }
+    cancel: function () { renderSlots(); var a = document.activeElement; if (!a || a === document.body) focusTab(); startOfferCheck(); voiceOffer(); focusOffer(); }
   };
   /* After the check: a Beginner goes straight into their next lesson; Improver and Club go to Home. */
   function afterLevel() {
@@ -2913,6 +2993,7 @@
      the top while the sheet scrolls, U4-D11), with focus on its heading. The gear opens Settings at the top. */
   function openSettings(at) {
     var sh = $('settingsSheet'); if (!sh || !sh.hidden) return;
+    Voice.stop(); Voice.probe(); /* RS-D10: Settings opens: she stops. RS-D13: a voice installed meanwhile is found */
     setOpener = document.activeElement; renderLevelCard(); renderLook(); renderSound(); adDebug(); renderRemind(); remindPerm(); renderFriendSet();
     sh.hidden = false; document.documentElement.classList.add('sheet-open'); adSync(); /* A-D12 */
     var pn = sh.querySelector('.sheet-panel'), ls = at === 'look' ? sh.querySelector('.lookset') : null, lh = $('lookSetTitle'), bar = sh.querySelector('.sheet-top');
@@ -2962,19 +3043,20 @@
     var el = $('raniNote'), n = noteCur; if (!el) return;
     adSync(); /* A-D12: no banner under a note or an offer */
     if (!n) { el.hidden = true; el.innerHTML = ''; el.className = 'raninote'; return; }
-    var offer = n.kind === 'offer', ask = n.kind === 'ask';
-    el.className = 'raninote' + (offer || ask ? ' offer' : '');
+    var offer = n.kind === 'offer', ask = n.kind === 'ask', vo = n.kind === 'voice'; /* RS-D5: the "read aloud" offer */
+    el.className = 'raninote' + (offer || ask || vo ? ' offer' : '');
     el.innerHTML = '<div class="rn-av">' + Avatar.coach(offer ? 'proud' : ask ? 'think' : 'happy', 46) + '</div><p>' + esc(n.text) + '</p>' +
-      (offer ? '<div class="rn-btns"><button class="btn sm primary" type="button" data-act="offeryes">Yes, move me up</button><button class="btn sm" type="button" data-act="offerno">Not yet</button></div>'
+      (vo ? '<div class="rn-btns"><button class="btn sm primary" type="button" data-act="voiceyes">' + esc(VOICE_COPY.yes) + '</button><button class="btn sm" type="button" data-act="voiceno">' + esc(VOICE_COPY.no) + '</button></div>'
+        : offer ? '<div class="rn-btns"><button class="btn sm primary" type="button" data-act="offeryes">Yes, move me up</button><button class="btn sm" type="button" data-act="offerno">Not yet</button></div>'
         : ask ? '<div class="rn-btns"><button class="btn sm primary" type="button" data-act="askback">' + esc(Home.ASK.back) + '</button><button class="btn sm" type="button" data-act="askgo">' + esc(Home.ASK.go) + '</button></div>'
         : '<button class="btn sm" type="button" data-act="notedone">OK</button>');
     el.hidden = false;
-    if (offer || ask) focusOffer();
+    if (offer || ask || vo) focusOffer();
   }
   /* D35: a note that asks a question takes keyboard focus, unless Settings or the level check is open (then when it closes) */
   function focusOffer() {
-    var sh = $('settingsSheet'), b = $('raniNote').querySelector('[data-act="offeryes"], [data-act="askback"]');
-    if (!b || !noteCur || (noteCur.kind !== 'offer' && noteCur.kind !== 'ask') || (sh && !sh.hidden) || Placement.isOpen()) return;
+    var sh = $('settingsSheet'), b = $('raniNote').querySelector('[data-act="offeryes"], [data-act="askback"], [data-act="voiceyes"]');
+    if (!b || !noteCur || (noteCur.kind !== 'offer' && noteCur.kind !== 'ask' && noteCur.kind !== 'voice') || (sh && !sh.hidden) || Placement.isOpen()) return;
     try { b.focus({ preventScroll: true }); } catch (e) {}
   }
   /* D35: Esc closes Rani's note without saving anything (an offer comes back at the next app start); focus goes to the tab */
@@ -2990,7 +3072,11 @@
   }
   function nextNote() {
     var el = $('raniNote'), had = !!(el && el.contains(document.activeElement));
-    noteCur = noteQ.shift() || null; drawNote();
+    if (noteCur && noteCur.key === 'voiceyes') Voice.stop(); /* RS1: her "I'll read my lines aloud" note is closed: she stops */
+    noteCur = noteQ.shift() || null;
+    if (noteCur && noteCur.kind === 'voice' && (!onHome() || Placement.isOpen() || prof.voiceAsked || voiceOn())) noteCur = noteQ.shift() || null; /* RS-D6: on Home only */
+    drawNote();
+    if (!noteCur) voiceOffer(); /* RS-D6: the "read aloud" offer waits its turn */
     if (had) { var b = noteCur && el.querySelector('button'); if (b) b.focus(); else focusTab(); }
   }
   function hideNote() { nextNote(); }
@@ -3041,7 +3127,7 @@
     cloudState = state; if (!cloudSettled()) return;
     try { frSettle(); } catch (e) {} /* FC4 fix 6: friend games are recorded once the profile has settled */
     if (pendingLesson) { heldOffer.lesson = pendingLesson; pendingLesson = null; }
-    startOfferCheck(); releaseOffer();
+    startOfferCheck(); releaseOffer(); voiceOffer(); /* RS1: after the level offer */
   }
   /* Lesson trigger (D21): at once when settled; otherwise remember the level that was completed, for after the merge. */
   var pendingLesson = null;
@@ -3338,6 +3424,7 @@
     if (name === 'play') frSync(false); /* FC3: friend games refresh when Play opens (FRIENDS GLUE) */
     lsSet('suresh-chess-coach.tab', name);
     renderZones(); renderEnd(); syncScreen(); renderHint(); renderSlots(); releaseOffer();
+    voiceOfferLeft(); voiceLine(); voiceOffer(); /* RS1: the offer is a Home note; her line stops when its screen is left (RS-D10) */
   }
 
   /* ---------- persistence ---------- */
@@ -3698,6 +3785,7 @@
     if (d.act === 'tags') { prof.pieceTags = !tagsOn(); saveProfile(); render(); renderLook(); return; }
     if (d.act === 'sound') { prof.sound = !soundOn(); saveProfile(); renderSound(); if (soundOn()) Delight.unlock(); return; } /* U3-D1 */
     if (d.act === 'buzz') { prof.buzz = !buzzOn(); saveProfile(); renderSound(); return; } /* U3-D2 */
+    if (d.act === 'voice') { prof.voice = !voiceOn(); saveProfile(); renderSound(); if (!voiceOn()) Voice.stop(); return; } /* RS-D4, RS-D10: off stops her at once */
     if (d.act === 'settings') { openSettings(); return; }
     if (d.act === 'lookopen') { openSettings('look'); return; } /* U4-D1: Home's row */
     if (d.act === 'settingsclose') { closeSettings(); return; }
@@ -3705,6 +3793,8 @@
     if (d.act === 'notedone') { hideNote(); return; }
     if (d.act === 'offeryes') { answerOffer(true); return; }
     if (d.act === 'offerno') { answerOffer(false); return; }
+    if (d.act === 'voiceyes') { answerVoice(true); return; } /* RS-D5 */
+    if (d.act === 'voiceno') { answerVoice(false); return; }
     if (d.act === 'bhask') { askFirst(d.u); return; }
     if (d.act === 'askback') { answerAsk(false); return; }
     if (d.act === 'askgo') { answerAsk(true); return; }
@@ -3752,6 +3842,7 @@
     render(); resumeGame();
     if (look.v3d) set3d(true, true);
     if (Profile.needsCheck(prof)) openPlacement(false);
+    voiceBoot(); /* RS1: the line on screen at the start is not read by itself */
     booted = true;
     remindBoot(); /* D2: the reminder's tap and resume listeners, and the next 7 days of reminders (Android app only) */
     friendsBoot(); /* FC3: challenge links and the friend games refresh on resume (Android app only) */
@@ -3789,6 +3880,8 @@
       var r = App.addListener('backButton', function () { var used = false; try { used = backPressed(); } catch (e) {} if (!used) leave(); });
       if (r && typeof r.catch === 'function') r.catch(none);
     } catch (e) {}
+    /* RS1 (RS-D10): the app goes to the background: Rani stops (the page's own visibilitychange stops her too, voice.js) */
+    try { var q = App.addListener('pause', function () { try { Voice.stop(); } catch (e) {} }); if (q && typeof q.catch === 'function') q.catch(none); } catch (e) {}
   })();
   /* ---------- D2: the daily puzzle reminder and the Play rating ask (docs/specs/daily-puzzle.product.md; rules in remind.js) ----------
      Android app only: the plugins are reached only when Capacitor says it is the native Android app. On the web (and in an

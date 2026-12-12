@@ -76,6 +76,7 @@ async function newPage(vp, p, o) {
   o = o || {};
   const v = o.size || vp, touch = !!o.touch;
   const ctx = await browser.newContext({ viewport: v, deviceScaleFactor: 1, hasTouch: touch, isMobile: touch && v.width <= 932 && v.width !== 768 });
+  await require('./novoice.js')(ctx); // RS1: a browser with no speech, whatever voices this machine has
   await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
   await ctx.addInitScript(seedFn, [PKEY, p, GKEY, o.game || null, TKEY, o.tab || null]);
   const page = await ctx.newPage();

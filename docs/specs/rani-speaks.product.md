@@ -35,6 +35,7 @@ Every player. Android is the product. The web version uses the browser's own voi
 | RS-D16 | The switch keeps the name "Rani reads aloud" whichever coach picture is chosen. One voice for all coach pictures | Decided by Claude, told to Suresh |
 | RS-D17 | The partner's move line ("Why the partner played ...") is not read. Only Rani's own bubble is | Decided by Claude, told to Suresh |
 | RS-D18 | Any use of the "Rani reads aloud" switch counts as the answer to the offer: the offer is not shown again, and an offer that is waiting or showing goes away | Decided by Claude, told to Suresh |
+| RS-D19 | A move that is being explained (in bold, followed by "means" or "is", as in the notation lesson) keeps its letters: "Nf3 means knight to f3" is read "N f 3 means knight to f3". Every other move is read as words | Suresh, 2026-12-12 |
 
 ## New wording (all of it)
 | Where | Text |

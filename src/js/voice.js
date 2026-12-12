@@ -41,6 +41,9 @@
     /* a move shown as a piece picture and a square (app.js mvc, figs): its move, from data-san */
     s = s.replace(/<button[^>]*class="mvc"[^>]*data-san="([^"]*)"[^>]*>[\s\S]*?<\/button>/g, ' $1 ');
     s = s.replace(/<span class="san"[^>]*data-san="([^"]*)"[^>]*>(?:<span class="fig">[^<]*<\/span>)?[^<]*<\/span>/g, ' $1 ');
+    /* RS-D19: a move that is being explained, in bold and followed by "means" or "is" (the notation lesson: "Nf3 means knight
+       to f3"), keeps its letters: "N f 3". Any other move is read as words (RS-D8). */
+    s = s.replace(/<b>(O-O-O|O-O|[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](?:=[QRBN])?)<\/b>(?=\s+(?:means|is)\b)/g, function (all, m) { return m.replace(/[^A-Za-z0-9]/g, '').split('').join(' '); });
     s = s.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ');
     s = s.replace(/<\/?(b|i|u|em|strong|span|small|sup|sub|a|code|mark)\b[^>]*>/gi, '').replace(/<[^>]*>/g, ' ');
     s = s.replace(/&(#x?[0-9a-f]+|[a-z][a-z0-9]*);/gi, entity);

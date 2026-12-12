@@ -453,3 +453,12 @@ test('fix round 2, Android: a speak error that is not about the language does no
   V.show('ls', 'p2', ['Next page'], { again: true }); await later();
   assert.deepEqual(f.T.speaks.map((x) => x.lang), ['en-IN', 'en-IN'], 'the next line is tried as normal, still Indian English');
 });
+
+test('RS-D19: a move that is being explained in bold keeps its letters ("Nf3 means ..."); other moves are still words', () => {
+  assert.equal(V.toSpeech('Pawns get no letter. <b>Nf3</b> means knight to f3.'), 'Pawns get no letter. N f 3 means knight to f3.');
+  assert.equal(V.toSpeech('<b>exd5</b> is the e-pawn taking on d5. <b>+</b> is check, <b>#</b> is checkmate, <b>O-O</b> is castling short.'), 'e x d 5 is the e-pawn taking on d5. plus is check, hash is checkmate, O O is castling short.');
+  assert.equal(V.toSpeech('Good move. Nf3 is a strong square for the knight.'), 'Good move. Knight to f3 is a strong square for the knight.');
+  assert.equal(V.toSpeech('<b>Nf3</b> develops a piece.'), 'Knight to f3 develops a piece.');
+  const C = fs.readFileSync(path.join(__dirname, '../src/js/course.js'), 'utf8');
+  assert.match(C, /<b>Nf3<\/b> means knight to f3\./); assert.match(C, /<b>O-O<\/b> is castling short\./);
+});

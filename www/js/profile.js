@@ -100,6 +100,7 @@
     o.sound = o.sound !== false; o.buzz = o.buzz !== false; /* U3 (criterion 1): Sounds and Vibration, on unless turned off */
     o.voice = o.voice === true; o.voiceAsked = o.voiceAsked === true; /* RS1 (RS-D1): Rani reads aloud, off until the player says yes; asked: the one-time offer was answered */
     o.mist = MIST.norm(o.mist); /* LM1 (criterion 10): a save from before the update, or a broken list, reads as none */
+    Object.keys(o.puz).forEach(function (id) { SPRINT.cleanRec(o.puz[id]); }); /* PS-D26: a record's sprint misses, made sane */
     o.sprintBest = SPRINT.normBest(o.sprintBest); /* PS1 (PS-D21): a save from before the sprint, or a broken value, reads as no run yet (null) */
     if (!LEVELS[o.level]) o.level = null;
     if ((+p.v || 0) < V && !o.level && hasProgress(o)) {

@@ -457,6 +457,7 @@
   function render() {
     scrHold = false; fixScreen();
     sprintGuard(); /* PS1 (PS-D8): a run that is no longer on screen is over before anything is drawn */
+    var spRun = sprintLive(); $('settingsBtn').hidden = spRun; $('actGear').hidden = spRun; /* PS-D27: no Settings gear in a run; back on the result card */
     if (st.mode === 'friend') frBoardSync(); /* FC4: the friend board follows the friend store */
     fsRule(); /* FS1: full screen is decided before anything is drawn, so an end card is laid out, brought into view and read outside it */
     /* FS1 (FS-D10), U2 (U2-D1): the set's Next and Try again show in the row under the board in full screen and on phones (the
@@ -597,7 +598,7 @@
       /* RS-D7 (fix round 1): the words on screen. Her bubble by the board has no tip line and its headline can be its own
          (v.bub: a Beginner's review step). Fix round 2: the tip is read when the coach card that shows it is on screen too. */
       var parts = v.parts ? (vShown($('coachStrip')) ? [v.bub || v.parts[0], v.parts[1]].concat(onCard && v.parts[2] ? [v.parts[2]] : []) : v.parts) : null;
-      Voice.show(v.slot, v.id, parts ? parts.map(speak) : null, { again: !!v.again, quiet: !!(sh && !sh.hidden) || Placement.isOpen() });
+      Voice.show(v.slot, v.id, parts ? parts.map(speak) : null, { again: !!v.again, quiet: !!(sh && !sh.hidden) || Placement.isOpen(), later: !!v.later, away: spAway });
     } catch (e) {}
   }
   /* Fix round 1: her line is not on screen. While a screen opens the page is drawn more than once, and between two drawings
@@ -2208,7 +2209,7 @@
     var shown = s.finished ? s.count : Math.min(s.i + 1, s.count), pct = Math.round(100 * (s.finished ? 1 : s.i / Math.max(1, s.count)));
     var head = '<p class="eyebrow">' + esc(s.title) + '</p><div class="meta"><span>' + (s.kind === 'drill' ? 'Endgame drill' : isDaily(s) ? setPlace(s) : shown + ' of ' + s.count) + '</span><span>✓ ' + s.right + ' · ✗ ' + s.wrong + ((s.rated || isDaily(s)) && !plain() ? ' · rating ' + Math.round(prof.rating) : '') + '</span></div><div class="bar2"><i style="width:' + pct + '%"></i></div>';
     var msg = s.msg || {}, body = '';
-    if (s.kind === 'sprint') { head = sprintHead(s); body = sprintBody(s); } /* PS1: the clock line, and at the end the result card */
+    if (s.kind === 'sprint') { head = sprintHead(s); body = sprintBody(s); c.hidden = phone() && !s.finished; /* fix round 1, item 8: on a phone the Close bar has the clock line and her bubble has whose move it is: once each */ } /* PS1: the clock line, and at the end the result card */
     else if (s.finished && isDaily(s)) {
       /* D1: the daily puzzle's end card says how it went, in the card's own signed words. DP-D11: "10 more puzzles", small Home */
       var dok = s.right > 0, late = typeof s.opts.daily === 'string' && s.opts.daily !== dayKey(); /* DP-D12: finished after midnight */
@@ -2417,7 +2418,7 @@
   }
   function recordPuzzle(p, ok) {
     if (p.mist) return recordMistake(p, ok); /* LM1 (LM-D10): one of the player's own blunders: no rating, no review list */
-    var r = prof.puz[p.id] || { n: 0, ok: 0, box: 0, due: 0 };
+    var r = SP.tried(prof.puz[p.id]) || { n: 0, ok: 0, box: 0, due: 0 }; /* PS-D26: a try outside a sprint: its sprint misses count from now */
     r.n++; if (ok) { r.ok++; r.box = Math.min(5, (r.box || 0) + 1); } else r.box = 0;
     r.due = Date.now() + [1, 2, 4, 7, 14, 30][r.box] * DAY;
     prof.puz[p.id] = r;
@@ -2444,6 +2445,7 @@
        run and keeps the score. A run is never parked and never saved for a restart (liveEntry): no Resume card.
      - The best (PS-D19 to PS-D21): prof.sprintBest, saved when a run ends. ---------- */
   var SP = window.Sprint, spSkew = 0, spTimer = null, spRuns = 0, SP_REPLY = 350, SP_NEXT = 350;
+  var spAway = false; /* PS-D30: the app is going to the background (or is there): Rani starts no line */
   /* The run's clock reads this time. spSkew: only tests move it (window.__coach.sprint.advance). */
   function spNow() { return (window.performance && performance.now ? performance.now() : Date.now()) + spSkew; }
   function sprintOn() { return !!(st.ses && st.ses.kind === 'sprint'); }
@@ -2451,7 +2453,7 @@
   function sprintLeft() { var s = st.ses; return s.finished ? s.sp.left : SP.left(s.sp.clock, spNow()); }
   function sprintLine() { var s = st.ses; return SP.line(sprintLeft(), s.right, s.wrong); } /* "2:41 · Solved 6 · Misses 1 of 3" */
   function sprintCard() {
-    var b = prof.sprintBest, el = $('sprintBest');
+    var b = SP.normBest(prof.sprintBest), el = $('sprintBest'); /* PS-D21: only after a run that solved at least 1 */
     $('sprintHead').textContent = SP.COPY.title; $('sprintText').textContent = SP.COPY.text; $('sprintBtn').textContent = SP.COPY.start;
     el.hidden = b == null; el.textContent = b == null ? '' : SP.best(b);
   }
@@ -2484,6 +2486,7 @@
   }
   function sprintMove(from, to) {
     var P = st.pz, g = P.g; if (!sprintLive() || P.done || P.wait) return;
+    if (SP.over(st.ses.sp.clock, spNow())) return sprintEnd('time'); /* PS-D28: a move at or after 0:00 does not count: the run ends on time first */
     var mv = g.move({ from: from, to: to, promotion: 'q' }); if (!mv) return;
     st.sel = null; resetHints();
     var want = P.p.sol[P.step], right = uciEq(keyOf(mv), want);
@@ -2510,7 +2513,7 @@
     var s = st.ses, p = P.p, r = prof.puz[p.id] || { n: 0, ok: 0, box: 0, due: 0 };
     SP.stop(s.sp.clock, spNow()); /* PS-D10: the clock stands still while the answer shows */
     P.wait = true; s.wrong++; s.sp.missed.push(p);
-    r.n++; r.box = 0; r.due = Date.now() + DAY; prof.puz[p.id] = r; /* PS-D17: as a rated miss (Review missed tomorrow), without the rating */
+    SP.missed(r); r.box = 0; r.due = Date.now() + DAY; prof.puz[p.id] = r; /* PS-D17: as a rated miss (Review missed tomorrow), without the rating. PS-D26: marked, so Progress leaves it out */
     dayRec().puz++; /* PS-D7 */
     saveProfile();
     P.g.undo(); var wm = findMove(P.g, want);
@@ -2574,15 +2577,20 @@
   /* PS-D11: nothing is read while the clock runs (a line with no words stops her); the result card is read, once. */
   function sprintVoice() {
     var s = st.ses, w = sprintWords(s);
-    return { slot: 'ses', id: 'sprint' + s.sp.id + (s.finished ? 'end' : 'run'), parts: s.finished ? [w[0], w[1]] : null, card: $('sessionCard') };
+    return { slot: 'ses', id: 'sprint' + s.sp.id + (s.finished ? 'end' : 'run'), parts: s.finished ? [w[0], w[1]] : null, card: $('sessionCard'), later: true /* PS-D30 */ };
   }
   /* PS-D22: this run's missed puzzles, now, as Train's Review missed set (untimed, the normal feedback, Try again, Next). */
   function sprintReview() {
     var s = st.ses, d = sprintOn() && s.finished ? s.sp.missed.slice() : []; if (!d.length) return;
     startSession('puzzles', { title: 'Review missed puzzles', count: d.length, items: d, review: true });
   }
-  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') sprintEnd('left'); }); /* PS-D8: the app in the background */
-  window.addEventListener('pagehide', function () { sprintEnd('left'); });
+  /* PS-D8: the app in the background: the run is over. PS-D30: she does not start its result line as the app leaves (away);
+     back in front, the card is drawn again and she reads it. Called by the page's own events and the app's pause and resume. */
+  function sprintAway() { spAway = true; try { Voice.stop(); } catch (e) {} sprintEnd('left'); }
+  function sprintBack() { if (!spAway) { if (sprintOn() && st.ses.finished) render(); return; } spAway = false; if (sprintOn()) render(); }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') sprintEnd('left'); else sprintBack(); });
+  window.addEventListener('pagehide', function () { sprintAway(); });
+  window.addEventListener('pageshow', function () { sprintBack(); });
   /* ---------- PS1 END ---------- */
 
   /* safety quiz */
@@ -3218,6 +3226,7 @@
   }
   function openPlacement(retake) {
     if (Placement.isOpen()) return;
+    sprintEnd('left'); /* PS-D27 */
     var n = (+lsGet(KCHECKS) || 0) + 1; lsSet(KCHECKS, n);
     if (st.mode === 'placement') PL_HOST.endBoard();
     Placement.open(PL_HOST, { retake: !!retake, seed: installId(), attempt: n });
@@ -3255,6 +3264,7 @@
      the top while the sheet scrolls, U4-D11), with focus on its heading. The gear opens Settings at the top. */
   function openSettings(at) {
     var sh = $('settingsSheet'); if (!sh || !sh.hidden) return;
+    sprintEnd('left'); /* PS-D27: nothing covers a running clock: any way into Settings ends a run */
     Voice.stop(); Voice.probe(); /* RS-D10: Settings opens: she stops. RS-D13: a voice installed meanwhile is found */
     setOpener = document.activeElement; renderLevelCard(); renderLook(); renderSound(); adDebug(); renderRemind(); remindPerm(); renderFriendSet();
     sh.hidden = false; document.documentElement.classList.add('sheet-open'); adSync(); /* A-D12 */
@@ -3670,7 +3680,7 @@
   }
   function themeStats() {
     var out = {};
-    Object.keys(prof.puz).forEach(function (id) { var r = prof.puz[id], p = PZ_BY[id]; if (!p) return; p.themes.forEach(function (t) { if (!THEMES[t]) return; var o = out[t] || (out[t] = { n: 0, ok: 0 }); o.n += r.n; o.ok += r.ok; }); });
+    Object.keys(prof.puz).forEach(function (id) { var r = prof.puz[id], p = PZ_BY[id]; if (!p) return; p.themes.forEach(function (t) { if (!THEMES[t]) return; var o = out[t] || (out[t] = { n: 0, ok: 0 }), c = SP.counted(r) /* PS-D26: without sprint misses */; o.n += c.n; o.ok += c.ok; }); });
     Object.keys(out).forEach(function (k) { out[k].pct = out[k].n ? Math.round(100 * out[k].ok / out[k].n) : 0; });
     return out;
   }
@@ -4162,7 +4172,9 @@
       if (r && typeof r.catch === 'function') r.catch(none);
     } catch (e) {}
     /* RS1 (RS-D10): the app goes to the background: Rani stops (the page's own visibilitychange stops her too, voice.js) */
-    try { var q = App.addListener('pause', function () { try { Voice.stop(); } catch (e) {} try { sprintEnd('left'); } catch (e) {} /* PS1 (PS-D8): the app goes to the background: the run is over */ }); if (q && typeof q.catch === 'function') q.catch(none); } catch (e) {}
+    try { var q = App.addListener('pause', function () { try { Voice.stop(); } catch (e) {} try { sprintAway(); } catch (e) {} /* PS1 (PS-D8, PS-D30): the app goes to the background: the run is over, and she starts no line */ }); if (q && typeof q.catch === 'function') q.catch(none); } catch (e) {}
+    /* PS1 fix round 1 (PS-D30): back in front: she reads a result card that came up while the app was away */
+    try { var q2 = App.addListener('resume', function () { try { sprintBack(); } catch (e) {} }); if (q2 && typeof q2.catch === 'function') q2.catch(none); } catch (e) {}
   })();
   /* ---------- D2: the daily puzzle reminder and the Play rating ask (docs/specs/daily-puzzle.product.md; rules in remind.js) ----------
      Android app only: the plugins are reached only when Capacitor says it is the native Android app. On the web (and in an

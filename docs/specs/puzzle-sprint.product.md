@@ -22,27 +22,32 @@ Confirmed by Suresh on 2026-12-14 unless marked "delegated".
 - PS-D5. A puzzle is solved when the whole line is played. The other side's replies come by themselves.
 - PS-D6. Only the puzzle's own move counts, checked at once with no engine wait. Any move that gives checkmate also counts. Any other move is a miss.
 - PS-D7. Each puzzle solved or missed counts in the day's puzzle count. A missed puzzle joins Review missed. A puzzle cut off by the clock counts nowhere.
-- PS-D8. Leaving ends the run and keeps the score so far. No pause and no Resume card. Leaving means: Back, another tab, Home, or the app going to the background.
-- PS-D9. Everyone sees the sprint on the Train page.
+- PS-D8. Leaving ends the run and keeps the score so far. No pause and no Resume card. Leaving means: Back, another tab, Home, or the app going to the background. Back ends the run on the full screen board too.
+- PS-D9. Everyone sees the sprint on the Train page. A Beginner whose Train tab is still locked reaches it when Train unlocks, like every other Train item.
 - PS-D10. After a miss the winning move shows as an arrow for about 1 second with the clock stopped. Then the next puzzle comes by itself.
 - PS-D11. Rani is silent while the clock runs. She reads the result card at the end, under the same voice setting as elsewhere.
 - PS-D12. Wording is the table below.
 
 Delegated to Claude (Suresh may change any of them):
 
-- PS-D13. The climb: the first puzzle is rated near 500. Each next puzzle aims about 60 points higher, up to the top of the bank. The pick is random near that aim. No puzzle comes twice in one run. Today's daily puzzle is left out while it is unsolved.
+- PS-D13. The climb: the first three puzzles come from all bank puzzles rated under 700, so openers vary (confirmed by Suresh, 2026-12-14). From the fourth puzzle the aim climbs about 60 points per puzzle (the fourth aims near 680), up to the top of the bank. The pick is random near that aim. No puzzle comes twice in one run. Today's daily puzzle is left out while it is unsolved.
 - PS-D14. The other side's lead-in move is not replayed. The puzzle opens on the position to solve, with their last move marked.
 - PS-D15. No Hint, no Try again, no Next button, no take back in a run. A solved puzzle moves to the next one by itself.
 - PS-D16. A solved sprint puzzle leaves no record except the day count, so the rated sets keep their fresh puzzles.
 - PS-D17. A missed sprint puzzle is recorded as a rated miss is (back in Review missed tomorrow), without the rating change.
 - PS-D18. When the third miss ends the run, its winning move still shows for 1 second before the result card.
-- PS-D19. "New best!" shows only when the score beats the saved best and is above 0. The first run with a score above 0 is a new best.
+- PS-D19. "New best!" shows only when the score beats the saved best and is above 0. The first run with a score above 0 is a new best. While no run has solved at least 1 puzzle there is no best: the result card says only "You solved 0." (confirmed by Suresh, 2026-12-14).
 - PS-D20. The best score is part of the saved profile. When two saves meet (cloud save), the higher best wins.
-- PS-D21. The Train card shows "Best: N" only after a first run has ended.
+- PS-D21. The Train card shows "Best: N" only after a run that solved at least 1 puzzle (confirmed by Suresh, 2026-12-14).
 - PS-D22. The result card's "Review missed" opens this run's missed puzzles now, untimed, with the normal puzzle feedback. It behaves as Train's Review missed set does. The button shows only when the run had a miss.
 - PS-D23. If the run ended because the player left, the result card's first line is "Run ended." It shows when they come back to the app, or at once on Back.
 - PS-D24. Ads follow the existing rule: never during a run; the result card is an activity end like any other.
 - PS-D25. The clock starts when the first puzzle is on the board. It stops during the 1 second miss display (PS-D10) and runs during the other side's replies.
+- PS-D26. Progress leaves sprint misses out of its theme scores and its "weakest theme" advice. A sprint miss still waits in Review missed, and counts on Progress from the player's next try at that puzzle outside a sprint (confirmed by Suresh, 2026-12-14).
+- PS-D27. The Settings gear is hidden during a run and is back on the result card. Nothing can cover a running clock (confirmed by Suresh, 2026-12-14).
+- PS-D28. A move made at or after 0:00 does not count. The run ends on time first.
+- PS-D29. Starting a sprint replaces a set waiting on Train, as starting any other Train set does.
+- PS-D30. Rani reads the result card once: at the end of a run on screen, or when the player comes back after the app went to the background. She never starts speaking as the app leaves.
 
 ## Wording
 
@@ -56,6 +61,7 @@ Delegated to Claude (Suresh may change any of them):
 | Result card, first line | Time is up. / Three misses. / Run ended. |
 | Result card, score, new best | You solved 12. New best! |
 | Result card, score, other | You solved 12. Your best is 14. |
+| Result card, score, no best yet | You solved 0. |
 | Result card, buttons | Sprint again · Review missed · Home |
 
 No em dashes. A Beginner sees the same words (none of them name the rating).

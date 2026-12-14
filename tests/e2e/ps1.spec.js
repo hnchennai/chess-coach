@@ -1,4 +1,4 @@
-// E2E for slice PS1, Puzzle sprint (docs/specs/puzzle-sprint.product.md): PS-D1 to PS-D25, scenarios 1 to 16, acceptance
+// E2E for slice PS1, Puzzle sprint (docs/specs/puzzle-sprint.product.md): PS-D1 to PS-D30, scenarios 1 to 16, acceptance
 // criteria 1 to 15 (the merge of two saves and the climb's rule are also in tests/ps1.test.js).
 // Deterministic: Math.random is a seeded generator, so a run deals the same puzzles each time; the test reads the puzzle on
 // the board and plays its line (or a move that is wrong), so no case depends on which puzzle came. No case waits 3 minutes:
@@ -20,7 +20,7 @@ const RKEY = 'suresh-chess-coach.resume.v1';
 // The spec's "Wording" table, letter for letter.
 const W = { title: 'Puzzle sprint', text: 'Solve as many as you can in 3 minutes. Three misses end the run.', best: (n) => 'Best: ' + n, start: 'Start sprint',
   line: (t, s, m) => t + ' · Solved ' + s + ' · Misses ' + m + ' of 3', time: 'Time is up.', misses: 'Three misses.', left: 'Run ended.',
-  isNew: (n) => 'You solved ' + n + '. New best!', other: (n, b) => 'You solved ' + n + '. Your best is ' + b + '.', again: 'Sprint again', review: 'Review missed', home: 'Home' };
+  isNew: (n) => 'You solved ' + n + '. New best!', none: (n) => 'You solved ' + n + '.', other: (n, b) => 'You solved ' + n + '. Your best is ' + b + '.', again: 'Sprint again', review: 'Review missed', home: 'Home' };
 
 // Runs before the app: a seeded Math.random, and (a.voices) a fake speechSynthesis that records every line (as rs1.spec.js)
 function init(a) {
@@ -32,8 +32,14 @@ function init(a) {
     Object.defineProperty(window, 'speechSynthesis', { value: S, configurable: true });
     window.SpeechSynthesisUtterance = function (t) { this.text = t || ''; };
   }
+  if (a.app) { // the native app's App plugin (as g2c.spec.js): its listeners are kept, so the test can fire pause and resume
+    const A = window.__app = { ls: {} };
+    window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: { App: { addListener(n, f) { (A.ls[n] = A.ls[n] || []).push(f); return Promise.resolve({ remove() {} }); }, minimizeApp() { return Promise.resolve(); } },
+      // in the app she speaks through the TextToSpeech plugin (rs1.spec.js): its lines join the same list
+      TextToSpeech: { getSupportedLanguages: () => Promise.resolve({ languages: ['en-IN'] }), isLanguageSupported: () => Promise.resolve({ supported: true }), speak(o) { (window.__v = window.__v || { said: [] }).said.push(o.text); return Promise.resolve(); }, stop: () => Promise.resolve() } } };
+  }
 }
-const open = (vp, p, o) => newPage(vp, p, Object.assign({ tab: 'train', init: [init, { seed: (o && o.seed) || 11, voices: (o && o.voices) || null }] }, o && o.voices ? { voice: true } : {}));
+const open = (vp, p, o) => newPage(vp, p, Object.assign({ tab: 'train', init: [init, { seed: (o && o.seed) || 11, voices: (o && o.voices) || null, app: !!(o && o.app) }] }, o && o.voices ? { voice: true } : {}));
 const settle = (page, ms) => page.waitForTimeout(ms == null ? 300 : ms);
 const shot = async (page, name) => { if (SHOTS) { await page.waitForTimeout(200); await page.screenshot({ path: path.join(SHOTS, page.viewportSize().width + '_' + name + '.png') }); } };
 const profNow = (page) => page.evaluate(() => JSON.parse(JSON.stringify(window.__coach.getProf())));
@@ -111,6 +117,16 @@ const watchEngine = (page) => page.evaluate(() => { window.__eng = []; ['analyse
 const engineCalls = async (page) => { const e = await page.evaluate(() => window.__eng); assert.deepEqual(e, [], 'the engine is never asked about a run\u2019s position'); return 0; };
 const hide = (page, hidden) => page.evaluate((h) => { Object.defineProperty(document, 'visibilityState', { value: h ? 'hidden' : 'visible', configurable: true }); Object.defineProperty(document, 'hidden', { value: h, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }, hidden);
 const resumeCards = (page) => shown(page, '.rs-card');
+// The native app's pause or resume, as the App plugin fires it
+const fire = (page, name) => page.evaluate((n) => { const l = (window.__app.ls[n] || []); if (!l.length) throw new Error('no ' + n + ' listener'); l.forEach((f) => f()); }, name);
+// The next puzzle a run deals is this one: it must be one of the openers (rated under 700). Math.random gives its place once.
+const force = (page, id) => page.evaluate((x) => {
+  const easy = window.__coach.PZ.filter((p) => window.Sprint.usable(p) && p.rating < 700), k = easy.findIndex((p) => p.id === x); if (k < 0) throw new Error(x + ' is not an opener');
+  const old = Math.random; Math.random = () => { Math.random = old; return (k + 0.5) / easy.length; };
+}, id);
+const opener = (page, n) => page.evaluate((k) => window.__coach.PZ.filter((p) => window.Sprint.usable(p) && p.rating < 700)[k].id, n);
+const gears = (page) => shown(page, '#settingsBtn, #actGear, [data-act="settings"]');
+const slots = (page) => page.evaluate(() => [...document.querySelectorAll('.tipslot')].filter((e) => e.getClientRects().length > 0 && e.innerHTML !== '').map((e) => e.id || e.dataset.slot));
 
 const cases = [
   ['S1, criterion 1: Train shows the Puzzle sprint card with the table’s words and no Best line before a first run; a Beginner reads the same', async (vp) => {
@@ -139,6 +155,12 @@ const cases = [
     assert.equal(v.line.clip, false, 'the line is not cut'); assert.ok(v.scrollW <= v.vw, 'no sideways scroll');
     assert.ok(v.name === W.title || v.where === 'modeText', 'named Puzzle sprint');
     if (!PH(vp)) { assert.equal(v.text, W.title + ': ' + W.line('3:00', 0, 0)); assert.equal(v.card, W.line('3:00', 0, 0), 'the set card beside the board has the line too'); }
+    else { // fix round 1, item 8: on a phone the clock line and "to move" each show once
+      assert.equal(v.card, null, 'the set card is not under the board in a run');
+      const txt = await page.evaluate(() => document.body.innerText);
+      assert.equal(txt.split('Solved 0 · Misses 0 of 3').length - 1, 1, 'the clock line shows once'); assert.equal(txt.split(' to move').length - 1, 1, '"to move" shows once');
+    }
+    assert.deepEqual(await gears(page), [], 'PS-D27: no Settings gear in a run');
     assert.deepEqual(await shown(page, '#hintBtn, #undoBtn, #reviewBtn, #fullNext, #fullRetry, #sessionCard [data-act="next"], #sessionCard [data-act="retry"]'), [], 'PS-D15');
     assert.ok(!/rated|rating/i.test(await page.evaluate(() => document.querySelector('.boardcol').innerText + document.getElementById('actBar').innerText + document.getElementById('sessionCard').innerText)), 'no rating word in a run');
     // PS-D14: the position to solve, their last move marked, nothing replayed
@@ -157,7 +179,7 @@ const cases = [
     v = await seen(page);
     assert.equal(v.where, 'fullPlace'); assert.equal(v.name, W.title); assert.ok(/^2:(41|40|39) · Solved 0 · Misses 0 of 3$/.test(v.text), v.text);
     assert.equal(v.line.on, true, 'full screen: the clock line is on screen'); assert.equal(v.board.on, true, 'full screen: the whole board is on screen'); assert.equal(v.line.clip, false);
-    assert.deepEqual(await shown(page, '#hintBtn, #undoBtn, #fullNext, #fullRetry'), []);
+    assert.deepEqual(await shown(page, '#hintBtn, #undoBtn, #fullNext, #fullRetry'), []); assert.deepEqual(await gears(page), [], 'PS-D27: full screen');
     await advance(page, 5000);
     assert.ok(/^2:3[4-6] /.test((await seen(page)).text), 'full screen: it counts down');
     await shot(page, 'run-fullscreen');
@@ -269,7 +291,7 @@ const cases = [
     assert.ok(/^1:30 · Solved 1 · Misses 2 of 3$/.test(await lineOf(page)), await lineOf(page));
     const p = await miss(page, { stay: true }), t0 = p.t;
     r = await run(page); assert.equal(r.wrong, 3); assert.equal(r.finished, false, 'PS-D18: the answer shows first'); assert.deepEqual(r.arrows, [p.sol[r.pz.step].slice(0, 4)]);
-    assert.equal((await card(page)).title, null, 'no result card yet');
+    assert.ok(!(await card(page)).title, 'no result card yet');
     await over(page); const took = Date.now() - t0; assert.ok(took >= 800 && took < 2200, 'about 1 second: ' + took);
     await settle(page);
     r = await run(page); assert.equal(r.why, 'misses'); assert.equal(r.n, 4, 'no puzzle after the third miss');
@@ -292,7 +314,7 @@ const cases = [
     const p = await profNow(page), d = p.days[dkey()];
     assert.equal(d.puz, 9, 'the day count is up by 5'); assert.equal(d.solved, 6, 'solved ones count as solved'); assert.equal(d.games, 1);
     assert.deepEqual(Object.keys(p.puz).sort(), ['m0'].concat(missed).sort(), 'only the missed ones have a record');
-    missed.forEach((id) => { const r = p.puz[id]; assert.deepEqual([r.n, r.ok, r.box], [1, 0, 0]); assert.ok(Math.abs(r.due - (Date.now() + DAY)) < 60000, 'due tomorrow'); });
+    missed.forEach((id) => { const r = p.puz[id]; assert.deepEqual([r.n, r.ok, r.box, r.sp], [1, 0, 0, 1]); assert.ok(Math.abs(r.due - (Date.now() + DAY)) < 60000, 'due tomorrow'); });
     solved.concat([cut]).forEach((id) => assert.equal(p.puz[id], undefined));
     assert.equal(p.rating, 1100); assert.equal(p.rn, 7);
     assert.deepEqual((await saved(page)).days[dkey()], d);
@@ -413,18 +435,23 @@ const cases = [
     return page;
   }],
   ['S16, criterion 12, PS-D13: two runs both start easy, a run climbs, no puzzle comes twice, and today’s unsolved daily puzzle is left out', async (vp) => {
-    const firsts = [];
-    for (const seed of [3, 4]) {
+    const firsts = [], openers = [];
+    for (const seed of [3, 4, 5, 6]) {
       const page = await open(vp, club({ rating: 1900, rn: 30 }), { seed });
       await start(page, vp);
       for (let i = 0; i < 9; i++) await solve(page);
       const r = await run(page);
       assert.ok(r.ratings.slice(0, 3).every((x) => x < 700), 'easy start whatever the rating (PS-D3): ' + r.ratings);
-      for (let i = 4; i < r.ratings.length; i++) assert.ok(r.ratings[i] > r.ratings[i - 4], 'it climbs: ' + r.ratings);
+      assert.ok(Math.abs(r.ratings[3] - 680) <= 60, 'PS-D13: the fourth aims near 680: ' + r.ratings);
+      for (let i = 7; i < r.ratings.length; i++) assert.ok(r.ratings[i] > r.ratings[i - 4], 'it climbs: ' + r.ratings);
+      openers.push(...r.ratings.slice(0, 3));
       assert.equal(new Set(r.ids).size, r.ids.length);
       firsts.push(r.ids[0]);
       assert.deepEqual(page.errors, []); await page.context().close();
     }
+    // PS-D13: the openers come from all puzzles under 700, not only from near 500
+    assert.ok(Math.max(...openers) - Math.min(...openers) > 120, 'openers vary: ' + openers); assert.ok(openers.some((x) => x > 620) || openers.some((x) => x < 440), 'beyond 500 plus or minus 60: ' + openers);
+    assert.ok(new Set(firsts).size >= 3, 'different first puzzles: ' + firsts);
     // the same random numbers deal the same first puzzle, unless it is today's daily puzzle and still unsolved
     const X = firsts[0];
     let page = await open(vp, club({ rating: 1900, rn: 30, daily: { d: dkey(), id: X, r: 'solved', n: 1 } }), { seed: 3 });
@@ -445,7 +472,189 @@ const cases = [
     await page.evaluate(() => window.__coach.note('x')); await settle(page, 300);
     assert.equal((await said()).length, 1, 'read once');
     return page;
-  }]
+  }],
+  // ---------- fix round 1 ----------
+  ['PS-D19, PS-D21 (owner): no best until a run solves at least 1: "You solved 0." and no Best line; a saved 0 reads as no best; a 0 run with a best of 14 names it', async (vp) => {
+    let page = await open(vp, club({ rating: 1100, rn: 7 }));
+    await start(page, vp); await miss(page);
+    await advance(page, 200000); await over(page); await settle(page);
+    let c = await card(page); assert.equal(c.title, W.time); assert.equal(c.text, W.none(0)); noDash(c.text);
+    assert.equal((await profNow(page)).sprintBest, null, 'nothing is saved as best'); assert.equal((await saved(page)).sprintBest, null);
+    await page.locator('#sessionCard [data-act="home"]').click(); await settle(page); await toTrain(page, vp);
+    assert.deepEqual((await trainCard(page)).words, [W.title, W.text], 'no Best line');
+    await shot(page, 'result-none');
+    assert.deepEqual(page.errors, []); await page.context().close();
+    // a profile holding 0 (the earlier build, or a merge)
+    page = await open(vp, club({ rating: 1100, rn: 7, sprintBest: 0 }));
+    await toTrain(page, vp); assert.deepEqual((await trainCard(page)).words, [W.title, W.text]); assert.equal((await profNow(page)).sprintBest, null);
+    await start(page, vp); await advance(page, 200000); await over(page); await settle(page);
+    assert.equal((await card(page)).text, W.none(0));
+    await page.locator('#sessionCard [data-act="sprint"]').click(); await ready(page); await solve(page); await advance(page, 200000); await over(page); await settle(page);
+    assert.equal((await card(page)).text, W.isNew(1), 'the first run above 0 is a new best'); assert.equal((await profNow(page)).sprintBest, 1);
+    assert.deepEqual(page.errors, []); await page.context().close();
+    page = await open(vp, club({ rating: 1100, rn: 7, sprintBest: 14 }));
+    await start(page, vp); await advance(page, 200000); await over(page); await settle(page);
+    assert.equal((await card(page)).text, W.other(0, 14)); assert.equal((await profNow(page)).sprintBest, 14);
+    return page;
+  }],
+  ['PS-D26 (owner): Progress leaves sprint misses out of its theme scores and weakest theme; they count from the next try outside a sprint', async (vp) => {
+    let page = await open(vp, club({ rating: 1100, rn: 7 }));
+    const X = await opener(page, 40); await page.context().close();
+    const puz = {}; puz[X] = { n: 3, ok: 2, box: 1, due: NOW + 9 * DAY };
+    page = await open(vp, club({ rating: 1100, rn: 7, puz }));
+    const weak = async () => { if (PH(vp) && (await st(page, 'scr')) === 'act') await closeX(page); await goTab(page, 'progress'); await settle(page); return page.evaluate(() => document.getElementById('panel-progress').innerText); };
+    assert.ok(/weakest theme is .*\(67% solved\)/.test(await weak()), 'before: 2 of 3');
+    await toTrain(page, vp); await force(page, X); await start(page, vp);
+    assert.equal((await run(page)).pz.id, X, 'the seeded puzzle is dealt');
+    await miss(page); await miss(page); await miss(page); await settle(page);
+    let p = await profNow(page);
+    assert.deepEqual([p.puz[X].n, p.puz[X].ok, p.puz[X].box, p.puz[X].sp], [4, 2, 0, 1], 'PS-D17: recorded as a rated miss, marked as a sprint miss');
+    assert.ok(Math.abs(p.puz[X].due - (Date.now() + DAY)) < 60000, 'due tomorrow: still joins Review missed');
+    assert.equal(Object.keys(p.puz).length, 3);
+    const t1 = await weak();
+    assert.ok(/weakest theme is .*\(67% solved\)/.test(t1), 'after the run: still 2 of 3, not 2 of 4, and no theme at 0%: ' + (/weakest theme[^\n]*/.exec(t1) || [''])[0]);
+    // the next try outside a sprint: the sprint miss counts from now (2 of 5 after a miss, 3 of 5 after a solve)
+    await toTrain(page, vp);
+    await page.evaluate((x) => { const P = window.__coach.getProf(); P.puz[x].due = Date.now() - 1000; Object.keys(P.puz).forEach((k) => { if (k !== x) P.puz[k].due = Date.now() + 5 * 86400000; }); }, X);
+    await goTab(page, 'coach'); await goTab(page, 'train'); await settle(page);
+    assert.equal(await page.evaluate(() => document.getElementById('reviewDueBtn').textContent), 'Review missed (1)');
+    await page.locator('#reviewDueBtn').click();
+    await page.waitForFunction(() => { const c = window.__coach.st; return c.ses && c.ses.kind === 'puzzles' && c.pz && !c.pz.wait; }, null, { timeout: 15000 }); await settle(page);
+    const sol = await page.evaluate(() => window.__coach.st.pz.p.sol.slice()); assert.equal(await page.evaluate(() => window.__coach.st.pz.p.id), X);
+    for (let i = 0; i < sol.length; i += 2) { await page.waitForFunction(() => { const c = window.__coach.st; return c.pz && !c.pz.wait && !c.busy; }, null, { timeout: 30000 }); await tap(page, sol[i].slice(0, 2), sol[i].slice(2, 4)); }
+    await page.waitForFunction(() => window.__coach.st.pz.done, null, { timeout: 30000 }); await settle(page);
+    p = await profNow(page); assert.deepEqual([p.puz[X].n, p.puz[X].ok, 'sp' in p.puz[X]], [5, 3, false], 'the try outside a sprint clears the mark');
+    assert.ok(/weakest theme is .*\(60% solved\)/.test(await weak()), 'now 3 of 5');
+    return page;
+  }],
+  ['PS-D27 (owner): the Settings gear is hidden during a run and back on the result card; any way into Settings or the quick check ends the run', async (vp) => {
+    const page = await open(vp, club({ rating: 1100, rn: 7 }));
+    await toTrain(page, vp); assert.ok((await gears(page)).length >= 1, 'a gear before the run');
+    await start(page, vp); await solve(page);
+    assert.deepEqual(await gears(page), [], 'no gear in a run');
+    await shot(page, 'run-nogear');
+    const bar = await seen(page); assert.equal(bar.line.on, true); assert.equal(bar.line.clip, false);
+    await advance(page, 200000); await over(page); await settle(page);
+    assert.ok((await gears(page)).length >= 1, 'the gear is back on the result card');
+    // an entry that is still reachable (the app's own call): the run ends, "Run ended."
+    await page.locator('#sessionCard [data-act="sprint"]').click(); await ready(page); await solve(page); await solve(page);
+    await page.evaluate(() => window.__coach.openSettings()); await settle(page);
+    let r = await run(page); assert.equal(r.finished, true); assert.equal(r.why, 'left'); assert.equal(r.right, 2);
+    await page.locator('[data-act="settingsclose"]').click(); await settle(page);
+    assert.equal((await card(page)).title, W.left);
+    await page.locator('#sessionCard [data-act="sprint"]').click(); await ready(page); await solve(page);
+    await page.evaluate(() => window.__coach.openPlacement(true)); await settle(page);
+    r = await run(page); assert.ok(!r.on || (r.finished && r.why === 'left'), 'the quick check ends the run'); assert.equal((await profNow(page)).sprintBest, 2);
+    return page;
+  }],
+  ['PS-D28: a move at or after 0:00 does not count: not a solving move, not a third miss; the card says "Time is up."', async (vp) => {
+    // the time is put past 0 and the move is made in the same task, before the clock's own tick can end the run
+    const late = (page, mv) => page.evaluate((m) => { const c = window.__coach.st.ses.sp.clock; c.used = 180000 + 5; const press = (q) => { const e = document.querySelector('#board .sq[data-sq="' + q + '"]'), r = e.getBoundingClientRect(), o = { bubbles: true, pointerId: 1, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }; e.dispatchEvent(new PointerEvent('pointerdown', o)); e.dispatchEvent(new PointerEvent('pointerup', o)); }; press(m[0]); press(m[1]); const s = window.__coach.st.ses; return { finished: !!s.finished, why: s.sp.why, right: s.right, wrong: s.wrong }; }, mv);
+    let page = await open(vp, club({ rating: 1100, rn: 7, sprintBest: 2 }));
+    await start(page, vp); await solve(page); await solve(page);
+    let b = await run(page), p0 = await profNow(page);
+    // a move that would solve it (or be its first right move)
+    let a = await late(page, [b.pz.sol[0].slice(0, 2), b.pz.sol[0].slice(2, 4)]);
+    assert.deepEqual(a, { finished: true, why: 'time', right: 2, wrong: 0 }, 'the run ended on time before the move was judged');
+    await over(page); await settle(page);
+    let c = await card(page); assert.equal(c.title, W.time); assert.equal(c.text, W.other(2, 2), 'not a new best');
+    let p1 = await profNow(page); assert.equal(p1.sprintBest, 2); assert.deepEqual(p1.days[dkey()], p0.days[dkey()], 'the day count'); assert.deepEqual(p1.puz, p0.puz);
+    assert.deepEqual(page.errors, []); await page.context().close();
+    // a move that would be the third miss
+    page = await open(vp, club({ rating: 1100, rn: 7 }));
+    await start(page, vp); await solve(page); await miss(page); await miss(page);
+    b = await run(page); p0 = await profNow(page); const mv = await wrongMove(page);
+    a = await late(page, mv);
+    assert.deepEqual(a, { finished: true, why: 'time', right: 1, wrong: 2 });
+    await over(page); await settle(page);
+    c = await card(page); assert.equal(c.title, W.time); assert.equal(c.text, W.isNew(1));
+    p1 = await profNow(page); assert.deepEqual(p1.days[dkey()], p0.days[dkey()]); assert.deepEqual(p1.puz, p0.puz, 'Review missed is as it was'); assert.equal(p1.puz[b.pz.id], undefined);
+    assert.equal((await run(page)).missed.length, 2);
+    return page;
+  }],
+  ['PS-D30: a run ended while the page is hidden: Rani reads the result card when the player returns, once', async (vp) => {
+    const page = await open(vp, club({ rating: 1100, rn: 7, voice: true, voiceAsked: true }), { voices: [{ lang: 'en-IN', name: 'Rishi', default: true }] });
+    const said = () => page.evaluate(() => window.__v.said.slice());
+    await start(page, vp); await solve(page); await solve(page);
+    await hide(page, true); await settle(page, 500);
+    assert.equal((await run(page)).why, 'left'); assert.deepEqual(await said(), [], 'nothing is said in the background');
+    await hide(page, false); await settle(page, 600);
+    let s = await said(); assert.equal(s.length, 1, JSON.stringify(s)); assert.ok(s[0].indexOf(W.left) > -1 && s[0].indexOf(W.isNew(2)) > -1, s[0]);
+    await page.evaluate(() => window.__coach.note('x')); await settle(page, 300); await hide(page, true); await hide(page, false); await settle(page, 300);
+    assert.equal((await said()).length, 1, 'read once');
+    return page;
+  }],
+  ['PS-D30, PS-D8: the app’s pause ends the run and she does not start speaking as the app leaves; she reads the card on return (pause before hidden, and hidden before pause)', async (vp) => {
+    for (const order of ['pause-hidden', 'hidden-pause', 'pause-only']) {
+      const page = await open(vp, club({ rating: 1100, rn: 7, voice: true, voiceAsked: true }), { voices: [{ lang: 'en-IN', name: 'Rishi', default: true }], app: true });
+      const said = () => page.evaluate(() => window.__v.said.slice());
+      await start(page, vp); await solve(page);
+      if (order === 'hidden-pause') { await hide(page, true); await fire(page, 'pause'); }
+      else { await fire(page, 'pause'); assert.equal((await run(page)).why, 'left', 'the pause listener ends the run'); if (order === 'pause-hidden') await hide(page, true); }
+      await settle(page, 500);
+      let r = await run(page); assert.equal(r.finished, true); assert.equal(r.why, 'left'); assert.equal(r.right, 1);
+      assert.deepEqual(await said(), [], order + ': she says nothing as the app leaves');
+      if (order === 'hidden-pause') { await fire(page, 'resume'); await hide(page, false); } else if (order === 'pause-hidden') { await hide(page, false); await fire(page, 'resume'); } else await fire(page, 'resume');
+      await settle(page, 600);
+      const s = await said(); assert.equal(s.length, 1, order + ': ' + JSON.stringify(s)); assert.ok(s[0].indexOf(W.left) > -1 && s[0].indexOf(W.isNew(1)) > -1, s[0]);
+      assert.equal((await card(page)).title, W.left);
+      if (order === 'pause-only') return page;
+      assert.deepEqual(page.errors, []); await page.context().close();
+    }
+  }],
+  ['PS-D8, PS-D18: Back, the page hidden, or the page going away during the third miss’s 1 second: the run is over as "Three misses." and nothing more is dealt; pagehide ends a run', async (vp) => {
+    const page = await open(vp, club({ rating: 1100, rn: 7 }));
+    for (const how of ['back', 'hide']) {
+      if (how === 'back') await start(page, vp); else { await page.locator('#sessionCard [data-act="sprint"]').click(); await ready(page); }
+      await solve(page); await miss(page); await miss(page); await miss(page, { stay: true });
+      let r = await run(page); assert.equal(r.finished, false); assert.equal(r.wrong, 3);
+      if (how === 'back') assert.equal(await page.evaluate(() => window.__coach.backPressed()), true); else await hide(page, true);
+      r = await run(page); assert.equal(r.finished, true, how); assert.equal(r.why, 'misses', how + ': it ended on the third miss'); assert.equal(r.n, 4);
+      await settle(page, 1500); if (how === 'hide') await hide(page, false); await settle(page);
+      r = await run(page); assert.equal(r.n, 4, 'nothing is dealt afterwards'); assert.equal(r.right, 1); assert.equal(r.wrong, 3);
+      const c = await card(page); assert.equal(c.shown, true); assert.equal(c.title, W.misses); assert.equal(c.text, how === 'back' ? W.isNew(1) : W.other(1, 1));
+      assert.deepEqual(await resumeCards(page), []);
+    }
+    // pagehide
+    await page.locator('#sessionCard [data-act="sprint"]').click(); await ready(page); await solve(page); await solve(page);
+    await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+    let r = await run(page); assert.equal(r.finished, true); assert.equal(r.why, 'left'); assert.equal(r.right, 2); assert.equal((await profNow(page)).sprintBest, 2);
+    await page.evaluate(() => window.dispatchEvent(new Event('pageshow'))); await settle(page);
+    assert.equal((await card(page)).title, W.left); assert.equal((await card(page)).text, W.isNew(2));
+    return page;
+  }],
+  ['PS-D16, PS-D17: a puzzle with a record keeps it byte for byte on a sprint solve; a sprint miss on it gives the rated-miss record', async (vp) => {
+    let page = await open(vp, club({ rating: 1100, rn: 7 }));
+    const X = await opener(page, 77); await page.context().close();
+    const rec = { n: 4, ok: 3, box: 2, due: NOW + 6 * DAY }, puz = {}; puz[X] = rec;
+    page = await open(vp, club({ rating: 1100, rn: 7, puz }));
+    const before = await page.evaluate((x) => JSON.stringify(window.__coach.getProf().puz[x]), X);
+    await toTrain(page, vp); await force(page, X); await start(page, vp);
+    assert.equal((await run(page)).pz.id, X); await solve(page);
+    assert.equal(await page.evaluate((x) => JSON.stringify(window.__coach.getProf().puz[x]), X), before, 'PS-D16: byte for byte');
+    assert.equal(JSON.stringify((await saved(page)).puz[X]), before, 'and in the save');
+    await advance(page, 200000); await over(page); await settle(page);
+    assert.deepEqual(page.errors, []); await page.context().close();
+    page = await open(vp, club({ rating: 1100, rn: 7, puz }));
+    await toTrain(page, vp); await force(page, X); await start(page, vp);
+    assert.equal((await run(page)).pz.id, X); await miss(page);
+    const r = (await profNow(page)).puz[X];
+    assert.deepEqual([r.n, r.ok, r.box, r.sp], [5, 3, 0, 1], 'PS-D17: one more try, box 0, as a rated miss'); assert.ok(Math.abs(r.due - (Date.now() + DAY)) < 60000, 'due tomorrow');
+    const pr = await profNow(page); assert.equal(pr.rating, 1100); assert.equal(pr.rn, 7);
+    return page;
+  }],
+  ['PS-D24: no tip or ad slot during a run; the result card has the slot every activity end has', async (vp) => {
+    const page = await open(vp, club({ rating: 1100, rn: 7 }));
+    await start(page, vp); await solve(page);
+    assert.deepEqual(await slots(page), [], 'no slot in a run');
+    await page.evaluate(() => document.getElementById('fullBtn').click()); await settle(page); assert.deepEqual(await slots(page), [], 'nor in full screen');
+    await page.evaluate(() => { const b = document.getElementById('fullExit'); if (b) b.click(); }); await settle(page);
+    await miss(page, { stay: true }); assert.deepEqual(await slots(page), [], 'nor while a miss shows');
+    await dealt(page, 3); await advance(page, 200000); await over(page); await settle(page, 500);
+    const s = await slots(page); assert.equal(s.length, 1, 'one slot on the result card: ' + JSON.stringify(s));
+    await shot(page, 'result-slot');
+    return page;
+  }],
 ];
 
 G.run(cases, VIEWPORTS, ONLY);

@@ -26,7 +26,8 @@ test('PS-D12: the wording table, letter for letter', () => {
   assert.equal(S.score(12, 12, true), 'You solved 12. New best!');
   assert.equal(S.score(12, 14, false), 'You solved 12. Your best is 14.');
   assert.deepEqual([S.COPY.again, S.COPY.review, S.COPY.home], ['Sprint again', 'Review missed', 'Home']);
-  const all = JSON.stringify(S.COPY) + S.best(1) + S.line(1, 1, 1) + S.score(1, 1, true) + S.score(1, 2, false);
+  assert.equal(S.score(0, null, false), 'You solved 0.', 'PS-D19: no best yet'); assert.equal(S.score(0, 0, false), 'You solved 0.'); assert.equal(S.score(0, 14, false), 'You solved 0. Your best is 14.');
+  const all = JSON.stringify(S.COPY) + S.best(1) + S.line(1, 1, 1) + S.score(1, 1, true) + S.score(1, 2, false) + S.score(0, null, false);
   assert.ok(!/[—–]/.test(all), 'no em dash');
   assert.ok(!/rating|rated/i.test(all), 'a Beginner sees the same words: none names the rating');
 });
@@ -51,7 +52,8 @@ test('PS-D25: the clock runs on real elapsed time, stands still while stopped, a
   const d = S.clock(); S.run(d, 5000); assert.equal(S.left(d, 4000), 180000, 'a clock that goes back gives no time');
 });
 
-test('PS-D13: the aim starts near 500 and rises about 60 a puzzle, up to the top of the bank', () => {
+test('PS-D13: from the fourth puzzle the aim is near 680 and rises about 60 a puzzle, up to the top of the bank', () => {
+  assert.equal(S.OPEN, 3); assert.equal(S.EASY, 700); assert.equal(S.aim(3, 2197), 680); assert.equal(S.aim(4, 2197), 740);
   assert.equal(S.aim(0, 2197), 500); assert.equal(S.aim(1, 2197), 560); assert.equal(S.aim(10, 2197), 1100);
   assert.equal(S.aim(28, 2197), 2180); assert.equal(S.aim(29, 2197), 2197); assert.equal(S.aim(500, 2197), 2197);
 });
@@ -62,10 +64,25 @@ test('PS-D13, scenario 16: the first puzzle of any run is easy (rated under 700)
     const r = run(BANK, 30, seed);
     assert.equal(r.length, 30);
     assert.ok(r[0].rating < 700 && r[1].rating < 700 && r[2].rating < 700, 'seed ' + seed + ': ' + r.slice(0, 3).map((p) => p.rating));
-    r.forEach((p, i) => assert.ok(Math.abs(p.rating - S.aim(i, 2197)) <= 2 * S.STEP, 'seed ' + seed + ' puzzle ' + i + ': ' + p.rating + ' is near ' + S.aim(i, 2197)));
-    for (let i = 5; i < 30; i++) assert.ok(r[i].rating > r[i - 5].rating, 'seed ' + seed + ': puzzle ' + i + ' is rated higher than puzzle ' + (i - 5));
+    r.forEach((p, i) => { if (i >= 3) assert.ok(Math.abs(p.rating - S.aim(i, 2197)) <= 2 * S.STEP, 'seed ' + seed + ' puzzle ' + i + ': ' + p.rating + ' is near ' + S.aim(i, 2197)); });
+    for (let i = 8; i < 30; i++) assert.ok(r[i].rating > r[i - 5].rating, 'seed ' + seed + ': puzzle ' + i + ' is rated higher than puzzle ' + (i - 5));
     assert.ok(r[29].rating > 1900);
   }
+});
+
+test('PS-D13 (owner, 2026-12-14): puzzles 1 to 3 are drawn at random from every usable bank puzzle rated under 700', () => {
+  const easy = BANK.filter((p) => p.rating < 700); assert.ok(easy.length > 100, 'the bank has ' + easy.length + ' under 700');
+  // the pick is the random number's place in the whole easy list, for each of the first three (the ones already used left out)
+  [0, 0.25, 0.5, 0.999].forEach((x) => { assert.equal(S.pick(BANK, 0, {}, () => x).id, easy[Math.floor(x * easy.length)].id); });
+  const u = {}; u[easy[0].id] = 1; const rest = easy.slice(1);
+  assert.equal(S.pick(BANK, 2, u, () => 0).id, rest[0].id); assert.equal(S.pick(BANK, 2, u, () => 0.999).id, rest[rest.length - 1].id);
+  // so openers come from the whole range under 700, not only near 500
+  const seen = []; for (let s = 1; s <= 200; s++) run(BANK, 3, s).forEach((p) => seen.push(p.rating));
+  assert.ok(seen.every((x) => x < 700)); assert.ok(Math.min(...seen) < 480 && Math.max(...seen) > 660, 'the whole range: ' + Math.min(...seen) + ' to ' + Math.max(...seen));
+  // the fourth is the climb's: near 680
+  for (let s = 1; s <= 40; s++) { const p = run(BANK, 4, s)[3]; assert.ok(Math.abs(p.rating - 680) <= S.STEP, 'the fourth is near 680: ' + p.rating); }
+  // no easy puzzle left: the climb's rule
+  const hard = BANK.filter((p) => p.rating >= 700); assert.ok(Math.abs(S.pick(hard, 0, {}, () => 0.5).rating - 700) <= S.STEP);
 });
 
 test('PS-D13: the pick is random near the aim: two runs differ, and the same random numbers give the same run', () => {
@@ -104,8 +121,9 @@ test('The run uses bank puzzles only: no hand-made course puzzle, none that need
 
 test('PS-D19: New best only when the score beats the saved best and is above 0', () => {
   assert.deepEqual(S.result(null, 12), { best: 12, isNew: true }, 'the first run with a score above 0');
-  assert.deepEqual(S.result(null, 0), { best: 0, isNew: false }, 'a first run with nothing solved: a best of 0, no New best');
-  assert.deepEqual(S.result(0, 0), { best: 0, isNew: false });
+  assert.deepEqual(S.result(null, 0), { best: null, isNew: false }, 'PS-D19: a run with nothing solved and no best: still no best');
+  assert.deepEqual(S.result(0, 0), { best: null, isNew: false }, 'a saved 0 (the earlier build) reads as no best');
+  assert.deepEqual(S.result(14, 0), { best: 14, isNew: false });
   assert.deepEqual(S.result(0, 1), { best: 1, isNew: true });
   assert.deepEqual(S.result(14, 12), { best: 14, isNew: false }, 'scenario 7');
   assert.deepEqual(S.result(14, 14), { best: 14, isNew: false }, 'an equal score is not a new best');
@@ -113,11 +131,11 @@ test('PS-D19: New best only when the score beats the saved best and is above 0',
   assert.deepEqual(S.result('junk', 3), { best: 3, isNew: true });
 });
 
-test('PS-D20, D21: the saved best: none before a first run, a whole number from 0, the higher of two copies', () => {
+test('PS-D20, D21: the saved best: none until a run solved at least 1, a whole number from 1, the higher of two copies', () => {
   assert.equal(S.normBest(undefined), null); assert.equal(S.normBest(null), null); assert.equal(S.normBest('x'), null); assert.equal(S.normBest(-1), null); assert.equal(S.normBest(NaN), null);
   assert.equal(S.normBest({}), null); assert.equal(S.normBest([]), null); assert.equal(S.normBest(true), null); assert.equal(S.normBest(Infinity), null); assert.equal(S.normBest(''), null);
-  assert.equal(S.normBest(0), 0); assert.equal(S.normBest(14), 14); assert.equal(S.normBest(14.9), 14); assert.equal(S.normBest('7'), 7);
-  assert.equal(S.mergeBest(null, null), null); assert.equal(S.mergeBest(null, 0), 0); assert.equal(S.mergeBest(0, null), 0);
+  assert.equal(S.normBest(0), null, 'PS-D21: a 0 is no best'); assert.equal(S.normBest(0.9), null); assert.equal(S.normBest(1), 1); assert.equal(S.normBest(14), 14); assert.equal(S.normBest(14.9), 14); assert.equal(S.normBest('7'), 7);
+  assert.equal(S.mergeBest(null, null), null); assert.equal(S.mergeBest(null, 0), null); assert.equal(S.mergeBest(0, null), null); assert.equal(S.mergeBest(0, 3), 3);
   assert.equal(S.mergeBest(12, 14), 14); assert.equal(S.mergeBest(14, 12), 14); assert.equal(S.mergeBest('junk', 3), 3);
 });
 
@@ -126,7 +144,7 @@ test('Criterion 7: the profile keeps the best. A profile without the field reads
   const old = { v: 5, level: 'club', rating: 1300, rn: 4, games: [], puz: {}, course: {}, days: {}, reviewed: [], t: 5 };
   assert.equal(P.migrate(old).sprintBest, null, 'a save from before the sprint');
   assert.equal(P.migrate(Object.assign({}, old, { sprintBest: 14 })).sprintBest, 14);
-  assert.equal(P.migrate(Object.assign({}, old, { sprintBest: 0 })).sprintBest, 0);
+  assert.equal(P.migrate(Object.assign({}, old, { sprintBest: 0 })).sprintBest, null, 'PS-D21: a 0 from the earlier build reads as no best');
   assert.equal(P.migrate(Object.assign({}, old, { sprintBest: 'junk' })).sprintBest, null, 'a broken value reads as none');
   assert.equal(P.migrate(Object.assign({}, old, { v: 3, sprintBest: 2 })).sprintBest, 2);
   assert.equal(P.V, 5, 'no new profile version: the field is optional');
@@ -139,7 +157,7 @@ test('Criterion 7, PS-D20: when two saves meet, the higher best wins, whichever 
   assert.equal(m({ sprintBest: 12 }, 99, { sprintBest: 14 }, 10), 14, 'the cloud is older and higher');
   assert.equal(m({}, 10, { sprintBest: 9 }, 5), 9, 'this phone never ran one');
   assert.equal(m({ sprintBest: 9 }, 10, {}, 50), 9, 'the cloud copy is from before the sprint');
-  assert.equal(m({ sprintBest: 0 }, 10, {}, 50), 0);
+  assert.equal(m({ sprintBest: 0 }, 10, {}, 50), null, 'a 0 is no best'); assert.equal(m({ sprintBest: 0 }, 10, { sprintBest: 4 }, 5), 4);
   assert.equal(m({}, 10, {}, 50), null);
   assert.equal(P.merge(Object.assign({}, base, { sprintBest: 5 }), null).sprintBest, 5);
   const a = Object.assign({}, base, { t: 1, sprintBest: 3, rating: 1100, rn: 9 }), b = Object.assign({}, base, { t: 2, sprintBest: 8, rating: 1500, rn: 2 });
@@ -163,4 +181,50 @@ test('Criteria 4 and 14: a run never asks the engine, the network or another ser
   assert.ok(!/prof\.rating\s*[-+*]?=|prof\.rn\s*(\+\+|[-+]?=)/.test(glue), 'PS-D4: a run never writes the puzzle rating or its count');
   assert.ok(/if \(s\.kind === 'sprint'\) return null;/.test(app), 'PS-D8: a run is never an entry that waits (liveEntry)');
   assert.ok(!/[—–]/.test(glue.replace(/\/\*[\s\S]*?\*\//g, '')), 'no em dash in the glue’s words');
+});
+
+test('PS-D26: a sprint miss is marked on the record; Progress counts the record without it until a try outside a sprint', () => {
+  assert.deepEqual(S.counted({ n: 3, ok: 3, box: 3, due: 1 }), { n: 3, ok: 3 }, 'a record with no sprint miss');
+  const fresh = S.missed({ n: 0, ok: 0, box: 0, due: 0 }); assert.deepEqual([fresh.n, fresh.ok, fresh.sp], [1, 0, 1]);
+  assert.deepEqual(S.counted(fresh), { n: 0, ok: 0 }, 'a puzzle only ever missed in a sprint: nothing on Progress');
+  const old = S.missed({ n: 3, ok: 3, box: 3, due: 1 }); assert.deepEqual([old.n, old.ok, old.sp], [4, 3, 1]);
+  assert.deepEqual(S.counted(old), { n: 3, ok: 3 }, 'an older 3 of 3 still shows 3 of 3, not 3 of 4');
+  S.missed(old); assert.deepEqual(S.counted(old), { n: 3, ok: 3 }, 'missed in a second sprint'); assert.equal(old.n, 5);
+  S.tried(old); assert.equal('sp' in old, false); assert.deepEqual(S.counted(old), { n: 5, ok: 3 }, 'the next try outside a sprint: the sprint misses count from now');
+  assert.equal(S.tried(undefined), undefined); assert.deepEqual(S.counted(null), { n: 0, ok: 0 });
+  // a broken mark is put right
+  assert.deepEqual(S.cleanRec({ n: 2, ok: 1, sp: 9 }), { n: 2, ok: 1, sp: 2 }); assert.deepEqual(S.cleanRec({ n: 2, ok: 1, sp: 'x' }), { n: 2, ok: 1 });
+  assert.deepEqual(S.cleanRec({ n: 2, ok: 1, sp: -1 }), { n: 2, ok: 1 }); assert.deepEqual(S.cleanRec({ n: 2, ok: 1 }), { n: 2, ok: 1 }); assert.equal(S.cleanRec(null), null);
+});
+
+test('PS-D26: the profile keeps the mark through migrate and merge; the app\u2019s own record of a try clears it', () => {
+  const base = { v: 5, level: 'club', rating: 1300, rn: 4, games: [], course: {}, days: {}, reviewed: [] };
+  const m = P.migrate(Object.assign({}, base, { puz: { a: { n: 4, ok: 3, box: 0, due: 9, sp: 1 }, b: { n: 1, ok: 0, box: 0, due: 9, sp: 7 }, c: { n: 2, ok: 2, box: 2, due: 9, sp: 'junk' } } }));
+  assert.deepEqual(m.puz.a, { n: 4, ok: 3, box: 0, due: 9, sp: 1 }); assert.equal(m.puz.b.sp, 1); assert.equal('sp' in m.puz.c, false);
+  // merge: the copy with more tries wins, with its own mark (a later try elsewhere has none; a sprint miss here has one)
+  const A = Object.assign({}, base, { t: 1, puz: { a: { n: 4, ok: 3, box: 0, due: 9, sp: 1 }, b: { n: 2, ok: 1, box: 0, due: 9, sp: 1 } } });
+  const B = Object.assign({}, base, { t: 2, puz: { a: { n: 3, ok: 3, box: 3, due: 5 }, b: { n: 3, ok: 2, box: 1, due: 9 } } });
+  const o = P.merge(A, B); assert.equal(o.puz.a.sp, 1); assert.equal(o.puz.a.n, 4); assert.equal('sp' in o.puz.b, false); assert.equal(o.puz.b.n, 3);
+  const app = read('src/js/app.js');
+  assert.ok(/function recordPuzzle\(p, ok\) \{[\s\S]{0,260}SP\.tried\(prof\.puz\[p\.id\]\)/.test(app), 'recordPuzzle clears the mark');
+  assert.ok(/function themeStats\(\) \{[\s\S]{0,420}SP\.counted\(r\)/.test(app), 'themeStats counts without sprint misses');
+});
+
+test('PS-D30: a line marked later is not counted as shown while the app is away, and is read when it is shown again', () => {
+  const V = require('../www/js/voice.js');
+  const said = [], doc = { hidden: false, visibilityState: 'visible', addEventListener() {} };
+  const S2 = { getVoices: () => [{ lang: 'en-IN', name: 'R', default: true }], addEventListener() {}, speak(u) { said.push(u.text); }, cancel() {} };
+  const win = { document: doc, speechSynthesis: S2, SpeechSynthesisUtterance: function (t) { this.text = t || ''; } };
+  V.reset({ win, on: () => true });
+  doc.hidden = true; doc.visibilityState = 'hidden';
+  assert.equal(V.show('ses', 'sprint1end', ['Run ended.', 'You solved 3. New best!'], { later: true }), 'stop'); assert.equal(said.length, 0);
+  doc.hidden = false; doc.visibilityState = 'visible';
+  assert.equal(V.show('ses', 'sprint1end', ['Run ended.', 'You solved 3. New best!'], { later: true }), 'read', 'back in front: read'); assert.equal(said.length, 1);
+  assert.equal(V.show('ses', 'sprint1end', ['Run ended.', 'You solved 3. New best!'], { later: true }), 'same', 'once');
+  // on its way to the background (the app's pause): not started, read on return
+  assert.equal(V.show('ses', 'sprint2end', ['Run ended.', 'You solved 1.'], { later: true, away: true }), 'stop'); assert.equal(said.length, 1);
+  assert.equal(V.show('ses', 'sprint2end', ['Run ended.', 'You solved 1.'], { later: true, away: false }), 'read'); assert.equal(said.length, 2);
+  // a line without the mark keeps RS-D10
+  doc.hidden = true; doc.visibilityState = 'hidden'; assert.equal(V.show('play', 'x', ['One']), 'stop');
+  doc.hidden = false; doc.visibilityState = 'visible'; assert.equal(V.show('play', 'x', ['One']), 'same');
 });

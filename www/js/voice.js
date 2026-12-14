@@ -198,10 +198,14 @@
     /* a redraw: nothing happens. Fix round 1: unless she is reading the line of another place (the player left a review or
        a lesson for the game): that one stops (RS-D10). Her own note ('say') is not a place on a screen. */
     if (cur[slot] === id) { if (talk && talk.slot !== slot && talk.slot !== 'say') stop(); return 'same'; }
-    cur[slot] = id;
     var was = done.indexOf(slot + '|' + id) > -1;
-    if (!was) { done.push(slot + '|' + id); if (done.length > 400) done.splice(0, done.length - 400); }
     var on = false; try { on = !!cfg.on(); } catch (e) {}
+    /* PS1 fix round 1 (PS-D30): a line marked o.later (the sprint's result card) that would be read now but for the app
+       being in the background (or on its way there, o.away) is not counted as shown: she stops, and reads it when the
+       player is back and it is shown again. Every other line keeps RS-D10: shown in the background, it is not read later. */
+    if (o.later && parts && on && eng && !o.quiet && (o.again || !was) && (hidden() || o.away) && lineText(parts)) { cur[slot] = null; stop(); return 'stop'; }
+    cur[slot] = id;
+    if (!was) { done.push(slot + '|' + id); if (done.length > 400) done.splice(0, done.length - 400); }
     var text = parts && on && eng && !o.quiet && !hidden() && (o.again || !was) ? lineText(parts) : '';
     if (!text) { stop(); return 'stop'; }
     utter(slot, id, text);

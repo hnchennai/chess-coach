@@ -1348,8 +1348,8 @@
     if (st.ls) return Flow.entryOf({ lesson: { unit: st.ls.unit.id, i: st.ls.i } });
     var s = st.ses; if (!s) return null;
     var o = s.opts || {}, k = s.kind;
-    var items = k === 'puzzles' ? s.items.filter(Boolean).map(function (p) { return p.id; }) : k === 'safety' ? s.items.map(function (it) { return [it.p.id, it.blunder ? 1 : 0]; }) : k === 'book' ? s.items.map(function (b) { return b.id; }) : [];
-    return Flow.entryOf({ over: sesEnded(), set: { kind: k, title: s.title, unit: s.unit, part: s.part, count: s.count, pass: s.pass, rated: s.rated, theme: o.theme, review: o.review, i: s.i, right: s.right, wrong: s.wrong, counted: s.cnt, ok: s.ok, items: items, daily: o.daily || null,
+    var items = k === 'puzzles' ? s.items.filter(Boolean).map(function (p) { return p.id; }) /* LM1: a blunder puzzle's id is its prof.mist id */ : k === 'safety' ? s.items.map(function (it) { return [it.p.id, it.blunder ? 1 : 0]; }) : k === 'book' ? s.items.map(function (b) { return b.id; }) : [];
+    return Flow.entryOf({ over: sesEnded(), set: { kind: k, title: s.title, unit: s.unit, part: s.part, count: s.count, pass: s.pass, rated: s.rated, theme: o.theme, review: o.review, i: s.i, right: s.right, wrong: s.wrong, counted: s.cnt, ok: s.ok, items: items, daily: o.daily || null, mist: !!o.mist,
       drill: st.dr ? { fen: st.dr.g.fen(), moves: st.dr.moves } : null } });
   }
   function waitOn(z) { return liveZone() === z ? liveEntry() : st.park[z]; }
@@ -1363,6 +1363,7 @@
         return { title: u.title, steps: u.lesson.length, practice: p ? (p.type === 'squares' || p.type === 'reach' || p.type === 'safety' ? p.type : 'puzzles') : null, apply: a && (a.type === 'drill' || a.type === 'book') ? a.type : null };
       },
       puzzle: function (id) { return !!own(PZ_BY, id); },
+      mistake: function (id) { return !!mistOf(id); }, /* LM1: one of the player's own blunder puzzles, still kept */
       quiz: function (id) { var p = own(PZ_BY, id); return !!(p && p.pre && p.last && p.preBest); },
       book: function (id) { return COURSE.BOOK.some(function (b) { return b.id === id; }); },
       fen: function (f) { var g = new Chess(); return !!g.load(f) && !g.game_over(); },
@@ -1385,13 +1386,14 @@
     clearSession(); st.rv = null; st.af = false; st.sel = null; resetHints();
     if (e.k === 'lesson') { st.mode = 'lesson'; st.ls = { unit: UNIT[e.unit], i: e.i, g: null, side: 'w' }; openAct(); switchTab('path'); showLessonStep(); return; }
     if (e.kind === 'drill') { openDrill(e.unit, UNIT[e.unit].apply, z === 'train' ? 'train' : null, e.drill); return; }
-    var items = e.kind === 'puzzles' ? e.items.map(function (id) { return PZ_BY[id]; }) : e.kind === 'safety' ? e.items.map(function (x) { return { p: PZ_BY[x[0]], blunder: !!x[1] }; })
+    var items = e.kind === 'puzzles' ? e.items.map(function (id) { return e.mist ? mistPuzzle(mistOf(id)) : PZ_BY[id]; }) : e.kind === 'safety' ? e.items.map(function (x) { return { p: PZ_BY[x[0]], blunder: !!x[1] }; })
       : e.kind === 'book' ? e.items.map(function (id) { return COURSE.BOOK.filter(function (b) { return b.id === id; })[0]; }) : [];
     var opts = { title: e.title, count: e.count, unit: e.unit, part: e.part, rated: e.rated };
     if (e.pass != null) opts.pass = e.pass;
     if (e.rated) opts.pick = ratedPick(); else if (items.length) opts.items = items;
     if (e.theme) opts.theme = e.theme;
     if (e.review) opts.review = true;
+    if (e.mist) opts.mist = true; /* LM1 */
     if (e.daily) opts.daily = e.daily; /* D1: still the daily puzzle of the day it was dealt, after a Resume or a restart */
     st.ses = { kind: e.kind, title: e.title, count: e.count, pass: opts.pass, unit: e.unit || null, part: e.part || null, rated: !!e.rated, i: e.i, right: e.right, wrong: e.wrong, items: items, opts: opts, msg: null, ok: e.counted ? e.ok : null };
     openAct(); switchTab(ZTAB[z]);
@@ -1763,8 +1765,8 @@
             seenEnd(); /* G-D36: the player sees the game's end card: its result card goes */
             endFull = key; /* known before the slot is asked for: an end card that is up means the board is no longer in use */
             var n = gl ? unitNext(gl.unit, gl.status === 'done') : { np: null, kind: null, nx: null };
-            var c = Flow.afterGame({ goal: gl ? gl.status : null, nextPart: n.kind, next: n.nx });
-            html += ecButtons(c, { review: 'data-act="review"', newgame: 'data-act="again"', home: 'data-act="home"', part: n.np ? partAttr(gl.unit, n.np) : '', nextlesson: n.nx ? partAttr(n.nx.unit.id, n.nx.part) : '', tryagain: gl ? 'data-apply="' + gl.unit + '"' : '' }) +
+            var c = Flow.afterGame({ goal: gl ? gl.status : null, nextPart: n.kind, next: n.nx, mist: gameMist().length }); /* LM1 (LM-D8) */
+            html += ecButtons(c, { mistakes: 'data-act="mistakes"', review: 'data-act="review"', newgame: 'data-act="again"', home: 'data-act="home"', part: n.np ? partAttr(gl.unit, n.np) : '', nextlesson: n.nx ? partAttr(n.nx.unit.id, n.nx.part) : '', tryagain: gl ? 'data-apply="' + gl.unit + '"' : '' }) +
               slotHost('game', key);
           }
         }
@@ -1850,7 +1852,7 @@
     var af = U && passed && !np && !nx ? beginnerAfter() : null;
     /* F-D26: "10 more puzzles" is for a mixed set at the player's level only; a themed set ends with Go again */
     var c = Flow.afterStep({ unit: !!U, from: from, passed: passed, nextPart: n.kind,
-      next: nx, after: af, set: o.review ? 'review' : s && s.kind === 'puzzles' && !o.theme ? 'puzzles' : 'other' });
+      next: nx, after: af, set: o.review || o.mist ? 'review' /* LM1: a "Your mistakes" set ends as Review missed does */ : s && s.kind === 'puzzles' && !o.theme ? 'puzzles' : 'other' });
     return ecButtons(c, { home: 'data-act="home"', again: from === 'learn' ? 'data-part="learn" data-u="' + u + '"' : 'data-again="1"', part: U && np ? partAttr(u, np) : '',
       nextlesson: nx ? partAttr(nx.unit.id, nx.part) : '', after: af ? af.attr : '', more: 'data-act="more"' });
   }
@@ -1975,6 +1977,7 @@
     st.goal = opts.goal || null;
     G.reset(); st.ann = {}; st.notes = {}; st.tags = {}; st.sel = null; resetHints(); st.evalW = 20; st.flipped = false; st.over = false; st.recorded = false; st.opp = null; st.think = null;
     st.unseen = false; st.fbPre = null; /* G-D36: a new game ends the old game's result card */
+    st.mist = []; /* LM1: the old game's end card button goes with it */
     st.fb = st.user === 'w'
       ? { cls: 'info', sym: '♙', title: 'Your move', mv: 'You play White', noSan: true, start: true, text: 'Grab the center. ' + mvcSan(START_FEN, 'e4') + ' or ' + mvcSan(START_FEN, 'd4') + ' are the classic first moves. Tap a piece to see where it can go.', tip: '<b>First 10 moves:</b> center pawns, knights and bishops out, then castle.' }
       : { cls: 'info', sym: '♙', title: 'Engine to move', mv: 'You play Black', noSan: true, start: true }; /* start: the game's opening line, before any move is talked about (FS1 fix 2b) */
@@ -2050,12 +2053,52 @@
     var s = summarize(st.ann, st.tags, st.user, G.history());
     prof.games.unshift({ id: 'g' + Date.now(), d: Date.now(), r: r.r, user: st.user, level: st.level, acc: s.acc, counts: s.counts, tags: s.tags, sans: G.history(), ann: st.ann });
     prof.games = prof.games.slice(0, 30); dayRec().games++;
+    /* LM1 (LM-D1 to D5): each blunder of the player's in this finished game becomes a puzzle of their own; st.mist: this game's */
+    var mk = Mistakes.add(prof.mist, gameBlunders(), Date.now()); prof.mist = mk.list; st.mist = mk.ids;
     if (r.r === 'W' && booted) { rateHappy = true; cheer(); } /* D2 (DP-D4): a won game is a happy moment, asked after its end card. U3: and a cheer */
     st.think = null; saveProfile();
     /* F-D19: the saved game must say it is recorded, or the next app start records it again (the player's own last move
        was saved before this ran; an app start never saved it). The game's time stamp stays, so a merge still sees its real age. */
     var snap = snapshot(); lsSet(STORE, snap); push('game', snap);
   }
+  /* LM1 (LM-D2, D3): the player's moves of the game on the board that Rani graded a blunder, in the order played: the position
+     before each, the best move found when it was graded (the note's, kept with the game on every move), and the move played.
+     A move taken back is no longer in st.ann or st.notes (takeBack), so it gives none (LM-D4). */
+  function gameBlunders() {
+    var sans = G.history(), out = [];
+    Object.keys(st.ann).map(Number).sort(function (a, b) { return a - b; }).forEach(function (k) {
+      var n = st.notes[k]; if (st.ann[k] !== 'blund' || !n || n.side !== 'u' || !n.best || !(k < sans.length)) return;
+      var g = gameAt(sans, k), pr = /=([QRBN])/.exec(n.best.san || '');
+      var m = g.turn() === st.user ? findMove(g, n.best.from + n.best.to + (pr ? pr[1].toLowerCase() : '')) : null;
+      if (m && m.san !== sans[k]) out.push({ fen: g.fen(), best: keyOf(m), was: sans[k] });
+    });
+    return out;
+  }
+  /* LM-D8: this game's blunder puzzles that are due now, in the order played (the end card's button, and its set). */
+  function gameMist() {
+    var ids = st.mist || []; if (!ids.length) return [];
+    return Mistakes.due(prof.mist, Date.now()).filter(function (e) { return ids.indexOf(e.id) > -1; });
+  }
+  /* One of the player's own blunder puzzles, in a bank puzzle's shape: one move, no rating, no theme (LM-D3). */
+  function mistPuzzle(e) { return { id: e.id, fen: e.fen, sol: [e.best], themes: [], rating: 0, mist: true, was: e.was }; }
+  function mistOf(id) { var l = prof.mist || []; for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i]; return null; }
+  /* LM-D10, D11: one counted try. Practice only: the puzzle rating and its count never move, and nothing goes into prof.puz.
+     The try is in the day's puzzle count. Returns what the rhythm made of it ('again' | 'learned' | 'missed' | null). */
+  function recordMistake(p, ok) {
+    var r = Mistakes.record(prof.mist, p.id, ok, Date.now()); prof.mist = r.list;
+    var d = dayRec(); d.puz++; if (ok) d.solved++;
+    saveProfile();
+    return r.state;
+  }
+  /* The words after a solve (the spec's table). P.ms: what this try counted as; a puzzle that comes back finished reads the
+     list. A solve that did not count ("Try again" after a miss, LM-D11) says so with the miss's own line. */
+  function mistSolved(P, alt) {
+    var e = mistOf(P.p.id), ms = P.ms !== undefined ? P.ms : e && e.done ? 'learned' : e && e.ok ? 'again' : null;
+    var m = { title: alt ? 'Solved (another way!)' : 'Solved!', text: ms === 'learned' ? 'That is the move. You have learned this one.' : ms === 'again' ? 'That is the move. I will ask you once more in 3 days.' : 'That is the move.' };
+    if (!ms && st.ses && st.ses.ok === false) m.tip = 'This one comes back tomorrow.';
+    return m;
+  }
+  function mistMissed(wm) { return { title: 'Not quite', text: wm ? 'The best move was ' + mvc(wm) + '.' : '', tip: 'This one comes back tomorrow.' }; }
   var WEAK = {
     hung: { title: 'Stop leaving pieces loose', short: 'leaving pieces undefended. Before you move, check what their pieces can take.', text: 'Most of your lost material came from pieces left where the engine could take them. Before every move ask: what does their last move attack, and is the square I’m moving to safe?', unit: 'blunder', themes: ['hanging', 'fork'] },
     missedWin: { title: 'Grab what’s free', short: 'missing free captures. Scan every capture first.', text: 'You’re missing chances to win material. Start every move by listing all your captures. Free pieces win games.', unit: 'values', themes: ['hanging', 'fork'] },
@@ -2234,7 +2277,9 @@
     var g = new Chess(p.pre && p.last ? p.pre : p.fen), side = new Chess(p.fen).turn();
     st.pz = { p: p, g: g, side: side, step: 0, done: false, wait: !!(p.pre && p.last), counted: !!st.ses.cnt };
     var goal = p.themes.indexOf('mateIn1') > -1 ? 'Find the checkmate.' : p.themes.indexOf('mateIn2') > -1 ? 'Find mate in 2.' : p.themes.indexOf('mateIn3') > -1 ? 'Find the forced mate.' : 'Find the best move.';
-    st.ses.msg = { title: (side === 'w' ? 'White' : 'Black') + ' to move', text: goal + (p.sol.length > 1 ? ' It takes ' + Math.ceil(p.sol.length / 2) + ' moves.' : '') + (st.pz.wait ? ' Watch their move first.' : '') };
+    /* LM1 (LM-D3, the spec's table): one of the player's own blunders opens with its own words and the move they played */
+    if (p.mist) st.ses.msg = { title: (side === 'w' ? 'White' : 'Black') + ' to move', text: 'You blundered here in your game. Find a better move.', mv: 'You played ' + p.was };
+    else st.ses.msg = { title: (side === 'w' ? 'White' : 'Black') + ' to move', text: goal + (p.sol.length > 1 ? ' It takes ' + Math.ceil(p.sol.length / 2) + ' moves.' : '') + (st.pz.wait ? ' Watch their move first.' : '') };
     render();
     if (st.pz.wait) {
       var pz = st.pz;
@@ -2248,7 +2293,7 @@
     var want = P.p.sol[P.step], isLast = P.step >= P.p.sol.length - 1;
     var exact = uciEq(keyOf(mv), want) || (P.p.alt && P.step === 0 && P.p.alt.some(function (a) { return uciEq(a, keyOf(mv)); }));
     var mateOk = g.in_checkmate();
-    if (mateOk) return puzzleAdvance(true);
+    if (mateOk) return puzzleAdvance(true, !!P.p.mist && !exact); /* LM1 (scenario 10): in a blunder puzzle another move that mates is solved another way */
     if (exact) return puzzleAdvance(isLast);
     st.busy = true; render();
     Brain.analyse(fenB, { depth: 12, multipv: 1, fbDepth: 3 }).then(function (r0) {
@@ -2266,8 +2311,8 @@
     var P = st.pz, s = st.ses;
     if (solved) {
       P.done = true;
-      if (!P.counted) { P.counted = true; s.cnt = true; s.ok = true; s.right++; if (isDaily(s)) dailyResult(s, P.p.id, true); recordPuzzle(P.p, true); }
-      s.msg = said({ title: alt ? 'Solved (another way!)' : 'Solved!', text: puzzleLesson(P.p) }); /* RS1: puzzle feedback is read */
+      if (!P.counted) { P.counted = true; s.cnt = true; s.ok = true; s.right++; if (isDaily(s)) dailyResult(s, P.p.id, true); P.ms = recordPuzzle(P.p, true); }
+      s.msg = said(P.p.mist ? mistSolved(P, alt) : { title: alt ? 'Solved (another way!)' : 'Solved!', text: puzzleLesson(P.p) }); /* RS1: puzzle feedback is read */
       s.canNext = true; render(); cheer(); return; /* U3: a solved puzzle (sets, the daily puzzle) */
     }
     P.step++;
@@ -2292,7 +2337,7 @@
       P.g.undo(); var wm = findMove(P.g, want);
       st.arrows = wm ? [{ from: wm.from, to: wm.to, color: 'var(--c-best)' }] : [];
       P.done = true; P.wait = false;
-      s.msg = said({ title: 'Not quite', mv: 'You played ' + mv.san, text: (wm ? 'The winning move was ' + mvc(wm) + '. ' : '') + puzzleLesson(P.p), tip: 'This puzzle comes back in your review list tomorrow.' });
+      s.msg = said(P.p.mist ? mistMissed(wm) : { title: 'Not quite', mv: 'You played ' + mv.san, text: (wm ? 'The winning move was ' + mvc(wm) + '. ' : '') + puzzleLesson(P.p), tip: 'This puzzle comes back in your review list tomorrow.' });
       s.canNext = true; s.canRetry = !isDaily(s); render(); /* D1: one try a day */
     }, 600);
   }
@@ -2304,11 +2349,11 @@
     if (ok) {
       if (p.sol.indexOf('*') === -1) p.sol.forEach(function (u) { var m = findMove(g, u); if (m) g.move(m); });
       st.pz.step = p.sol.length; st.arrows = [];
-      s.msg = { title: 'Solved!', text: puzzleLesson(p) };
+      s.msg = p.mist ? mistSolved(st.pz, false) : { title: 'Solved!', text: puzzleLesson(p) };
     } else {
       var wm = findMove(g, p.sol[0]);
       st.arrows = wm ? [{ from: wm.from, to: wm.to, color: 'var(--c-best)' }] : [];
-      s.msg = { title: 'Not quite', text: (wm ? 'The winning move was ' + mvc(wm) + '. ' : '') + puzzleLesson(p), tip: 'This puzzle comes back in your review list tomorrow.' };
+      s.msg = p.mist ? mistMissed(wm) : { title: 'Not quite', text: (wm ? 'The winning move was ' + mvc(wm) + '. ' : '') + puzzleLesson(p), tip: 'This puzzle comes back in your review list tomorrow.' };
       s.canRetry = !isDaily(s);
     }
     s.canNext = true; render();
@@ -2328,6 +2373,7 @@
     return 'The forcing move wins material.' + line;
   }
   function recordPuzzle(p, ok) {
+    if (p.mist) return recordMistake(p, ok); /* LM1 (LM-D10): one of the player's own blunders: no rating, no review list */
     var r = prof.puz[p.id] || { n: 0, ok: 0, box: 0, due: 0 };
     r.n++; if (ok) { r.ok++; r.box = Math.min(5, (r.box || 0) + 1); } else r.box = 0;
     r.due = Date.now() + [1, 2, 4, 7, 14, 30][r.box] * DAY;
@@ -3378,6 +3424,7 @@
     $('bookList').innerHTML = COURSE.BOOK.map(function (b) { return '<button class="puz" type="button" data-book="' + b.id + '">' + esc(b.name) + '</button>'; }).join('');
     $('drillList').innerHTML = UNITS.filter(function (u) { return u.apply && u.apply.type === 'drill'; }).map(function (u) { return '<button class="puz' + ((prof.course[u.id] || {}).apply ? ' done' : '') + '" type="button" data-drill="' + u.id + '">' + esc(u.title) + '</button>'; }).join('');
     var due = dueList().length, rb = $('reviewDueBtn'); rb.textContent = 'Review missed (' + due + ')'; rb.disabled = !due;
+    var mine = Mistakes.due(prof.mist, Date.now()).length, mb = $('mistakesBtn'); mb.textContent = 'Your mistakes (' + mine + ')'; mb.disabled = !mine; /* LM1 (LM-D7): how many are due now */
     var pl = plain(); /* S2a: a Beginner's puzzle card has no rating words */
     $('ratedHead').textContent = pl ? 'Puzzles at your level' : 'Rated puzzles';
     $('ratedLede').textContent = pl ? 'Puzzles picked for you. Solve them to get stronger.' : 'Puzzles picked at your level. Your puzzle rating goes up when you solve and down when you miss.';
@@ -3386,6 +3433,8 @@
   function trainStart(kind) {
     if (kind === 'rated') return startSession('puzzles', { title: plain() ? 'Puzzles at your level' : 'Rated puzzles', count: 10, rated: true, pick: ratedPick() });
     if (kind === 'review') { var d = shuffle(dueList()).slice(0, 10); if (!d.length) return; return startSession('puzzles', { title: 'Review missed puzzles', count: d.length, items: d, review: true }); }
+    /* LM1 (LM-D7, D8): Train's set is up to 10 due ones; the end card's ('mine') is that game's own */
+    if (kind === 'mistakes' || kind === 'mine') { var ms = kind === 'mine' ? gameMist() : Mistakes.set(prof.mist, Date.now()); if (!ms.length) return; return startSession('puzzles', { title: 'Your mistakes', count: ms.length, items: ms.map(mistPuzzle), mist: true }); }
     if (kind === 'safety') { var it = safetyItems(10, prof.rating > 1300); return startSession('safety', { title: 'Safe or blunder?', count: it.length, items: it }); }
   }
   function themeStart(t) { var items = pickPuzzles([t], 0, 3000, 10); startSession('puzzles', { title: 'Theme: ' + (THEMES[t] || t), count: items.length, items: items, theme: t }); }
@@ -3445,7 +3494,11 @@
   /* ---------- persistence ---------- */
   /* Sync safety: no push until this session's first pull has finished (merged, or cloud confirmed empty). */
   var cloud = { game: null, prof: null, gt: null, pt: null, ready: false, busy: null, tries: 0, retry: null }, KSEEN = 'suresh-chess-coach.cloudSeen', RETRY = [2000, 5000, 15000, 60000];
-  function snapshot() { return { sans: G.history(), user: st.user, level: st.level, ann: st.ann, notes: st.notes, tags: st.tags, fb: st.fb, opp: st.opp, evalW: st.evalW, flipped: st.gf, recorded: st.recorded, goal: st.goal, unseen: st.unseen, t: st.t || 0 }; }
+  function snapshot() {
+    var s = { sans: G.history(), user: st.user, level: st.level, ann: st.ann, notes: st.notes, tags: st.tags, fb: st.fb, opp: st.opp, evalW: st.evalW, flipped: st.gf, recorded: st.recorded, goal: st.goal, unseen: st.unseen, t: st.t || 0 };
+    if (st.mist && st.mist.length) s.mist = st.mist; /* LM1 (LM-D8): the finished game's own blunder puzzles, for its end card after a restart; other games keep their saved shape */
+    return s;
+  }
   function save() { st.t = Date.now(); var s = snapshot(); lsSet(STORE, s); push('game', s); }
   function saveProfile() {
     prof.t = Date.now();
@@ -3468,6 +3521,7 @@
     G.reset(); saved.sans.forEach(function (m) { G.move(m); });
     st.user = saved.user || 'w'; st.level = saved.level || 2; st.ann = saved.ann || {}; st.notes = saved.notes || {}; st.tags = saved.tags || {};
     st.fb = saved.fb || null; st.opp = saved.opp || null; st.evalW = saved.evalW || 0; st.gf = !!saved.flipped; st.recorded = !!saved.recorded; st.unseen = !!saved.unseen && G.game_over(); st.fbPre = null; st.t = saved.t || 0; st.goal = saved.goal || null;
+    st.mist = Array.isArray(saved.mist) ? saved.mist.filter(function (x) { return typeof x === 'string'; }) : []; /* LM1 */
     st.sel = null; resetHints();
     $('levelSel').value = String(st.level);
     var last = G.history({ verbose: true }).slice(-1)[0];
@@ -3737,6 +3791,7 @@
     if (d.act === 'home') { exitMode('home'); if (!document.activeElement || document.activeElement === document.body) focusTab(); return; }
     if (d.act === 'epart') { goPart(d.u, d.k); return; }
     if (d.act === 'more') { trainStart('rated'); return; }
+    if (d.act === 'mistakes') { trainStart('mine'); return; } /* LM1 (LM-D8): the end card's "Practice your blunder" */
     if (d.act === 'daily') { dailyStart(); return; }
     if (d.act === 'rmyes' || d.act === 'rmno') { answerRemind(d.act === 'rmyes'); return; } /* D2: Rani's reminder offer */
     if (d.act === 'remind') { toggleRemind(); return; } /* D2: the Settings switch */

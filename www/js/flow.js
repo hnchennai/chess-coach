@@ -34,8 +34,15 @@
   }
   /* After a game (the card under the board). c.goal: null (a normal game) | 'done' | 'failed' (a lesson game's task).
      c.nextPart: another part of the same lesson is still undone (F-D23). c.next: { title } = the next lesson, or null. */
+  /* LM1 (LM-D8): c.mist: how many of this game's blunder puzzles are due. One or more: one more small button, the first. */
+  function mistakesLabel(n) { return n === 1 ? 'Practice your blunder' : 'Practice your ' + n + ' blunders'; }
   function afterGame(c) {
     c = c || {};
+    var card = gameCard(c);
+    if (c.mist > 0) card.small = [b(mistakesLabel(c.mist), 'mistakes')].concat(card.small);
+    return card;
+  }
+  function gameCard(c) {
     if (c.goal === 'failed') return { line: null, main: b(COPY.tryAgain, 'tryagain'), small: [REVIEW, HOME] };
     if (c.goal === 'done' && c.nextPart) { var p = partStep(c.nextPart); return { line: p.line, main: p.main, small: [REVIEW, HOME] }; }
     if (c.goal === 'done' && c.next) return { line: COPY.nextIs + c.next.title, main: b(COPY.nextLesson, 'nextlesson'), small: [REVIEW, HOME] };
@@ -227,6 +234,7 @@
     var e = { k: 'set', kind: s.kind, title: s.title, unit: s.unit || null, part: s.part || null, count: s.count, pass: s.pass == null ? null : s.pass, rated: !!s.rated,
       theme: s.theme || null, review: !!s.review, i: s.i, right: s.right, wrong: s.wrong, counted: !!s.counted, items: (s.items || []).slice() };
     if (s.kind === 'drill' && s.drill) e.drill = { fen: s.drill.fen, moves: s.drill.moves };
+    if (s.mist) e.mist = true; /* LM1: a "Your mistakes" set: its items are the player's own blunder puzzles (prof.mist ids) */
     if (s.daily) e.daily = s.daily; /* D1: the daily puzzle (a 1-puzzle set): the day it was dealt; other sets keep their saved shape */
     /* round 2: the counted item's own outcome (true: solved or right, false: missed), so it comes back as it ended */
     if (e.counted) e.ok = s.ok === true ? true : s.ok === false ? false : null;
@@ -258,6 +266,9 @@
     /* D1: the daily puzzle: one puzzle, on Train, never rated (it picks nothing), themed, a review or a lesson part */
     if (e.daily != null && !(typeof e.daily === 'string' && /^\d{4}-\d{1,2}-\d{1,2}$/.test(e.daily))) return false;
     if (e.daily && (kind !== 'puzzles' || e.count !== 1 || e.unit != null || e.rated || e.theme || e.review)) return false;
+    /* LM1: a "Your mistakes" set: puzzles on Train, never rated, themed, a review, the daily puzzle or a lesson part */
+    if (e.mist != null && e.mist !== true) return false;
+    if (e.mist && (kind !== 'puzzles' || e.unit != null || e.rated || e.theme || e.review || e.daily || typeof f.mistake !== 'function')) return false;
     if (u) {
       /* a part of a lesson: the lesson must still have that part, of that kind. It waits on Learn; only a drill started
          from Train's list waits on Train */
@@ -268,7 +279,7 @@
     n = it.length;
     if (kind === 'puzzles') {
       if (n < e.i + 1 || n > e.count || (!e.rated && n !== e.count)) return false;
-      for (j = 0; j < n; j++) if (typeof it[j] !== 'string' || !f.puzzle(it[j])) return false;
+      for (j = 0; j < n; j++) if (typeof it[j] !== 'string' || !(e.mist ? f.mistake(it[j]) : f.puzzle(it[j]))) return false;
       return true;
     }
     if (kind === 'safety') {
@@ -358,5 +369,5 @@
 
   return { RESUME_KEY: RESUME_KEY, backStep: backStep, onOpen: onOpen, entryOf: entryOf, entryOk: entryOk, writeResume: writeResume, readResume: readResume, resumeCard: resumeCard, waitingPart: waitingPart, endsUnseen: endsUnseen, endedCard: endedCard, endedLine: endedLine, lessonLine: lessonLine, setLine: setLine,
     rowNext: rowNext, revealBy: revealBy, cueRoom: cueRoom, firstLook: firstLook, drillZone: drillZone, resumesLesson: resumesLesson, bannerRoom: bannerRoom, actOpen: actOpen, tabsHidden: tabsHidden, keepsScreen: keepsScreen, inUse: inUse, slotOk: slotOk, resumeLine: resumeLine, resumeTitle: resumeTitle, startTab: startTab, closeTab: closeTab,
-    afterGame: afterGame, goalCard: goalCard, afterReview: afterReview, afterStep: afterStep, cont: cont, asks: asks, COPY: COPY };
+    afterGame: afterGame, mistakesLabel: mistakesLabel, goalCard: goalCard, afterReview: afterReview, afterStep: afterStep, cont: cont, asks: asks, COPY: COPY };
 });

@@ -1,0 +1,90 @@
+/* ---------- LM1: Learn from your mistakes (docs/specs/learn-from-mistakes.product.md). The player's own blunders as one-move
+   puzzles: the list kept in the profile (prof.mist), its rhythm (LM-D11), its cap (LM-D6) and its merge (LM-D13).
+   Pure: no DOM, no network, no chess rules (the app checks that a position and its answer can be played before it adds one).
+   One entry: { id, fen, best, was, t, n, ok, due, done }
+     id: the position ('my:' + the FEN without its move counters), so the same position is never kept twice (LM-D5)
+     fen: the position before the blunder; best: the answer, the best move found at grading (uci); was: the move played (SAN)
+     t: when it was made, or made again by a repeat; n: tries counted; ok: solves in a row that counted (0 or 1)
+     due: from when it is asked; done: solved on two days (it has left the list, and is kept so a merge never brings it back) ---------- */
+(function (root, factory) {
+  var M = factory();
+  if (typeof module === 'object' && module.exports) module.exports = M; else root.Mistakes = M;
+})(typeof window !== 'undefined' ? window : this, function () {
+  'use strict';
+  var MAX = 30, SET = 10, AGAIN_DAYS = 3;
+  var FEN = /^[1-8pnbrqkPNBRQK\/]{15,80} [wb] (?:-|[KQkq]{1,4}) (?:-|[a-h][36]) \d{1,3} \d{1,4}$/, UCI = /^[a-h][1-8][a-h][1-8][qrbn]?$/, SAN = /^[A-Za-z0-9+#=\-]{2,10}$/;
+
+  function isObj(x) { return !!x && typeof x === 'object' && !Array.isArray(x); }
+  function num(x) { x = +x; return isFinite(x) && x > 0 ? x : 0; }
+  function key(fen) { return 'my:' + String(fen).split(' ').slice(0, 4).join(' '); }
+  /* The start of this phone's day, days on: "tomorrow" and "in 3 days" hold from the morning (LM-D11). */
+  function dayStart(now, days) { var d = new Date(now); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + days).getTime(); }
+  function entry(x) {
+    if (!isObj(x) || typeof x.fen !== 'string' || !FEN.test(x.fen) || x.id !== key(x.fen) || typeof x.best !== 'string' || !UCI.test(x.best) || typeof x.was !== 'string' || !SAN.test(x.was)) return null;
+    return { id: x.id, fen: x.fen, best: x.best, was: x.was, t: num(x.t), n: Math.floor(num(x.n)), ok: +x.ok === 1 && x.done !== true ? 1 : 0, due: num(x.due), done: x.done === true };
+  }
+  /* LM-D6: at most 30 that are still asked, the oldest goes first. The finished ones are kept apart (the newest 30), only so
+     that a merge knows them. Oldest first. */
+  function cap(list) {
+    var by = function (a, b) { return a.t - b.t; }, keep = function (done) { return list.filter(function (e) { return e.done === done; }).sort(by).slice(-MAX); };
+    return keep(true).concat(keep(false)).sort(by);
+  }
+  /* Any saved value -> a clean list. A profile from before the update, or a broken value, reads as none (criterion 10). */
+  function norm(x) {
+    if (!Array.isArray(x)) return [];
+    var seen = {}, out = [];
+    x.forEach(function (r) { var e = entry(r); if (e && !seen[e.id]) { seen[e.id] = 1; out.push(e); } });
+    return cap(out);
+  }
+  function live(list) { return norm(list).filter(function (e) { return !e.done; }); }
+  /* LM-D7: the ones due now, the ones waiting longest first. */
+  function due(list, now) { return live(list).filter(function (e) { return e.due <= now; }).sort(function (a, b) { return a.due - b.due || a.t - b.t; }); }
+  function set(list, now) { return due(list, now).slice(0, SET); }
+  function find(list, id) { for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i]; return null; }
+
+  /* A finished game's blunders (LM-D4). items: [{ fen, best, was }], in the order they were played. A new position is a new
+     entry, due now (LM-D11). A position already kept is put back to "due now, not yet solved" (LM-D5). A finished one stays
+     finished. Returns { list, ids }: ids are this game's, for its end card (LM-D8). */
+  function add(list, items, now) {
+    var out = norm(list), ids = [];
+    (items || []).forEach(function (it, i) {
+      if (!isObj(it) || typeof it.fen !== 'string') return;
+      var e = entry({ id: key(it.fen), fen: it.fen, best: it.best, was: it.was, t: now + i, n: 0, ok: 0, due: now, done: false }); if (!e) return;
+      var old = find(out, e.id);
+      if (old && old.done) return;
+      if (old) { old.fen = e.fen; old.best = e.best; old.was = e.was; old.t = e.t; old.ok = 0; old.due = now; }
+      else out.push(e);
+      if (ids.indexOf(e.id) === -1) ids.push(e.id);
+    });
+    out = cap(out);
+    return { list: out, ids: ids.filter(function (id) { return !!find(out, id); }) };
+  }
+
+  /* One counted try (LM-D11). Returns { list, state }: 'missed' (due tomorrow, the solves start again), 'again' (solved the
+     first time: due in 3 days), 'learned' (solved the second time: done), or null when nothing changed (it is not kept, it
+     is finished, or a solve of one that is not due yet: practice). */
+  function record(list, id, ok, now) {
+    var out = norm(list), e = find(out, id);
+    if (!e || e.done || (ok && e.due > now)) return { list: out, state: null };
+    e.n++;
+    if (!ok) { e.ok = 0; e.due = dayStart(now, 1); return { list: out, state: 'missed' }; }
+    if (e.ok >= 1) { e.ok = 0; e.done = true; return { list: out, state: 'learned' }; }
+    e.ok = 1; e.due = dayStart(now, AGAIN_DAYS);
+    return { list: out, state: 'again' };
+  }
+
+  /* Two copies (device a, cloud b), LM-D13: per puzzle the copy with more tries wins (a tie: the device's); one that is
+     finished on either side stays finished. */
+  function merge(a, b) {
+    var out = norm(a);
+    norm(b).forEach(function (y) {
+      var x = find(out, y.id);
+      if (!x) { out.push(y); return; }
+      var take = x.done !== y.done ? y.done : y.n > x.n;
+      if (take) out[out.indexOf(x)] = y;
+    });
+    return cap(out);
+  }
+
+  return { MAX: MAX, SET: SET, key: key, norm: norm, live: live, due: due, set: set, add: add, record: record, merge: merge };
+});

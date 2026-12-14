@@ -190,6 +190,13 @@
             <button class="btn" type="button" data-train="safety">Safe or blunder?</button>
           </div>
         </div>
+        <!-- PS1 (PS-D9, PS-D12): Puzzle sprint, for every player. app.js sprintCard fills the words (sprint.js) and "Best: N" after a first run -->
+        <div class="card" id="sprintCard">
+          <p class="eyebrow" id="sprintHead">Puzzle sprint</p>
+          <p class="lede" id="sprintText">Solve as many as you can in 3 minutes. Three misses end the run.</p>
+          <p class="sp-best" id="sprintBest" hidden></p>
+          <div class="trainbtns"><button class="btn" type="button" data-act="sprint" id="sprintBtn">Start sprint</button></div>
+        </div>
         <div class="card">
           <p class="eyebrow">Train one theme</p>
           <div class="puzrow" id="themeList"></div>

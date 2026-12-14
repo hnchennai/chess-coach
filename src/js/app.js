@@ -456,6 +456,7 @@
 
   function render() {
     scrHold = false; fixScreen();
+    sprintGuard(); /* PS1 (PS-D8): a run that is no longer on screen is over before anything is drawn */
     if (st.mode === 'friend') frBoardSync(); /* FC4: the friend board follows the friend store */
     fsRule(); /* FS1: full screen is decided before anything is drawn, so an end card is laid out, brought into view and read outside it */
     /* FS1 (FS-D10), U2 (U2-D1): the set's Next and Try again show in the row under the board in full screen and on phones (the
@@ -509,7 +510,7 @@
     $('oppSwatch').style.background = u === 'w' ? '#1E1915' : '#FBF8F1';
     $('thinking').hidden = !st.busy;
     rvDraw(); /* FS2: Reset view follows the board; with it the level tag's room for "thinking" (FS1) and for the icon */
-    var hint = $('hintBtn'), canHint = st.mode === 'play' || st.mode === 'puzzle' || st.mode === 'drill' || st.mode === 'book';
+    var hint = $('hintBtn'), canHint = (st.mode === 'play' || st.mode === 'puzzle' || st.mode === 'drill' || st.mode === 'book') && !sprintOn(); /* PS-D15: a run has no Hint (and so no button row) */
     hint.hidden = !canHint; hint.disabled = !interactive(); renderHint();
     hint.textContent = st.hintLvl >= 3 ? 'Hint shown' : 'Hint ' + (st.hintLvl + 1) + ' of 3';
     $('undoBtn').hidden = st.mode !== 'play';
@@ -577,6 +578,7 @@
       var L = st.ls, step = L.unit.lesson[L.i];
       return { slot: 'ls', id: lsSeq + '|' + L.unit.id + '|' + L.i, parts: [L.unit.title, step ? step.text : ''], card: document.querySelector('#unitView .lessoncard'), again: true };
     }
+    if (sprintOn()) return sprintVoice(); /* PS1 (PS-D11): silent while the clock runs; she reads the result card */
     if (st.ses && st.mode !== 'friend') {
       m = st.ses.finished ? null : st.ses.msg;
       return { slot: 'ses', id: st.ses.finished ? 'end' : m ? vid(m) : 'none', parts: m && vSay.has(m) ? [(pl && m.titlePlain) || m.title, m.text, m.tip] : null, card: $('sessionCard') };
@@ -886,7 +888,7 @@
   function zoneLabel() {
     var s = st.ses;
     if (st.mode === 'lesson' && st.ls) return 'Lesson: ' + st.ls.unit.title;
-    if (s) return s.title + (s.finished ? ' (finished)' : s.kind === 'drill' ? '' : ', ' + Math.min(s.i + 1, s.count) + ' of ' + s.count);
+    if (s) return s.title + (s.finished ? ' (finished)' : s.kind === 'drill' || s.kind === 'sprint' ? '' : ', ' + Math.min(s.i + 1, s.count) + ' of ' + s.count);
     if (st.mode === 'review') return 'Reviewing a game';
     if (st.mode === 'friend') return Friends.COPY.board; /* FC4 */
     return 'Your game';
@@ -929,7 +931,8 @@
       var rv = st.rv, c = rv.counts;
       tag = 'Review'; text = (rv.past ? 'Past game' : 'This game') + (rv.acc != null && !plain() ? ' · Accuracy ' + rv.acc + '%' : '') + (c ? ' · ' + c.blund + ' blunder' + (c.blund === 1 ? '' : 's') : '');
       $('navPos').textContent = rv.ply === 0 ? 'Start' : 'Move ' + Math.ceil(rv.ply / 2) + ' (' + rv.ply + '/' + rv.sans.length + ')';
-    } else if (st.mode === 'puzzle') { tag = 'Puzzle'; text = (st.pz.side === 'w' ? 'White' : 'Black') + ' to move' + (st.pz.p.rating && !plain() ? ' · rated ' + st.pz.p.rating : ''); }
+    } else if (sprintOn()) { tag = SP.COPY.title; text = sprintLine(); } /* PS1: the clock line; no rating word (PS-D12) */
+    else if (st.mode === 'puzzle') { tag = 'Puzzle'; text = (st.pz.side === 'w' ? 'White' : 'Black') + ' to move' + (st.pz.p.rating && !plain() ? ' · rated ' + st.pz.p.rating : ''); }
     else if (st.mode === 'lesson') { tag = 'Lesson'; text = st.ls.unit.title; }
     else if (st.mode === 'drill') { tag = 'Drill'; text = st.dr.name + ' · move ' + st.dr.moves + ' of ' + st.dr.limit; }
     else if (st.mode === 'book') { tag = 'Opening'; text = st.bk.line.name + ' · you play ' + (st.bk.side === 'w' ? 'White' : 'Black'); }
@@ -1267,6 +1270,7 @@
     if (st.mode === 'review' && st.rv) return [bar, $('navPos').textContent];
     if (st.mode === 'friend') return frWords(); /* FC4: the friend's name, whose move and the time left */
     if (st.mode === 'lesson' && st.ls) return [st.ls.unit.title, lessonPlace(st.ls)];
+    if (sprintOn() && st.mode !== 'play') return [SP.COPY.title, sprintLine()]; /* PS1: the clock line is the place, on the Close bar and in full screen's top line */
     if (st.ses && st.mode !== 'play') return [bar, setPlace(st.ses)];
     return [n ? 'Your game' : 'New game', G.game_over() ? Math.ceil(n / 2) + ' moves' : turnLine()];
   }
@@ -1351,6 +1355,7 @@
   function liveEntry() {
     if (st.ls) return Flow.entryOf({ lesson: { unit: st.ls.unit.id, i: st.ls.i } });
     var s = st.ses; if (!s) return null;
+    if (s.kind === 'sprint') return null; /* PS1 (PS-D8): a run never waits: no Resume card, nothing saved for a restart */
     var o = s.opts || {}, k = s.kind;
     var items = k === 'puzzles' ? s.items.filter(Boolean).map(function (p) { return p.id; }) /* LM1: a blunder puzzle's id is its prof.mist id */ : k === 'safety' ? s.items.map(function (it) { return [it.p.id, it.blunder ? 1 : 0]; }) : k === 'book' ? s.items.map(function (b) { return b.id; }) : [];
     return Flow.entryOf({ over: sesEnded(), set: { kind: k, title: s.title, unit: s.unit, part: s.part, count: s.count, pass: s.pass, rated: s.rated, theme: o.theme, review: o.review, i: s.i, right: s.right, wrong: s.wrong, counted: s.cnt, ok: s.ok, items: items, daily: o.daily || null, mist: !!o.mist,
@@ -1426,6 +1431,7 @@
   var RESUME_LESSON = 'data-act="resume" data-z="learn"';
   function closeAct() {
     if (!actOpen()) return false;
+    if (sprintLive()) { sprintEnd('left'); return true; } /* PS1 (PS-D8, PS-D23): Close or Back ends the run; its result card shows at once, on this screen */
     save(); /* nothing is ever lost by Close: the game is written once more as it stands */
     if (st.mode === 'review' && st.rv && !st.rv.past && !G.game_over()) { exitMode(true); return true; }
     var to = Flow.closeTab({ mode: st.mode, zoneTab: ZTAB[zoneOf()], learnEnd: !!st.end, past: !!(st.rv && st.rv.past), from: st.rvFrom }), fid = st.mode === 'friend' ? st.fid : null;
@@ -2015,7 +2021,7 @@
      captured and promotion make the chip read as every other chip: "\u00D7b1+" and "takes on" for a capture, "=Q" for a promotion. */
   function hintMove(m) { return { from: m.from, to: m.to, san: m.san, piece: m.piece, color: m.color, captured: m.captured, promotion: m.promotion, why: describe(m, 'your') }; }
   function hint() {
-    if (!interactive() || st.mode === 'friend') return; /* FC4, criterion 6: no hints in a friend game */
+    if (!interactive() || st.mode === 'friend' || sprintOn()) return; /* FC4, criterion 6: no hints in a friend game; PS-D15: none in a run */
     var g = viewGame();
     var getBest = st.mode === 'play' && st.think && st.think.best ? Promise.resolve(st.think)
       : st.mode === 'puzzle' ? Promise.resolve(puzzleHintData())
@@ -2179,7 +2185,7 @@
   }
 
   /* ---------- sessions ---------- */
-  function clearSession() { frLeave(); /* FC4 fix round 1, fix 1: whatever takes the board ends the friend board's state too */ st.nm = null; st.end = null; st.ses = null; st.pz = null; st.qz = null; st.sq = null; st.dr = null; st.bk = null; st.ls = null; st.rc = null; st.flash = null; st.ab = false; boardId++; }
+  function clearSession() { frLeave(); /* FC4 fix round 1, fix 1: whatever takes the board ends the friend board's state too */ sprintEnd('left', true); /* PS1 (PS-D8): whatever takes the board ends a run and keeps its score */ st.nm = null; st.end = null; st.ses = null; st.pz = null; st.qz = null; st.sq = null; st.dr = null; st.bk = null; st.ls = null; st.rc = null; st.flash = null; st.ab = false; boardId++; }
   function exitMode(toGame) {
     if (st.mode === 'friend') frLeave(); /* FC4 */
     var from = st.mode, unit = st.ses && st.ses.unit;
@@ -2202,7 +2208,8 @@
     var shown = s.finished ? s.count : Math.min(s.i + 1, s.count), pct = Math.round(100 * (s.finished ? 1 : s.i / Math.max(1, s.count)));
     var head = '<p class="eyebrow">' + esc(s.title) + '</p><div class="meta"><span>' + (s.kind === 'drill' ? 'Endgame drill' : isDaily(s) ? setPlace(s) : shown + ' of ' + s.count) + '</span><span>✓ ' + s.right + ' · ✗ ' + s.wrong + ((s.rated || isDaily(s)) && !plain() ? ' · rating ' + Math.round(prof.rating) : '') + '</span></div><div class="bar2"><i style="width:' + pct + '%"></i></div>';
     var msg = s.msg || {}, body = '';
-    if (s.finished && isDaily(s)) {
+    if (s.kind === 'sprint') { head = sprintHead(s); body = sprintBody(s); } /* PS1: the clock line, and at the end the result card */
+    else if (s.finished && isDaily(s)) {
       /* D1: the daily puzzle's end card says how it went, in the card's own signed words. DP-D11: "10 more puzzles", small Home */
       var dok = s.right > 0, late = typeof s.opts.daily === 'string' && s.opts.daily !== dayKey(); /* DP-D12: finished after midnight */
       body = '<div class="sesav">' + Avatar.coach(dok ? 'proud' : 'worried', 52) + '</div><h3 class="ec-title" tabindex="-1">' + esc(Daily.lines('todo').title) + '</h3><p class="ec-text">' + esc(Daily.endLine(dok, late)) + '</p>' + remindOfferHtml() +
@@ -2218,6 +2225,7 @@
         (s.end ? stepEnd(s.unit, 'session', s.end.passed, s) + slotHost('step', s) : ''); /* an endgame drill that is over */
     }
     if (c._h !== head + body) { c._h = head + body; c.innerHTML = head + body; }
+    if (s.kind === 'sprint') sprintCardLine(); /* PS1: the clock line's own text, never part of the card's markup (it changes every second) */
     /* round 2: its end card is on screen. U2-D5: one that ended while its board screen was closed is brought into view now */
     if ((s.finished || s.end) && (actOpen() || !phone())) { if (s.late && s.told && booted && phone()) revealEnd(c); s.late = false; }
     renderSlot(c.querySelector('[data-slot]'), 'step', s);
@@ -2319,6 +2327,7 @@
     }
   }
   function puzzleMove(from, to) {
+    if (st.pz.sprint) return sprintMove(from, to); /* PS1 (PS-D6): a run's own rule: the puzzle's move or a mate, no engine */
     var P = st.pz, g = P.g, fenB = g.fen(), mv = g.move({ from: from, to: to, promotion: 'q' });
     if (!mv) return;
     st.sel = null; resetHints(); render();
@@ -2418,6 +2427,163 @@
     saveProfile();
   }
   function retryPuzzle() { var s = st.ses, p = s.items[s.i]; resetHints(); s.canNext = false; s.canRetry = false; startPuzzle(p); st.pz.counted = true; }
+
+  /* ---------- PS1: PUZZLE SPRINT (docs/specs/puzzle-sprint.product.md; the rules and the words are in sprint.js) ----------
+     A run is a set of its own kind on Train (st.ses.kind 'sprint') on the puzzle board (st.mode 'puzzle', st.pz.sprint), so
+     the board, the Close bar, full screen and the end card's place are the ones every set has. What is its own:
+     - The puzzles: bank puzzles that climb from easy to hard (Sprint.pick, PS-D13), opened on the position to solve with
+       the other side's last move marked and not replayed (PS-D14).
+     - The answer (PS-D5, PS-D6): the puzzle's own move, or any move that mates. Checked at once: the engine is never asked.
+       The other side's replies come by themselves; a solved puzzle moves on by itself (PS-D15: no Hint, Try again or Next).
+     - A miss (PS-D10, PS-D18): the winning move as an arrow for 1 second with the clock stopped, then the next puzzle, or the
+       result card after the third miss.
+     - The clock (PS-D1, PS-D25): real elapsed time (Sprint.clock); it starts when the first puzzle is on the board.
+     - The record (PS-D4, PS-D7, PS-D16, PS-D17): a solved one counts in the day's puzzles and leaves no other record; a missed
+       one counts too and is recorded as a rated miss is (due tomorrow, so it is in Review missed), without the rating.
+     - Leaving (PS-D8, PS-D23): Close, Back, another tab, the app in the background, or anything else taking the board ends the
+       run and keeps the score. A run is never parked and never saved for a restart (liveEntry): no Resume card.
+     - The best (PS-D19 to PS-D21): prof.sprintBest, saved when a run ends. ---------- */
+  var SP = window.Sprint, spSkew = 0, spTimer = null, spRuns = 0, SP_REPLY = 350, SP_NEXT = 350;
+  /* The run's clock reads this time. spSkew: only tests move it (window.__coach.sprint.advance). */
+  function spNow() { return (window.performance && performance.now ? performance.now() : Date.now()) + spSkew; }
+  function sprintOn() { return !!(st.ses && st.ses.kind === 'sprint'); }
+  function sprintLive() { return sprintOn() && !st.ses.finished && !!st.ses.sp.live; }
+  function sprintLeft() { var s = st.ses; return s.finished ? s.sp.left : SP.left(s.sp.clock, spNow()); }
+  function sprintLine() { var s = st.ses; return SP.line(sprintLeft(), s.right, s.wrong); } /* "2:41 · Solved 6 · Misses 1 of 3" */
+  function sprintCard() {
+    var b = prof.sprintBest, el = $('sprintBest');
+    $('sprintHead').textContent = SP.COPY.title; $('sprintText').textContent = SP.COPY.text; $('sprintBtn').textContent = SP.COPY.start;
+    el.hidden = b == null; el.textContent = b == null ? '' : SP.best(b);
+  }
+  function startSprint() {
+    if (!tabOpen('train')) return;
+    stow('train'); clearSession(); st.rv = null; st.af = false; rateReset();
+    st.ses = { kind: 'sprint', title: SP.COPY.title, count: 0, pass: null, unit: null, part: null, rated: false, zone: 'train', i: 0, right: 0, wrong: 0, items: [], opts: { sprint: true }, msg: null,
+      sp: { id: ++spRuns, clock: SP.clock(), live: false, missed: [], why: null, left: SP.LIMIT, best: null, isNew: false } };
+    openAct(); switchTab('train');
+    st.ses.sp.live = true;
+    if (!sprintDeal()) return;
+    SP.run(st.ses.sp.clock, spNow()); /* PS-D25: the first puzzle is on the board */
+    clearInterval(spTimer); spTimer = setInterval(sprintTick, 200);
+  }
+  /* The next puzzle of the run, on the board. false: the bank has no puzzle left for it (the run is over). */
+  function sprintDeal() {
+    var s = st.ses, used = {}; s.items.forEach(function (q) { used[q.id] = 1; });
+    var dr = prof.daily; if (dr && dr.id && dr.d === dayKey() && !dr.r) used[dr.id] = 1; /* PS-D13: today's daily puzzle stays fresh for its one try */
+    var p = SP.pick(PZ, s.items.length, used, Math.random);
+    if (!p) { if (!st.pz) st.mode = 'play'; /* no first puzzle: no puzzle board to draw */ sprintEnd('time'); return false; }
+    s.items.push(p); s.i = s.items.length - 1;
+    /* PS-D14: the position to solve, reached by their last move, so that move is marked on the board and nothing is replayed */
+    var g = p.pre && p.last ? new Chess(p.pre) : null, lm = g ? findMove(g, p.last) : null, cut = function (f) { return f.split(' ').slice(0, 4).join(' '); };
+    if (!lm || !g.move(lm) || cut(g.fen()) !== cut(p.fen)) g = new Chess(p.fen);
+    st.mode = 'puzzle'; st.sel = null; st.flash = null; resetHints();
+    st.pz = { p: p, g: g, side: g.turn(), step: 0, done: false, wait: false, counted: false, sprint: true };
+    s.msg = { title: (g.turn() === 'w' ? 'White' : 'Black') + ' to move' };
+    boardUp(); render();
+    return true;
+  }
+  function sprintMove(from, to) {
+    var P = st.pz, g = P.g; if (!sprintLive() || P.done || P.wait) return;
+    var mv = g.move({ from: from, to: to, promotion: 'q' }); if (!mv) return;
+    st.sel = null; resetHints();
+    var want = P.p.sol[P.step], right = uciEq(keyOf(mv), want);
+    if (g.in_checkmate() || (right && P.step >= P.p.sol.length - 1)) return sprintSolved(P); /* PS-D6: any move that mates counts */
+    if (right) return sprintReply(P);
+    sprintMiss(P, want);
+  }
+  /* PS-D5: the other side's reply comes by itself (the puzzle's own line). The clock runs on (PS-D25). */
+  function sprintReply(P) {
+    P.step++; P.wait = true; render();
+    setTimeout(function () {
+      if (st.pz !== P || !sprintLive()) return;
+      var m = findMove(P.g, P.p.sol[P.step]); if (m) P.g.move(m);
+      P.step++; P.wait = false; render();
+    }, SP_REPLY);
+  }
+  function sprintSolved(P) {
+    var s = st.ses, d = dayRec();
+    P.done = true; s.right++; d.puz++; d.solved++; /* PS-D7, PS-D16: the day's count, and no other record */
+    saveProfile(); render();
+    setTimeout(function () { if (st.pz === P && sprintLive()) sprintDeal(); }, SP_NEXT); /* PS-D15: the next one comes by itself */
+  }
+  function sprintMiss(P, want) {
+    var s = st.ses, p = P.p, r = prof.puz[p.id] || { n: 0, ok: 0, box: 0, due: 0 };
+    SP.stop(s.sp.clock, spNow()); /* PS-D10: the clock stands still while the answer shows */
+    P.wait = true; s.wrong++; s.sp.missed.push(p);
+    r.n++; r.box = 0; r.due = Date.now() + DAY; prof.puz[p.id] = r; /* PS-D17: as a rated miss (Review missed tomorrow), without the rating */
+    dayRec().puz++; /* PS-D7 */
+    saveProfile();
+    P.g.undo(); var wm = findMove(P.g, want);
+    st.arrows = wm ? [{ from: wm.from, to: wm.to, color: 'var(--c-best)' }] : [];
+    render();
+    setTimeout(function () {
+      if (st.pz !== P || !sprintLive()) return;
+      if (s.wrong >= SP.MISSES) return sprintEnd('misses'); /* PS-D2, PS-D18: the third one's answer was shown first */
+      SP.run(s.sp.clock, spNow());
+      sprintDeal();
+    }, SP.SHOW);
+  }
+  /* Five times a second: the time is up, or the clock line has a new second (only the line is drawn) */
+  function sprintTick() {
+    if (!sprintLive()) { clearInterval(spTimer); spTimer = null; return; }
+    if (SP.over(st.ses.sp.clock, spNow())) return sprintEnd('time');
+    var t = SP.COPY.title + ': ' + sprintLine(), el = $('modeText');
+    if (el.textContent === t) return;
+    el.textContent = t; renderActBar(); if (st.fs) fsWords(); sprintCardLine();
+  }
+  function sprintCardLine() { var el = $('sessionCard').querySelector('.sp-line'), t = sprintLine(); if (el && el.textContent !== t) el.textContent = t; }
+  /* The run is over. why: 'time' (0:00), 'misses' (the third miss), 'left' (the player left, PS-D23). The best is saved now.
+     gone: something else is taking the board (or its screen is closed): nothing is drawn, the caller clears the run. */
+  function sprintEnd(why, gone) {
+    var s = st.ses; if (!sprintLive()) return;
+    clearInterval(spTimer); spTimer = null;
+    if (s.wrong >= SP.MISSES) why = 'misses'; /* left during the third miss's second: it ended on the miss */
+    SP.stop(s.sp.clock, spNow());
+    var r = SP.result(prof.sprintBest, s.right);
+    s.sp.left = why === 'time' ? 0 : SP.left(s.sp.clock, spNow()); s.sp.live = false; s.sp.why = why; s.sp.best = r.best; s.sp.isNew = r.isNew;
+    s.finished = true; s.late = false; /* never a card that waits on Train (PS-D8) */
+    if (st.pz) { st.pz.done = true; st.pz.wait = false; } st.sel = null;
+    prof.sprintBest = r.best; saveProfile();
+    if (gone) return;
+    sprintCard(); render();
+  }
+  /* PS-D8: a run is only live on its own screen: Train, and on a phone the board screen. Anywhere else it is over ("Run
+     ended."). On a phone there is then no board screen to show its card on, and no card may wait (no Resume card): the run
+     goes, its score kept. Wide: its card is on Train when the player comes back. Returns true when it ended a run. */
+  function sprintGuard() {
+    if (!sprintLive() || (st.tab === 'train' && (!phone() || st.scr === 'act'))) return false;
+    if (phone()) { clearSession(); st.mode = 'play'; st.sel = null; resetHints(); } else sprintEnd('left', true);
+    sprintCard();
+    return true;
+  }
+  /* The run's lines for Rani's bubble: [headline, text, mood]. In a run: whose move it is. Over: the result card's two lines. */
+  function sprintWords(s) {
+    if (!s.finished) return [s.msg ? s.msg.title : '', '', 'neutral'];
+    return [SP.COPY.first[s.sp.why] || SP.COPY.first.left, SP.score(s.right, s.sp.best, s.sp.isNew), s.sp.isNew ? 'proud' : 'happy'];
+  }
+  function sprintHead(s) { return '<p class="eyebrow">' + esc(s.title) + '</p><div class="meta"><span class="sp-line"></span></div>'; }
+  /* The result card (PS-D12): first line, score line, "Sprint again", "Review missed" (only after a miss, PS-D22), "Home", and
+     the slot every activity's end has (PS-D24). */
+  function sprintBody(s) {
+    var w = sprintWords(s);
+    if (!s.finished) return '<div class="sesav">' + Avatar.coach(w[2], 52) + '</div><h3>' + esc(w[0]) + '</h3>';
+    var small = (s.sp.missed.length ? [{ label: SP.COPY.review, go: 'review' }] : []).concat([{ label: SP.COPY.home, go: 'home' }]);
+    return '<div class="sesav">' + Avatar.coach(w[2], 52) + '</div><h3 class="ec-title" tabindex="-1">' + esc(w[0]) + '</h3><p class="ec-text">' + esc(w[1]) + '</p>' +
+      ecButtons({ line: null, main: { label: SP.COPY.again, go: 'again' }, small: small }, { again: 'data-act="sprint"', review: 'data-act="sprintreview"', home: 'data-act="home"' }) + slotHost('step', s);
+  }
+  /* PS-D11: nothing is read while the clock runs (a line with no words stops her); the result card is read, once. */
+  function sprintVoice() {
+    var s = st.ses, w = sprintWords(s);
+    return { slot: 'ses', id: 'sprint' + s.sp.id + (s.finished ? 'end' : 'run'), parts: s.finished ? [w[0], w[1]] : null, card: $('sessionCard') };
+  }
+  /* PS-D22: this run's missed puzzles, now, as Train's Review missed set (untimed, the normal feedback, Try again, Next). */
+  function sprintReview() {
+    var s = st.ses, d = sprintOn() && s.finished ? s.sp.missed.slice() : []; if (!d.length) return;
+    startSession('puzzles', { title: 'Review missed puzzles', count: d.length, items: d, review: true });
+  }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') sprintEnd('left'); }); /* PS-D8: the app in the background */
+  window.addEventListener('pagehide', function () { sprintEnd('left'); });
+  /* ---------- PS1 END ---------- */
 
   /* safety quiz */
   function safetyItems(n, hard) {
@@ -2787,6 +2953,7 @@
       else { t = 'Review'; x = 'Step through with Next.'; }
     }
     else if (st.mode === 'lesson' && st.ls) { t = st.ls.unit.title; x = st.ls.unit.lesson[st.ls.i].text; mood = 'happy'; }
+    else if (sprintOn()) { var sw0 = sprintWords(st.ses); t = sw0[0]; x = sw0[1]; mood = sw0[2]; } /* PS1 */
     else if (st.ses && st.ses.finished) { var sok = st.ses.pass == null || st.ses.right >= st.ses.pass; t = sok ? 'Session complete' : 'Almost there'; x = st.ses.right + ' of ' + st.ses.count + ' correct.'; mood = sok ? 'proud' : 'worried'; }
     else if (st.ses && st.ses.msg) { t = (pl && st.ses.msg.titlePlain) || st.ses.msg.title || ''; x = st.ses.msg.text || (pl ? '' : st.ses.msg.mv) || ''; mood = msgMood(st.ses.msg); }
     /* U5-D9: the goal the player asked for (the top line's name) stands until the message under it changes */
@@ -3459,6 +3626,7 @@
     $('drillList').innerHTML = UNITS.filter(function (u) { return u.apply && u.apply.type === 'drill'; }).map(function (u) { return '<button class="puz' + ((prof.course[u.id] || {}).apply ? ' done' : '') + '" type="button" data-drill="' + u.id + '">' + esc(u.title) + '</button>'; }).join('');
     var due = dueList().length, rb = $('reviewDueBtn'); rb.textContent = 'Review missed (' + due + ')'; rb.disabled = !due;
     var mine = Mistakes.due(prof.mist, Date.now()).length, mb = $('mistakesBtn'); mb.textContent = 'Your mistakes (' + mine + ')'; mb.disabled = !mine; /* LM1 (LM-D7): how many are due now */
+    sprintCard(); /* PS1 (PS-D9, PS-D21): the Puzzle sprint card, for everyone; "Best: N" after a first run */
     var pl = plain(); /* S2a: a Beginner's puzzle card has no rating words */
     $('ratedHead').textContent = pl ? 'Puzzles at your level' : 'Rated puzzles';
     $('ratedLede').textContent = pl ? 'Puzzles picked for you. Solve them to get stronger.' : 'Puzzles picked at your level. Your puzzle rating goes up when you solve and down when you miss.';
@@ -3514,6 +3682,7 @@
     if (st.tab !== name && name === 'coach') { folds = {}; st.stageView = 0; } /* U4-D5: the folded cards are closed each time Home is opened; U4-D12: and the stage card shows the player's own stage */
     if (name !== 'play') unask();
     st.tab = name; syncHomeMode(); fixScreen();
+    var spGone = sprintGuard(); /* PS1 (PS-D8): another tab ends a run */
     ['coach', 'path', 'play', 'train', 'progress'].forEach(function (t) { $('tab-' + t).setAttribute('aria-selected', t === name ? 'true' : 'false'); $('panel-' + t).hidden = t !== name; });
     if (name === 'progress') renderProgress();
     if (name === 'train') renderTrain();
@@ -3523,6 +3692,7 @@
     lsSet('suresh-chess-coach.tab', name);
     renderZones(); renderEnd(); syncScreen(); renderHint(); renderSlots(); releaseOffer();
     voiceOfferLeft(); voiceLine(); voiceOffer(); /* RS1: the offer is a Home note; her line stops when its screen is left (RS-D10) */
+    if (spGone) render(); /* PS1: the run that just ended is drawn as over (its card on Train, the board's lines) */
   }
 
   /* ---------- persistence ---------- */
@@ -3828,6 +3998,8 @@
     if (d.act === 'more') { trainStart('rated'); return; }
     if (d.act === 'mistakes') { trainStart('mine'); return; } /* LM1 (LM-D8): the end card's "Practice your blunder" */
     if (d.act === 'daily') { dailyStart(); return; }
+    if (d.act === 'sprint') { startSprint(); return; } /* PS1: Train's "Start sprint" and the result card's "Sprint again" */
+    if (d.act === 'sprintreview') { sprintReview(); return; } /* PS1 (PS-D22): the result card's "Review missed" */
     if (d.act === 'rmyes' || d.act === 'rmno') { answerRemind(d.act === 'rmyes'); return; } /* D2: Rani's reminder offer */
     if (d.act === 'remind') { toggleRemind(); return; } /* D2: the Settings switch */
     /* FC3: friend games (FRIENDS GLUE) */
@@ -3964,6 +4136,9 @@
     /* fix round 1: Close, Home and leaving drop a sticky move tip and a move preview, as the X or a tab tap does. A sheet or a
        note closes as its Esc does, which leaves a tip behind it alone (s2a). */
     if (step === 'close' || step === 'home' || step === 'leave') { hideTip(); if (st.pv) endPreview(); }
+    /* PS1 (PS-D8, PS-D23, scenario 11): Back ends a run, in full screen and on a wide screen too; its result card shows at once.
+       A sheet or a note over the board still closes first. */
+    if ((step === 'fs' || step === 'close' || step === 'home') && sprintLive()) { sprintEnd('left'); return true; }
     switch (step) {
       case 'settings': if (frDel.ask) frDelKeep(); else closeSettings(); return true; /* FC6a: back on the delete's confirm step is Keep my data */
       case 'check': Placement.onEsc(); return true; /* where Esc does nothing the press is still used up: never leave from the level check */
@@ -3987,7 +4162,7 @@
       if (r && typeof r.catch === 'function') r.catch(none);
     } catch (e) {}
     /* RS1 (RS-D10): the app goes to the background: Rani stops (the page's own visibilitychange stops her too, voice.js) */
-    try { var q = App.addListener('pause', function () { try { Voice.stop(); } catch (e) {} }); if (q && typeof q.catch === 'function') q.catch(none); } catch (e) {}
+    try { var q = App.addListener('pause', function () { try { Voice.stop(); } catch (e) {} try { sprintEnd('left'); } catch (e) {} /* PS1 (PS-D8): the app goes to the background: the run is over */ }); if (q && typeof q.catch === 'function') q.catch(none); } catch (e) {}
   })();
   /* ---------- D2: the daily puzzle reminder and the Play rating ask (docs/specs/daily-puzzle.product.md; rules in remind.js) ----------
      Android app only: the plugins are reached only when Capacitor says it is the native Android app. On the web (and in an
@@ -4865,6 +5040,7 @@
     fr: function () { return FR ? Friends.safeCopy(FR.store()) : null; }, /* FC3: the friend store without the refresh token (e2e, fix 8) */
     frTick: function () { frTick(); }, /* FC4: the 60 s timer's work, at once (e2e) */
     newGame: function () { newGame(false); }, /* FC4 fix round 2: what Start new game and Home's game steps do (e2e) */
+    sprint: { advance: function (ms) { spSkew += +ms || 0; sprintTick(); }, left: function () { return sprintOn() ? sprintLeft() : null; } }, /* PS1: the run's clock moved forward, and read (e2e: no test waits 3 minutes) */
     cheer: function () { cheerNow(); }, /* U3: the cheer as the events start it (e2e: where the stars go in 3D and full screen) */
     nextLabel: function () { return nextAction(currentStage()).label; } /* today's Next step, for the e2e check that the Continue card follows it */ };
 })();

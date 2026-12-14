@@ -56,6 +56,13 @@ Every player, all levels. No account, no network: it all runs on the phone, like
 - LM-D20. "The engine finds it as good" (LM-D9) means: the move loses no more than the grader's own "best move" margin
   against the saved best move, in any position, winning or level. The bank puzzles' own rule is unchanged.
 
+- LM-D21. A blunder taken back leaves no trace (LM-D4, LM-D19): if it had put an older puzzle back to "due now", or
+  brought a learned one back, that puzzle returns to the state it had before the game.
+- LM-D22. The phone remembers the newest 200 learned positions, so a merge with a phone that was away for long does not
+  bring a learned one back.
+- LM-D23. A blunder whose best move is a promotion to a rook, bishop or knight makes no puzzle: the puzzle board always
+  promotes to a queen.
+
 ## New wording (Suresh, 2026-12-14)
 
 | Where | Words |
@@ -73,6 +80,8 @@ Every player, all levels. No account, no network: it all runs on the phone, like
 | Solved with "Try again" after a miss, text | That is the move. |
 | Solved with "Try again" after a miss, tip | This one comes back tomorrow. |
 | Puzzle opening, move line, Beginner | You played queen to d2 |
+| Puzzle opening, move line, Beginner, capture | You played queen takes on f7 |
+| Puzzle opening, move line, Beginner, castling | You castled |
 | Missed, title | Not quite (as today) |
 | Missed, text | The best move was Nf3. |
 | Missed, tip | This one comes back tomorrow. |

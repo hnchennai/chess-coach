@@ -1982,7 +1982,7 @@
     st.goal = opts.goal || null;
     G.reset(); st.ann = {}; st.notes = {}; st.tags = {}; st.sel = null; resetHints(); st.evalW = 20; st.flipped = false; st.over = false; st.recorded = false; st.opp = null; st.think = null;
     st.unseen = false; st.fbPre = null; /* G-D36: a new game ends the old game's result card */
-    st.mist = []; st.mistMade = []; /* LM1: the old game's end card button goes with it */
+    st.mist = []; st.mistMade = []; st.mistWas = {}; /* LM1: the old game's end card button goes with it */
     st.fb = st.user === 'w'
       ? { cls: 'info', sym: '♙', title: 'Your move', mv: 'You play White', noSan: true, start: true, text: 'Grab the center. ' + mvcSan(START_FEN, 'e4') + ' or ' + mvcSan(START_FEN, 'd4') + ' are the classic first moves. Tap a piece to see where it can go.', tip: '<b>First 10 moves:</b> center pawns, knights and bishops out, then castle.' }
       : { cls: 'info', sym: '♙', title: 'Engine to move', mv: 'You play Black', noSan: true, start: true }; /* start: the game's opening line, before any move is talked about (FS1 fix 2b) */
@@ -2064,6 +2064,8 @@
     var mk = Mistakes.add(prof.mist, bl.filter(function (b) { return had.indexOf(idOf(b)) === -1 || !mistOf(idOf(b)); }), Date.now()); prof.mist = mk.list;
     st.mist = bl.map(idOf).filter(function (id, i, a) { return a.indexOf(id) === i && !!mistOf(id); });
     st.mistMade = (st.mistMade || []).concat(mk.made).filter(function (id, i, a) { return a.indexOf(id) === i && st.mist.indexOf(id) > -1; });
+    /* LM-D21: the state each older puzzle had before this game touched it (the first time), kept with the saved game */
+    var was = st.mistWas || {}; st.mistWas = {}; st.mist.forEach(function (id) { var w = was[id] || mk.was[id]; if (w && st.mistMade.indexOf(id) === -1) st.mistWas[id] = w; });
     if (r.r === 'W' && booted) { rateHappy = true; cheer(); } /* D2 (DP-D4): a won game is a happy moment, asked after its end card. U3: and a cheer */
     st.think = null; saveProfile();
     /* F-D19: the saved game must say it is recorded, or the next app start records it again (the player's own last move
@@ -2089,8 +2091,10 @@
     var had = st.mist || []; if (!had.length) return;
     var now = gameBlunders().map(function (b) { return Mistakes.key(b.fen); }), here = function (id) { return now.indexOf(id) > -1; }, made = st.mistMade || [];
     if (had.every(here)) return;
-    prof.mist = Mistakes.drop(prof.mist, made.filter(function (id) { return !here(id); }));
-    st.mist = had.filter(here); st.mistMade = made.filter(here); saveProfile();
+    var was = st.mistWas || {}, back = had.filter(function (id) { return !here(id) && !!was[id]; }); /* LM-D21: an older puzzle goes back to its state before the game */
+    prof.mist = Mistakes.put(Mistakes.drop(prof.mist, made.filter(function (id) { return !here(id); })), back.map(function (id) { return was[id]; }));
+    st.mist = had.filter(here); st.mistMade = made.filter(here); st.mistWas = {}; st.mist.forEach(function (id) { if (was[id]) st.mistWas[id] = was[id]; });
+    saveProfile();
   }
   /* Finding 8: a kept puzzle whose position cannot be set up, or whose answer or played move cannot be played there, is
      dropped when the profile is read (app start, a merge): never dealt. */
@@ -3526,7 +3530,7 @@
   var cloud = { game: null, prof: null, gt: null, pt: null, ready: false, busy: null, tries: 0, retry: null }, KSEEN = 'suresh-chess-coach.cloudSeen', RETRY = [2000, 5000, 15000, 60000];
   function snapshot() {
     var s = { sans: G.history(), user: st.user, level: st.level, ann: st.ann, notes: st.notes, tags: st.tags, fb: st.fb, opp: st.opp, evalW: st.evalW, flipped: st.gf, recorded: st.recorded, goal: st.goal, unseen: st.unseen, t: st.t || 0 };
-    if (st.mist && st.mist.length) { s.mist = st.mist; s.mistMade = st.mistMade || []; } /* LM1 (LM-D8): the finished game's own blunder puzzles, for its end card after a restart; other games keep their saved shape */
+    if (st.mist && st.mist.length) { s.mist = st.mist; s.mistMade = st.mistMade || []; s.mistWas = st.mistWas || {}; } /* LM1 (LM-D8): the finished game's own blunder puzzles, for its end card after a restart; other games keep their saved shape */
     return s;
   }
   function save() { st.t = Date.now(); var s = snapshot(); lsSet(STORE, s); push('game', s); }
@@ -3552,7 +3556,7 @@
     st.user = saved.user || 'w'; st.level = saved.level || 2; st.ann = saved.ann || {}; st.notes = saved.notes || {}; st.tags = saved.tags || {};
     st.fb = saved.fb || null; st.opp = saved.opp || null; st.evalW = saved.evalW || 0; st.gf = !!saved.flipped; st.recorded = !!saved.recorded; st.unseen = !!saved.unseen && G.game_over(); st.fbPre = null; st.t = saved.t || 0; st.goal = saved.goal || null;
     var strs = function (a) { return Array.isArray(a) ? a.filter(function (x) { return typeof x === 'string'; }) : []; };
-    st.mist = strs(saved.mist); st.mistMade = strs(saved.mistMade); /* LM1 */
+    st.mist = strs(saved.mist); st.mistMade = strs(saved.mistMade); st.mistWas = saved.mistWas && typeof saved.mistWas === 'object' && !Array.isArray(saved.mistWas) ? saved.mistWas : {}; /* LM1 */
     st.sel = null; resetHints();
     $('levelSel').value = String(st.level);
     var last = G.history({ verbose: true }).slice(-1)[0];

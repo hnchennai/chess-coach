@@ -261,13 +261,42 @@ test('LM-D19: a puzzle whose blunder left the game is removed if never tried, ke
   assert.deepEqual(M.drop(l, []), l); assert.deepEqual(M.drop(l, null), l);
 });
 
-test('finding 5: what is known about a learned record pushed out by the cap', () => {
-  // 30 learned records are kept; the 31st learned pushes the oldest learned one out. A copy of that one on a device that
-  // never synced since can then come back through a merge: nothing on this side remembers it. (Reported: not solved here.)
+test('LM-D22: the newest 200 learned records are kept (the live cap stays 30), so a phone away for long does not bring one back', () => {
   let l = [];
-  for (let i = 0; i < 31; i++) { l = M.add(l, [it(fenN(i), 'a1b1', 'Kb1')], NOW + i * 1000).list; const id = M.key(fenN(i)); l = M.record(l, id, true, NOW + i * 1000).list; l = M.record(l, id, true, day(3) + i * 1000).list; }
-  assert.equal(l.length, 30); assert.ok(l.every((e) => e.done)); assert.ok(!l.some((e) => e.id === M.key(fenN(0))), 'the one learned first went');
-  assert.ok(l.some((e) => e.id === M.key(fenN(30))), 'the newest learned is kept: by the time it was learned');
+  const N = 205;
+  const pos = []; for (let a = 0; a < 15 && pos.length < N; a++) for (let b = 0; b < 15 && pos.length < N; b++) pos.push('8/8/8/8/' + ['7p', '6p1', '5p2', '4p3', '3p4', '2p5', '1p6', 'p7', '6pp', '5pp1', '4pp2', '3pp3', '2pp4', '1pp5', 'pp6'][a] + '/' + ['7P', '6P1', '5P2', '4P3', '3P4', '2P5', '1P6', 'P7', '6PP', '5PP1', '4PP2', '3PP3', '2PP4', '1PP5', 'PP6'][b] + '/8/K6k w - - 0 1');
+  assert.equal(new Set(pos).size, N);
+  for (let i = 0; i < N; i++) { const id = M.key(pos[i]); l = M.add(l, [it(pos[i], 'a1b1', 'Kb1')], NOW + i * 1000).list; l = M.record(l, id, true, NOW + i * 1000).list; l = M.record(l, id, true, day(3) + i * 1000).list; }
+  assert.equal(l.length, 200); assert.ok(l.every((e) => e.done)); assert.equal(M.DONE_MAX, 200); assert.equal(M.MAX, 30);
+  assert.ok(!l.some((e) => e.id === M.key(pos[0])), 'only past 200 does the one learned first go'); assert.ok(l.some((e) => e.id === M.key(pos[5])) && l.some((e) => e.id === M.key(pos[N - 1])));
+  // the 40th learned, long ago, and a phone that still has it live: it stays learned
+  const stale = M.add([], [it(pos[40], 'a1b1', 'Kb1')], NOW + 40000).list;
+  assert.equal(M.merge(l, stale).filter((e) => e.id === M.key(pos[40]))[0].done, true); assert.equal(M.merge(stale, l).filter((e) => e.id === M.key(pos[40]))[0].done, true);
+  assert.equal(P.migrate({ v: 5, mist: l }).mist.length, 200);
+});
+
+test('LM-D21: add says what state an older puzzle had before this game touched it, and put gives it back', () => {
+  let l = M.add([], [it(FEN1, 'e2e4', 'f3'), it(FEN2, 'd2d4', 'g4')], NOW).list; const a = l[0].id, b = l[1].id;
+  l = M.record(l, a, true, NOW).list; // a: solved once, due in 3 days
+  l = M.record(l, b, true, NOW).list; l = M.record(l, b, true, day(3)).list; // b: learned
+  const before = JSON.parse(JSON.stringify(l));
+  const r = M.add(l, [it(FEN1, 'd2d4', 'a3'), it(FEN2, 'e2e4', 'h4'), it(FEN1.replace('w KQkq', 'w KQk'), 'e2e4', 'f3')], day(5));
+  assert.equal(r.made.length, 1, 'only the new position is this game’s own');
+  assert.deepEqual(Object.keys(r.was).sort(), [a, b].sort()); assert.deepEqual(r.was[a], before.filter((e) => e.id === a)[0]); assert.deepEqual(r.was[b], before.filter((e) => e.id === b)[0]);
+  assert.equal(M.due(r.list, day(5)).length, 3);
+  const back = M.put(r.list, [r.was[a], r.was[b]]);
+  assert.deepEqual(back.filter((e) => e.id === a)[0], r.was[a], 'solved once, due in 3 days, as before the game');
+  assert.deepEqual(back.filter((e) => e.id === b)[0], r.was[b], 'learned again, with the time it was learned'); assert.equal(back.length, 3);
+  assert.deepEqual(M.put(r.list, [null, { id: 'junk' }]), r.list); assert.deepEqual(M.add([], [it(FEN1, 'e2e4', 'f3')], NOW).was, {});
+});
+
+test('LM-D23: a best move that promotes to a rook, bishop or knight makes no puzzle; a queen does', () => {
+  const PR = '8/4P3/8/8/8/8/8/K6k w - - 0 1';
+  for (const u of ['e7e8n', 'e7e8r', 'e7e8b']) { const r = M.add([], [it(PR, u, 'Kb1')], NOW); assert.deepEqual(r.list, [], u); assert.deepEqual(r.ids, []); }
+  assert.equal(M.add([], [it(PR, 'e7e8q', 'Kb1')], NOW).list.length, 1); assert.equal(M.add([], [it(PR, 'e7e8', 'Kb1')], NOW).list.length, 1);
+  const kept = Object.assign(M.add([], [it(PR, 'e7e8q', 'Kb1')], NOW).list[0], { best: 'e7e8n' });
+  assert.deepEqual(M.norm([kept]), [], 'and one already kept is not dealt');
+  assert.match(read('src/js/app.js'), /best: keyOf\(m\)/, 'the app passes the promotion piece on');
 });
 
 test('LM-D20: one rule for "as good as the best move", shared by the grader and the blunder puzzles; LM-D17: a Beginner reads the move in plain words', () => {

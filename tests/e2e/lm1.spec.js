@@ -324,14 +324,15 @@ const cases = [
   }],
   // ---------- fix round 1 ----------
   ['LM-D20: in a level position another move as good as the best is "Solved (another way!)"; a plainly bad one is "Not quite"', async (vp) => {
+    const engine = (pg) => pg.waitForFunction(() => window.Brain.state() === 'ready', null, { timeout: 60000 }); // the real engine judges, never the fallback
     const page = await newPage(vp, club({ rating: 1400, rn: 9, mist: [ent(START, 'd2d4', 'f3')] }), { tab: 'train' });
-    await startTrain(page, vp);
+    await engine(page); await startTrain(page, vp);
     let c = await play(page, 'e2', 'e4');
     assert.equal(c.title, W.alt); assert.equal(c.text, W.first);
     let p = await profNow(page); assert.deepEqual([p.mist[0].ok, p.mist[0].n, p.rating, p.rn], [1, 1, 1400, 9]);
     assert.deepEqual(page.errors, []); await page.context().close();
     const bad = await newPage(vp, club({ mist: [ent(START, 'd2d4', 'f3')] }), { tab: 'train' });
-    await startTrain(bad, vp);
+    await engine(bad); await startTrain(bad, vp);
     c = await play(bad, 'g2', 'g4');
     assert.equal(c.title, W.miss); assert.equal(c.san, 'd4'); assert.equal(c.tip, W.tip);
     p = await profNow(bad); assert.deepEqual([p.mist[0].ok, p.mist[0].n], [0, 1]);
@@ -410,6 +411,35 @@ const cases = [
     assert.deepEqual((await profNow(page)).mist.map((e) => e.id), [key(AFTER4)]);
     await page.locator('#mistakesBtn').click(); await ready(page);
     const c = await card(page); assert.equal(c.place, '1 of 1'); assert.equal(c.fen, AFTER4);
+    return page;
+  }],
+  // ---------- fix round 2 ----------
+  ['LM-D21: a blunder taken back after the end gives an older puzzle its state back: one solved once, and a learned one (a restart in between on wide)', async (vp) => {
+    const undo = async (page, n) => { await page.evaluate(() => document.getElementById('undoBtn').click()); await page.waitForFunction((k) => window.__coach.hist().length === k && !window.__coach.st.busy, n, { timeout: 30000 }); await settle(page); };
+    for (const [name, old] of [['solved once', ent(MATEPOS, 'c4f7', 'd3', { ok: 1, n: 1, due: NOW + 2 * DAY, t: NOW - 5 * DAY })], ['learned', ent(MATEPOS, 'c4f7', 'd3', { n: 2, done: true, dt: NOW - 2 * DAY, t: NOW - 9 * DAY })]]) {
+      const page = await newPage(vp, club({ mist: [old] }), { game: GAMETB(), tab: 'play' });
+      const ec = await mate(page, vp);
+      assert.deepEqual(ec.small, [W.one, 'New game', 'Home'], name);
+      let m = (await profNow(page)).mist; assert.equal(m.length, 1); assert.deepEqual([m[0].done, m[0].ok, m[0].best, m[0].was], [false, 0, 'h5f7', 'a3'], name + ': the game put it back to due now'); assert.equal(await dueNow(page), 1);
+      if (!PH(vp)) { await reload(page); await goTab(page, 'play'); await settle(page); assert.deepEqual((await endCard(page, '#gameEnd')).small, [W.one, 'New game', 'Home']); } // a phone cannot reach a seen end card's board after a restart
+      await undo(page, 8);
+      assert.equal(await dueNow(page), 1, name + ': the blunder is still in the game');
+      await undo(page, 6);
+      m = (await profNow(page)).mist; assert.deepEqual(m, [old], name + ': as before the game'); assert.deepEqual((await saved(page)).mist, [old]); assert.equal(await dueNow(page), 0);
+      const again = await mate(page, vp);
+      assert.deepEqual(again.small, ['New game', 'Home']); assert.deepEqual((await profNow(page)).mist, [old]);
+      assert.deepEqual(page.errors, [], name); assert.deepEqual(page.outside, []);
+      if (name === 'learned') return page;
+      await page.context().close();
+    }
+  }],
+  ['LM-D17: a Beginner’s move line for a capture and for castling, letter for letter', async (vp) => {
+    const CASTLE = fenAfter(['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5']);
+    const page = await newPage(vp, prof({ unlockAll: true, mist: [ent(MATEPOS, 'c4f7', 'Qxf7#', { t: NOW - 2 * DAY, due: NOW - 2 * DAY }), ent(CASTLE, 'c2c3', 'O-O')] }), { tab: 'train' });
+    await startTrain(page, vp);
+    let c = await card(page); assert.equal(c.fen, MATEPOS); assert.equal(c.plain, 'You played queen takes on f7'); assert.equal(c.mv, null);
+    await play(page, 'c4', 'f7'); await next(page); await ready(page);
+    c = await card(page); assert.equal(c.fen, CASTLE); assert.equal(c.plain, 'You castled'); assert.equal(c.mv, null); assert.equal(c.text, W.open);
     return page;
   }]
 ];

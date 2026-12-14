@@ -43,6 +43,8 @@ The whole app works offline: Stockfish, the 3D board, puzzles and lessons are in
   - `@capacitor/share` 8.0.3 (MIT), the Capacitor plugin for sharing a challenge link.
   - `@capacitor/push-notifications` 8.1.3 (MIT), the Capacitor plugin for friend game notifications.
   - Firebase Cloud Messaging, `com.google.firebase:firebase-messaging` 25.0.1, and the Firebase libraries it depends on (under Apache-2.0 or Google's own terms), with the Google Play services libraries they use (closed source, under Google's terms). Combined with this app under `LICENSE-EXCEPTION`. No Firebase Analytics.
+- Android app only, for Rani reading her lines aloud with the phone's own voice (version pinned in `package.json`, checked by `scripts/android-rs1.sh`):
+  - `@capacitor-community/text-to-speech` 8.0.2 (MIT), by Robin Genz, the Capacitor plugin for Android's own text to speech (`android.speech.tts`). No voice is downloaded and no text leaves the phone.
 
 ## Signing and updates
 

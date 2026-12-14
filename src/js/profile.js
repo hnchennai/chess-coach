@@ -63,7 +63,7 @@
 
   function blank() {
     return { v: V, games: [], puz: {}, rating: 800, rn: 0, course: {}, days: {}, reviewed: [], t: 0, theme: null,
-      level: null, levelT: 0, placed: null, start: null, showAll: false, unlockAll: false, provisional: false, pgsDeclined: false, levelOfferT: 0, pieceTags: true, sound: true, buzz: true, daily: blankDaily() };
+      level: null, levelT: 0, placed: null, start: null, showAll: false, unlockAll: false, provisional: false, pgsDeclined: false, levelOfferT: 0, pieceTags: true, sound: true, buzz: true, voice: false, voiceAsked: false, daily: blankDaily() };
   }
   /* Daily puzzle (D1): today's pick and its result, and how many daily puzzles were finished. d: the local day ('2026-11-25',
      as prof.days keys), id: the puzzle, r: null | 'solved' | 'missed', n: finished count (at least; merge keeps the larger). */
@@ -94,6 +94,7 @@
     o.daily = normDaily(o.daily); /* D1 (AC10): a save from before the daily puzzle, or a broken record, reads as none yet */
     o.pieceTags = o.pieceTags !== false; /* G1 (G-D15): a save from before the setting, or a broken value, reads as on */
     o.sound = o.sound !== false; o.buzz = o.buzz !== false; /* U3 (criterion 1): Sounds and Vibration, on unless turned off */
+    o.voice = o.voice === true; o.voiceAsked = o.voiceAsked === true; /* RS1 (RS-D1): Rani reads aloud, off until the player says yes; asked: the one-time offer was answered */
     if (!LEVELS[o.level]) o.level = null;
     if ((+p.v || 0) < V && !o.level && hasProgress(o)) {
       o.level = levelFromRating(o.rating); o.levelT = 0; o.placed = 'derived'; o.start = 'rules'; o.unlockAll = true; o.provisional = false;
@@ -197,6 +198,9 @@
     if (hasTags(cloud) && (bNewer || !hasTags(local))) o.pieceTags = b.pieceTags; else o.pieceTags = a.pieceTags;
     /* U3 (criterion 1): Sounds and Vibration, each the same way */
     ['sound', 'buzz'].forEach(function (k) { o[k] = hasBool(cloud, k) && (bNewer || !hasBool(local, k)) ? b[k] : a[k]; });
+    /* RS1 (RS-D14): Rani reads aloud the same way (newest wins); "already asked" stays true once it is true on any copy */
+    o.voice = hasBool(cloud, 'voice') && (bNewer || !hasBool(local, 'voice')) ? b.voice : a.voice;
+    o.voiceAsked = !!(a.voiceAsked || b.voiceAsked);
     var takeCloud = false;
     if (b.level) {
       if (!a.level) takeCloud = true;

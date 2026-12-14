@@ -140,6 +140,7 @@ let browser;
 async function player(vp, fb, o) {
   o = o || {};
   const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 1 });
+  await require('./novoice.js')(ctx); // RS1: a browser with no speech, whatever voices this machine has
   const who = o.who || 'p';
   // FC5: the app now holds the real project's config (FC-D38); a request to a real Firebase host is never let out (FC-D24), and
   // the request listener below still records it, so the case fails

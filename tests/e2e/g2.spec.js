@@ -88,6 +88,7 @@ function fakeAds(cfg) {
 async function newPage(vp, p, o) {
   o = o || {};
   const ctx = await browser.newContext(Object.assign({ viewport: o.size || vp, deviceScaleFactor: o.dpr || 1 }, o.touch ? { hasTouch: true, isMobile: true } : {}));
+  if (!o.voice) await require('./novoice.js')(ctx); // RS1: a browser with no speech, whatever voices this machine has; rs1.spec.js brings its own (o.voice)
   await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
   await ctx.addInitScript(seedFn, [PKEY, p, GKEY, o.game || null, TKEY, o.tab || null, SKEY, o.set || null, K3D, !!o.v3d, o.ls || null]);
   if (o.ads) await ctx.addInitScript(fakeAds, o.ads === true ? {} : o.ads);

@@ -112,6 +112,7 @@ const startOn = (vp, o) => Object.assign(W(vp) ? { tab: 'progress' } : {}, o);
 async function newPage(vp, p, o) {
   o = o || {};
   const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 1 });
+  await require('./novoice.js')(ctx); // RS1: a browser with no speech, whatever voices this machine has
   await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
   await ctx.addInitScript(seedFn, [PKEY, p, GKEY, o.game || null, TKEY, o.tab || null]);
   await ctx.addInitScript(clockFn);

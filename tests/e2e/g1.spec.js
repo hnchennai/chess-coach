@@ -56,6 +56,7 @@ function seedFn([pk, p, gk, g, tk, tab, sk, set, k3, v3d]) {
 async function newPage(vp, p, o) {
   o = o || {};
   const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 1 });
+  await require('./novoice.js')(ctx); // RS1: a browser with no speech, whatever voices this machine has
   await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
   await ctx.addInitScript(seedFn, [PKEY, p, GKEY, o.game === undefined ? GAME0 : o.game, TKEY, o.tab || 'play', SKEY, o.set || null, K3D, !!o.v3d]);
   const page = await ctx.newPage();

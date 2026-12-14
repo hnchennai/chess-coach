@@ -20,6 +20,7 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 let browser;
 async function open(vp, tab, game) {
   const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 1 });
+  await require('./novoice.js')(ctx); // RS1: a browser with no speech, whatever voices this machine has
   const page = await ctx.newPage();
   page.errors = []; page.outside = []; page.local = [];
   // Only the local server may answer: anything else is recorded and blocked.

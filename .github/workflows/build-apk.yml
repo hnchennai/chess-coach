@@ -65,8 +65,9 @@ jobs:
           echo "@capacitor/app $V"
           [ "$V" = "8.1.2" ] || { echo "::error::@capacitor/app must be exactly 8.1.2 (found '$V')"; exit 1; }
           # D2 (DP-D10): the reminder and rating plugins are pinned too. FC3 (friend-challenges.tech.md section 10): and the
-          # share sheet for challenge links. FC5: and push for friend games. Fail on anything but exactly these versions.
-          for P in '@capacitor/local-notifications 8.3.1' '@capacitor-community/in-app-review 8.0.0' '@capacitor/share 8.0.3' '@capacitor/push-notifications 8.1.3'; do
+          # share sheet for challenge links. FC5: and push for friend games. RS1 (RS-D15): and the phone's own text to speech,
+          # for Rani reading aloud. Fail on anything but exactly these versions.
+          for P in '@capacitor/local-notifications 8.3.1' '@capacitor-community/in-app-review 8.0.0' '@capacitor/share 8.0.3' '@capacitor/push-notifications 8.1.3' '@capacitor-community/text-to-speech 8.0.2'; do
             N=${P% *}; W=${P#* }
             V=$(node -p "require('./node_modules/$N/package.json').version" 2>/dev/null || true)
             echo "$N $V"
@@ -96,6 +97,10 @@ jobs:
           # U3 (U3-D2): the normal VIBRATE permission, so the WebView's navigator.vibrate can buzz on a capture. The script fails
           # the step if it did not apply.
           sh scripts/android-u3.sh android
+          # RS1 (RS-D15): Rani reads aloud with the phone's own speech. The plugin is exactly 8.0.2, asks for no permission, uses
+          # no library but android.speech.tts, and the TTS_SERVICE <queries> entry (so the app can see the phone's speech
+          # engine) comes from its manifest or is written into the app's. The script fails the step if anything is not so.
+          sh scripts/android-rs1.sh android
           cat android/app/src/main/AndroidManifest.xml android/variables.gradle
 
       # Gradle distributions live on GitHub releases. Unsigned downloads can fail (GitHub incident, 2026-11-08),
@@ -129,14 +134,15 @@ jobs:
           grep -qF '@capacitor/app@8.1.2' "$RUNNER_TEMP/sync.txt" || { echo "::error::cap sync did not list @capacitor/app@8.1.2"; exit 1; }
           grep -qF "include ':capacitor-app'" android/capacitor.settings.gradle || { echo "::error::android/capacitor.settings.gradle does not include @capacitor/app"; exit 1; }
           # D2: the reminder and rating plugins must be in the Android project, at the pinned versions. FC3: and the share plugin.
-          # FC5: and the push plugin.
-          for P in '@capacitor/local-notifications@8.3.1' '@capacitor-community/in-app-review@8.0.0' '@capacitor/share@8.0.3' '@capacitor/push-notifications@8.1.3'; do
+          # FC5: and the push plugin. RS1: and the text to speech plugin.
+          for P in '@capacitor/local-notifications@8.3.1' '@capacitor-community/in-app-review@8.0.0' '@capacitor/share@8.0.3' '@capacitor/push-notifications@8.1.3' '@capacitor-community/text-to-speech@8.0.2'; do
             grep -qF "$P" "$RUNNER_TEMP/sync.txt" || { echo "::error::cap sync did not list $P"; exit 1; }
           done
           grep -qF "include ':capacitor-local-notifications'" android/capacitor.settings.gradle || { echo "::error::android/capacitor.settings.gradle does not include @capacitor/local-notifications"; exit 1; }
           grep -qF "include ':capacitor-community-in-app-review'" android/capacitor.settings.gradle || { echo "::error::android/capacitor.settings.gradle does not include @capacitor-community/in-app-review"; exit 1; }
           grep -qF "include ':capacitor-share'" android/capacitor.settings.gradle || { echo "::error::android/capacitor.settings.gradle does not include @capacitor/share"; exit 1; }
           grep -qF "include ':capacitor-push-notifications'" android/capacitor.settings.gradle || { echo "::error::android/capacitor.settings.gradle does not include @capacitor/push-notifications"; exit 1; }
+          grep -qF "include ':capacitor-community-text-to-speech'" android/capacitor.settings.gradle || { echo "::error::android/capacitor.settings.gradle does not include @capacitor-community/text-to-speech"; exit 1; }
 
       - name: Build the APK (and Play Store bundle when signed)
         env:
@@ -189,6 +195,11 @@ jobs:
       # U3 (U3-D2): the merged manifest still asks for VIBRATE (the buzz on a capture)
       - name: Check the merged manifest (vibration)
         run: sh scripts/android-u3.sh --check-merged android
+
+      # RS1 (RS-D15): the merged manifest has the TTS_SERVICE <queries> entry (the app can see the phone's speech engine) and no
+      # audio permission came in with the plugin
+      - name: Check the merged manifest (text to speech)
+        run: sh scripts/android-rs1.sh --check-merged android
 
       - uses: actions/upload-artifact@v4
         with:

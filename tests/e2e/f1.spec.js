@@ -467,7 +467,7 @@ const cases = [
     await page.waitForTimeout(600);
     if (!col1(vp)) assert.equal(await page.evaluate(() => window.scrollY), 0, 'opening the app with a finished game does not scroll the page by itself');
     assert.equal(c.title, 'Checkmate'); assert.equal(c.text, 'The engine wins this one. Review it to find the turning point.');
-    assert.equal(c.main, 'Review this game'); assert.deepEqual(c.small, ['New game', 'Home']);
+    assert.equal(c.main, 'Review this game'); assert.deepEqual(c.small, ['Practice your blunder', 'New game', 'Home']); // LM1 (LM-D8): the lost game holds one blunder
     cardRules(c, vp, 'lost game'); await underBoard(page, vp, 'lost game'); await one(page, 'Play, lost game');
     await shot(page, vp, 'game-loss', '#gameEnd');
     await page.context().close();

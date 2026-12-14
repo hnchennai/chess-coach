@@ -5,6 +5,8 @@
 })(typeof window !== 'undefined' ? window : this, function (root) {
   'use strict';
   var V = 5;
+  /* LM1: the rules of the player's own blunder puzzles (prof.mist) live in mistakes.js: loaded before this file in the app */
+  var MIST = (root && root.Mistakes) || (typeof require === 'function' ? require('./mistakes.js') : null);
   /* One table, used everywhere (product spec "Levels"). opp = index into the app's OPP list. */
   var LEVELS = {
     beginner: { id: 'beginner', name: 'Beginner', min: 0, max: 800, rating: 600, opp: 1, courseLevel: 1, who: 'Never played, or know little more than the moves.' },
@@ -63,7 +65,7 @@
 
   function blank() {
     return { v: V, games: [], puz: {}, rating: 800, rn: 0, course: {}, days: {}, reviewed: [], t: 0, theme: null,
-      level: null, levelT: 0, placed: null, start: null, showAll: false, unlockAll: false, provisional: false, pgsDeclined: false, levelOfferT: 0, pieceTags: true, sound: true, buzz: true, voice: false, voiceAsked: false, daily: blankDaily() };
+      level: null, levelT: 0, placed: null, start: null, showAll: false, unlockAll: false, provisional: false, pgsDeclined: false, levelOfferT: 0, pieceTags: true, sound: true, buzz: true, voice: false, voiceAsked: false, daily: blankDaily(), mist: [] };
   }
   /* Daily puzzle (D1): today's pick and its result, and how many daily puzzles were finished. d: the local day ('2026-11-25',
      as prof.days keys), id: the puzzle, r: null | 'solved' | 'missed', n: finished count (at least; merge keeps the larger). */
@@ -95,6 +97,7 @@
     o.pieceTags = o.pieceTags !== false; /* G1 (G-D15): a save from before the setting, or a broken value, reads as on */
     o.sound = o.sound !== false; o.buzz = o.buzz !== false; /* U3 (criterion 1): Sounds and Vibration, on unless turned off */
     o.voice = o.voice === true; o.voiceAsked = o.voiceAsked === true; /* RS1 (RS-D1): Rani reads aloud, off until the player says yes; asked: the one-time offer was answered */
+    o.mist = MIST.norm(o.mist); /* LM1 (criterion 10): a save from before the update, or a broken list, reads as none */
     if (!LEVELS[o.level]) o.level = null;
     if ((+p.v || 0) < V && !o.level && hasProgress(o)) {
       o.level = levelFromRating(o.rating); o.levelT = 0; o.placed = 'derived'; o.start = 'rules'; o.unlockAll = true; o.provisional = false;
@@ -214,6 +217,7 @@
     o.levelOfferT = Math.max(a.levelOfferT, b.levelOfferT);
     o.pgsDeclined = a.pgsDeclined;
     o.daily = mergeDaily(a.daily, b.daily);
+    o.mist = MIST.merge(a.mist, b.mist); /* LM1 (LM-D13): per puzzle the copy with more tries wins; a finished one stays finished */
     o.provisional = false;
     o.t = Math.max(a.t || 0, b.t || 0);
     o.v = Math.max(a.v, b.v, V);

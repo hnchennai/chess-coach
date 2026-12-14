@@ -790,6 +790,8 @@ header h1 { margin-right: auto; } /* the gear stays right when the engine pill i
 .ec-btns .btn.big { flex: none; width: 100%; min-height: 48px; }
 .ec-smalls { display: flex; gap: 8px; }
 .ec-small { flex: 1 1 0; min-height: 44px; min-width: 44px; }
+/* LM1 (LM-D8): on a phone "Practice your 2 blunders" has its own row above the other small buttons, so it reads on one line */
+@media (max-width: 600px) { .ec-smalls { flex-wrap: wrap; } .ec-small[data-act="mistakes"] { flex: 1 0 100%; } }
 @media (min-width: 601px) {
   .ec-btns { flex-direction: row; flex-wrap: wrap; align-items: center; }
   .ec-btns .btn.big { width: auto; flex: 1 1 200px; }
@@ -1362,6 +1364,7 @@ html[data-fs] #playControls.h3dup, html[data-fs] #navControls.h3dup, html[data-f
           <div class="trainbtns">
             <button class="btn primary" type="button" data-train="rated" id="ratedBtn">Start 10 rated puzzles</button>
             <button class="btn" type="button" data-train="review" id="reviewDueBtn">Review missed</button>
+            <button class="btn" type="button" data-train="mistakes" id="mistakesBtn">Your mistakes</button>
             <button class="btn" type="button" data-train="safety">Safe or blunder?</button>
           </div>
         </div>
@@ -1447,6 +1450,7 @@ html[data-fs] #playControls.h3dup, html[data-fs] #navControls.h3dup, html[data-f
 <script src="js/dragon3d.js"></script>
 <script src="js/heroes3d.js"></script>
 <script src="js/puzzles.js"></script>
+<script src="js/mistakes.js"></script>
 <script src="js/profile.js"></script>
 <script src="js/placement.js"></script>
 <script src="js/words.js"></script>

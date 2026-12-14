@@ -784,6 +784,8 @@ header h1 { margin-right: auto; } /* the gear stays right when the engine pill i
 .ec-btns .btn.big { flex: none; width: 100%; min-height: 48px; }
 .ec-smalls { display: flex; gap: 8px; }
 .ec-small { flex: 1 1 0; min-height: 44px; min-width: 44px; }
+/* LM1 (LM-D8): on a phone "Practice your 2 blunders" has its own row above the other small buttons, so it reads on one line */
+@media (max-width: 600px) { .ec-smalls { flex-wrap: wrap; } .ec-small[data-act="mistakes"] { flex: 1 0 100%; } }
 @media (min-width: 601px) {
   .ec-btns { flex-direction: row; flex-wrap: wrap; align-items: center; }
   .ec-btns .btn.big { width: auto; flex: 1 1 200px; }

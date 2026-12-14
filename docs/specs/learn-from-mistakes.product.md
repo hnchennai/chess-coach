@@ -45,6 +45,17 @@ Every player, all levels. No account, no network: it all runs on the phone, like
 - LM-D14. Games already in the history make no puzzles: the best move was not saved with them. Only games finished after
   this update count.
 
+- LM-D15. A learned position blundered again in a later game comes back as a new puzzle: due now, to be solved on two
+  days again. A merge keeps whichever happened later, the learning or the new blunder. (Suresh, 2026-12-14.)
+- LM-D16. "Tomorrow" and "in 3 days" are calendar days: due from the start of that local day. (Suresh, 2026-12-14.)
+- LM-D17. Beginners, who see no notation, get the move line in plain words: "You played queen to d2". (Suresh, 2026-12-14.)
+- LM-D18. The end card button counts that game's puzzles that are due now. With none due it is not shown; it shows again on
+  that card when one is due. (Suresh, 2026-12-14.)
+- LM-D19. Take back after the game has ended: a puzzle whose blunder is no longer in the game is removed if it was never
+  tried, and stays if it was. (Suresh, 2026-12-14.)
+- LM-D20. "The engine finds it as good" (LM-D9) means: the move loses no more than the grader's own "best move" margin
+  against the saved best move, in any position, winning or level. The bank puzzles' own rule is unchanged.
+
 ## New wording (Suresh, 2026-12-14)
 
 | Where | Words |
@@ -59,6 +70,9 @@ Every player, all levels. No account, no network: it all runs on the phone, like
 | Solved, title | Solved! / Solved (another way!) (as today) |
 | Solved, first time, text | That is the move. I will ask you once more in 3 days. |
 | Solved, second time, text | That is the move. You have learned this one. |
+| Solved with "Try again" after a miss, text | That is the move. |
+| Solved with "Try again" after a miss, tip | This one comes back tomorrow. |
+| Puzzle opening, move line, Beginner | You played queen to d2 |
 | Missed, title | Not quite (as today) |
 | Missed, text | The best move was Nf3. |
 | Missed, tip | This one comes back tomorrow. |

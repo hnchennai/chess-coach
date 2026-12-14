@@ -19,7 +19,7 @@ const SHOTS = process.env.LM1_SHOTS || '';
 // The spec's "New wording", letter for letter.
 const W = { btn: (n) => 'Your mistakes (' + n + ')', title: 'Your mistakes', one: 'Practice your blunder', more: (n) => 'Practice your ' + n + ' blunders',
   open: 'You blundered here in your game. Find a better move.', played: (san) => 'You played ' + san, solved: 'Solved!', alt: 'Solved (another way!)',
-  first: 'That is the move. I will ask you once more in 3 days.', second: 'That is the move. You have learned this one.', miss: 'Not quite', best: 'The best move was ', tip: 'This one comes back tomorrow.' };
+  first: 'That is the move. I will ask you once more in 3 days.', second: 'That is the move. You have learned this one.', retry: 'That is the move.', miss: 'Not quite', best: 'The best move was ', tip: 'This one comes back tomorrow.' };
 
 const fenAfter = (sans) => { const g = new Chess(); sans.forEach((m) => assert.ok(g.move(m), m)); return g.fen(); };
 const key = (fen) => 'my:' + fen.split(' ').slice(0, 4).join(' ');
@@ -67,7 +67,7 @@ const trainBtn = (page) => page.evaluate(() => {
 const card = (page) => page.evaluate(() => {
   const c = document.getElementById('sessionCard'), on = (e) => !!e && e.getClientRects().length > 0, tx = (q) => { const e = c.querySelector(q); return e ? e.textContent.replace(/\s+/g, ' ').trim() : null; };
   const chip = c.querySelector('p:not([class]) .mvc'), s = window.__coach.st;
-  return { shown: on(c), eyebrow: tx('.eyebrow'), place: tx('.meta span'), score: tx('.meta span + span'), title: tx('h3'), mv: tx('p.mono'), text: tx('p:not([class])'), tip: tx('p.tip'), san: chip ? chip.dataset.san : null, said: s.ses && s.ses.msg ? s.ses.msg.mv || null : null,
+  return { shown: on(c), eyebrow: tx('.eyebrow'), place: tx('.meta span'), score: tx('.meta span + span'), title: tx('h3'), mv: tx('p.mono'), text: tx('p:not([class])'), tip: tx('p.tip'), plain: tx('p.mvline'), san: chip ? chip.dataset.san : null, said: s.ses && s.ses.msg ? s.ses.msg.mv || null : null,
     fen: s.pz ? s.pz.g.fen() : null, side: s.pz ? s.pz.side : null, done: s.pz ? s.pz.done : null, i: s.ses ? s.ses.i : null, count: s.ses ? s.ses.count : null, rated: s.ses ? s.ses.rated : null };
 });
 const ready = (page) => page.waitForFunction(() => { const c = window.__coach.st; return c.mode === 'puzzle' && c.pz && !c.pz.wait && !c.busy; }, null, { timeout: 30000 });
@@ -104,7 +104,7 @@ const cases = [
     // scenario 2: the first puzzle
     await page.locator('#gameEnd [data-act="mistakes"]').click(); await ready(page); await settle(page);
     let c = await card(page);
-    assert.equal(c.eyebrow, W.title); assert.equal(c.place, '1 of 2'); assert.equal(c.fen, START); assert.equal(c.side, 'w');
+    assert.equal(c.eyebrow, W.title); assert.equal(c.place, '1 of 2'); assert.equal(c.fen, START); assert.equal(c.side, 'w'); assert.equal(c.plain, null, 'the plain words are a Beginner’s');
     assert.equal(c.title, 'White to move'); assert.equal(c.text, W.open); assert.equal(c.mv, W.played('e4')); assert.equal(c.rated, false);
     assert.ok((await text(page)).includes(W.open), 'on screen'); assert.ok(!/rating/.test(c.score), 'no rating on the set');
     if (!PH(vp)) assert.ok(c.shown);
@@ -123,7 +123,7 @@ const cases = [
     c = await card(page);
     assert.equal(c.place, '2 of 2'); assert.equal(c.fen, AFTER4); assert.equal(c.said, W.played('Qh5')); assert.equal(c.text, W.open);
     assert.match(c.mv, /^You played \S+h5$/, 'the move line, the piece as a figurine as on every move line of the app: ' + c.mv);
-    c = await play(page, 'a2', 'a3');
+    c = await play(page, 'c4', 'a6'); // the bishop is given away: a plainly bad move
     assert.equal(c.title, W.miss); assert.ok(c.text.startsWith(W.best) && c.text.endsWith('.'), c.text); assert.equal(c.san, 'Nf3'); assert.equal(c.tip, W.tip); assert.equal(c.mv, null);
     p = await profNow(page);
     assert.equal(p.rating, before.rating); assert.equal(p.rn, before.rn); assert.equal(JSON.stringify(p.puz), before.puz);
@@ -133,7 +133,7 @@ const cases = [
     // LM-D11: Try again is practice
     await G.retryBtn(page).click(); await settle(page, 300);
     c = await play(page, 'g1', 'f3');
-    assert.equal(c.title, W.solved); assert.equal(c.text, 'That is the move.'); assert.equal(c.tip, W.tip, 'it still comes back tomorrow');
+    assert.equal(c.title, W.solved); assert.equal(c.text, W.retry, 'the table, letter for letter'); assert.equal(c.tip, W.tip, 'it still comes back tomorrow');
     const q = await profNow(page);
     assert.deepEqual(q.mist, p.mist, 'criterion 9: it does not count as a solve'); assert.deepEqual(q.days[dkey()], p.days[dkey()]); assert.equal(q.rating, before.rating);
     // the set ends as Review missed does; nothing is due, so Train's button is off and the end card's button is gone
@@ -304,21 +304,112 @@ const cases = [
     await page.evaluate(() => window.__v.end && window.__v.end());
     await next(page); await ready(page); await settle(page, 900);
     assert.equal((await said(page)).length, 1, 'the next opening line is not read');
-    await play(page, 'a2', 'a3'); await page.waitForFunction(() => window.__v.said.length >= 2, null, { timeout: 15000 }); await settle(page, 900);
+    await play(page, 'c4', 'a6'); await page.waitForFunction(() => window.__v.said.length >= 2, null, { timeout: 15000 }); await settle(page, 900);
     s = await said(page); assert.equal(s.length, 2, 'read once'); assert.match(s[1], /^Not quite\. The best move was knight to f3\./); noDash(s[1]);
     return page;
   }],
   // ---------- a Beginner (DESIGN.md: no notation) and criterion 12 ----------
   ['AC12: a Beginner gets the same words without the notation line; light and dark, nothing on Train moves sideways', async (vp) => {
-    const page = await newPage(vp, prof({ unlockAll: true, mist: [ent(START, 'd2d4', 'e4')] }), { tab: 'train' });
+    const page = await newPage(vp, prof({ unlockAll: true, mist: [ent(AFTER4, 'g1f3', 'Qh5')] }), { tab: 'train' });
     await page.emulateMedia({ colorScheme: 'dark' }); await toTrain(page, vp);
     const b = await trainBtn(page); assert.equal(b.text, W.btn(1)); assert.ok(b.scrollW <= b.vw && b.right <= b.vw);
     await shot(page, 'train-dark-' + vp.width);
     await startTrain(page, vp);
     let c = await card(page); assert.equal(c.text, W.open); assert.equal(c.mv, null, 'no notation line for a Beginner');
+    assert.equal(c.plain, 'You played queen to h5', 'LM-D17: the move in plain words');
     assert.ok((await text(page)).includes(W.open));
-    c = await play(page, 'd2', 'd4'); assert.equal(c.title, W.solved); assert.equal(c.text, W.first);
+    c = await play(page, 'g1', 'f3'); assert.equal(c.title, W.solved); assert.equal(c.text, W.first);
     const sw = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, vw: window.innerWidth })); assert.ok(sw.sw <= sw.vw);
+    return page;
+  }],
+  // ---------- fix round 1 ----------
+  ['LM-D20: in a level position another move as good as the best is "Solved (another way!)"; a plainly bad one is "Not quite"', async (vp) => {
+    const page = await newPage(vp, club({ rating: 1400, rn: 9, mist: [ent(START, 'd2d4', 'f3')] }), { tab: 'train' });
+    await startTrain(page, vp);
+    let c = await play(page, 'e2', 'e4');
+    assert.equal(c.title, W.alt); assert.equal(c.text, W.first);
+    let p = await profNow(page); assert.deepEqual([p.mist[0].ok, p.mist[0].n, p.rating, p.rn], [1, 1, 1400, 9]);
+    assert.deepEqual(page.errors, []); await page.context().close();
+    const bad = await newPage(vp, club({ mist: [ent(START, 'd2d4', 'f3')] }), { tab: 'train' });
+    await startTrain(bad, vp);
+    c = await play(bad, 'g2', 'g4');
+    assert.equal(c.title, W.miss); assert.equal(c.san, 'd4'); assert.equal(c.tip, W.tip);
+    p = await profNow(bad); assert.deepEqual([p.mist[0].ok, p.mist[0].n], [0, 1]);
+    return bad;
+  }],
+  ['LM-D19: take back after the game has ended: the puzzle of a blunder no longer in the game is removed when it was never tried', async (vp) => {
+    const page = await newPage(vp, club(), { game: GAMETB(), tab: 'play' });
+    let ec = await mate(page, vp);
+    assert.deepEqual(ec.small, [W.one, 'New game', 'Home']); assert.equal((await profNow(page)).mist.length, 1);
+    const undo = async (n) => { await page.evaluate(() => document.getElementById('undoBtn').click()); await page.waitForFunction((k) => window.__coach.hist().length === k && !window.__coach.st.busy, n, { timeout: 30000 }); await settle(page); };
+    await undo(8); // the mating move only: the blunder (4. a3) is still in the game
+    assert.equal((await profNow(page)).mist.length, 1, 'still in the game: kept');
+    await undo(6); // 4. a3 and its reply
+    assert.deepEqual((await profNow(page)).mist, [], 'never tried: removed'); assert.deepEqual((await saved(page)).mist, []);
+    ec = await mate(page, vp);
+    assert.deepEqual(ec.small, ['New game', 'Home'], 'the end card follows'); assert.deepEqual((await profNow(page)).mist, []);
+    await toTrain(page, vp); assert.equal((await trainBtn(page)).text, W.btn(0), 'Train follows');
+    return page;
+  }],
+  ['LM-D19: take back after the game has ended: a puzzle that was tried stays; the game finished again leaves it as it is', async (vp) => {
+    if (PH(vp)) return { skip: 'on a phone the finished game’s board cannot be reached again after its puzzle was practised (its end card is gone once seen), so there is nothing to take back; the rule itself is in tests/lm1.test.js' };
+    const page = await newPage(vp, club(), { game: GAMETB(), tab: 'play' });
+    await mate(page, vp);
+    await page.locator('#gameEnd [data-act="mistakes"]').click(); await ready(page);
+    const c = await play(page, 'h5', 'h3'); assert.equal(c.title, W.miss); // the mate was there
+    const tried = (await profNow(page)).mist; assert.equal(tried[0].n, 1);
+    await next(page); await finished(page); await page.locator('#sessionCard [data-act="home"]').click(); await goTab(page, 'play'); await settle(page);
+    const undo = async (n) => { await page.evaluate(() => document.getElementById('undoBtn').click()); await page.waitForFunction((k) => window.__coach.hist().length === k && !window.__coach.st.busy, n, { timeout: 30000 }); await settle(page); };
+    await undo(8); await undo(6);
+    assert.deepEqual((await profNow(page)).mist, tried, 'tried: it stays, as it was');
+    const ec = await mate(page, vp);
+    assert.deepEqual(ec.small, ['New game', 'Home'], 'it is no longer this game’s'); assert.deepEqual((await profNow(page)).mist, tried);
+    // and a blunder still in the game: finishing again does not put its tried puzzle back to "due now"
+    const p2 = await newPage(vp, club(), { game: GAMETB(), tab: 'play' });
+    await mate(p2, vp);
+    await p2.locator('#gameEnd [data-act="mistakes"]').click(); await ready(p2); await play(p2, 'h5', 'h3');
+    const t2 = (await profNow(p2)).mist;
+    await next(p2); await finished(p2); await p2.locator('#sessionCard [data-act="home"]').click(); await goTab(p2, 'play'); await settle(p2);
+    await p2.evaluate(() => document.getElementById('undoBtn').click()); await p2.waitForFunction(() => window.__coach.hist().length === 8 && !window.__coach.st.busy, null, { timeout: 30000 }); await settle(p2);
+    await mate(p2, vp);
+    assert.deepEqual((await profNow(p2)).mist, t2);
+    assert.deepEqual(p2.errors, []); await p2.context().close();
+    return page;
+  }],
+  ['LM-D15: a learned position blundered again in a later game comes back, due now', async (vp) => {
+    const page = await newPage(vp, club({ mist: [ent(START, 'c2c4', 'f3', { n: 2, done: true, dt: NOW - 2 * DAY, t: NOW - 9 * DAY })] }), { game: GAME2(), tab: 'play' });
+    await toTrain(page, vp); assert.equal((await trainBtn(page)).text, W.btn(0));
+    const ec = await mate(page, vp);
+    assert.deepEqual(ec.small, [W.more(2), 'New game', 'Home']);
+    const e = (await profNow(page)).mist.filter((x) => x.id === key(START));
+    assert.equal(e.length, 1); assert.deepEqual([e[0].done, e[0].ok, e[0].best, e[0].was, 'dt' in e[0]], [false, 0, 'd2d4', 'e4', false]); assert.equal(await dueNow(page), 2);
+    return page;
+  }],
+  ['LM-D18: after a restart the finished game’s end card has no button while none of its puzzles is due, and has it again when one is (phones too)', async (vp) => {
+    const over = () => game(SANS.concat(['Qxf7#']), { level: 4, recorded: true, unseen: true, mist: [key(AFTER4)], mistMade: [key(AFTER4)] });
+    const p = club({ mist: [ent(AFTER4, 'g1f3', 'Qh5', { n: 1, due: dayStart(1) })] }); // missed today
+    const see = async (page) => { if (PH(vp)) await openGame(page, vp); else await goTab(page, 'play'); await page.waitForFunction(() => !document.getElementById('gameEnd').hidden && !!document.querySelector('#gameEnd .ec-btns')); await settle(page); return endCard(page, '#gameEnd'); };
+    const today = await newPage(vp, p, { game: over(), tab: 'play' });
+    assert.deepEqual((await see(today)).small, ['New game', 'Home'], 'none due: not shown');
+    assert.deepEqual(today.errors, []); await today.context().close();
+    const page = await newPage(vp, p, { game: over(), tab: 'play', clock: dayStart(1) + 9 * 3600000 });
+    const ec = await see(page);
+    assert.deepEqual(ec.small, [W.one, 'New game', 'Home'], 'due again: it shows again on that card');
+    const box = await page.evaluate(() => { const b = document.querySelector('#gameEnd [data-act="mistakes"]').getBoundingClientRect(); return { l: b.left, r: b.right, h: b.height, vw: window.innerWidth, sw: document.documentElement.scrollWidth, lines: Math.round(b.height / 44) }; });
+    assert.ok(box.l >= 0 && box.r <= box.vw && box.sw <= box.vw && box.h >= 44 && box.h < 60, 'on one line, inside the screen ' + JSON.stringify(box));
+    await shot(page, 'end-restart-' + vp.width);
+    await page.locator('#gameEnd [data-act="mistakes"]').click(); await ready(page);
+    const c = await card(page); assert.equal(c.place, '1 of 1'); assert.equal(c.fen, AFTER4);
+    return page;
+  }],
+  ['Finding 8: a kept puzzle whose answer or played move cannot be played in its position is dropped when the profile is read, never dealt', async (vp) => {
+    const kings = '8/8/8/8/8/8/8/K6k w - - 0 1'; // not a position that can be played (no legal game)
+    const page = await newPage(vp, club({ mist: [ent(START, 'e2e5', 'e4', { t: NOW - 3 * DAY }), ent(AFTER4, 'g1f3', 'Qh5'), ent(MATEPOS, 'h5f7', 'Qh7', { t: NOW - 4 * DAY }), ent(kings, 'a1a2', 'Ka2')] }), { tab: 'train' });
+    await toTrain(page, vp);
+    assert.equal((await trainBtn(page)).text, W.btn(1));
+    assert.deepEqual((await profNow(page)).mist.map((e) => e.id), [key(AFTER4)]);
+    await page.locator('#mistakesBtn').click(); await ready(page);
+    const c = await card(page); assert.equal(c.place, '1 of 1'); assert.equal(c.fen, AFTER4);
     return page;
   }]
 ];

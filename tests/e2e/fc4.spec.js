@@ -353,6 +353,10 @@ const cases = [
     await A.waitForFunction(() => window.__coach.getProf().games.length === 1, null, { timeout: 10000 });
     assert.deepEqual((await profOf(A)).games.map((g) => [g.r, g.id]), [['W', 'f-' + gid]]);
     assert.equal((await card(A)).rows.length, 0, 'a finished game leaves the card');
+    // LM1 (LM-D1, scenario 12): a friend game that ended and went into the history makes no blunder puzzle, on either phone
+    await B.waitForFunction(() => window.__coach.getProf().games.length === 1, null, { timeout: 10000 });
+    for (const pg of [A, B]) assert.deepEqual((await profOf(pg)).mist, [], 'no puzzle from a friend game');
+    assert.equal(await B.locator('#gameEnd [data-act="mistakes"]').count(), 0, 'and no practice button on its end card');
     return [A, B];
   }],
   ['Scenario 5, FC-D6, FC-D26: the time line follows the server clock; a move after the deadline shows the game lost on time on both phones', async (vp, fb) => {

@@ -118,8 +118,13 @@ test('LM-D13: merge: a puzzle on one side only is kept; a finished one stays fin
   let busy = one; for (let i = 0; i < 5; i++) busy = M.record(busy, id, false, day(i)).list; // 5 tries, never solved
   assert.equal(M.merge(busy, fin)[0].done, true); assert.equal(M.merge(fin, busy)[0].done, true);
   assert.equal(M.due(M.merge(busy, fin), day(400)).length, 0, 'it never comes back');
-  const again = M.add(M.merge(busy, fin), [it(FEN1, 'e2e4', 'f3')], day(9));
-  assert.deepEqual(again.ids, [], 'a finished one is not made again'); assert.equal(M.live(again.list).length, 0);
+  // LM-D15: blundered again in a later game: it comes back, due now, to be solved on two days again
+  const again = M.add(M.merge(busy, fin), [it(FEN1, 'd2d4', 'a3')], day(9));
+  assert.deepEqual(again.ids, [id]); assert.equal(again.list.length, 1);
+  const e = again.list[0];
+  assert.deepEqual([e.done, e.ok, e.due, e.t, e.best, e.was], [false, 0, day(9), day(9), 'd2d4', 'a3']); assert.equal(M.due(again.list, day(9)).length, 1);
+  let r = M.record(again.list, id, true, day(9)); assert.equal(r.state, 'again');
+  r = M.record(r.list, id, true, day(12)); assert.equal(r.state, 'learned');
 });
 
 test('LM-D6 in a merge: two full copies give 30, the newest', () => {
@@ -205,7 +210,7 @@ test('LM-D1, scenario 12: puzzles are made in one place only, the step that reco
   const app = read('src/js/app.js');
   assert.equal((app.match(/Mistakes\.add\(/g) || []).length, 1);
   const fin = app.slice(app.indexOf('  function finishGame() {'), app.indexOf('  /* LM1 (LM-D2, D3): the player'));
-  assert.ok(fin.includes('Mistakes.add(prof.mist, gameBlunders(), Date.now())'), 'in finishGame, with the game put in the history');
+  assert.ok(fin.includes('var bl = gameBlunders()') && fin.includes('Mistakes.add(prof.mist, bl.filter('), 'in finishGame, with the game put in the history');
   assert.ok(fin.indexOf('prof.games.unshift(') < fin.indexOf('Mistakes.add(') && fin.indexOf('Mistakes.add(') < fin.indexOf('saveProfile()'), 'LM-D4: the same step');
   // the friend game's own record (frSettle) is the only other place a game goes into the history
   const pushes = app.split('\n').filter((l) => l.includes('prof.games.unshift('));
@@ -217,4 +222,61 @@ test('LM-D1, scenario 12: puzzles are made in one place only, the step that reco
   const rec = app.slice(app.indexOf('  function recordMistake('), app.indexOf('  function mistSolved('));
   assert.ok(!/prof\.rating|prof\.rn|prof\.puz\b/.test(rec)); assert.ok(/d\.puz\+\+/.test(rec));
   assert.match(app, /function recordPuzzle\(p, ok\) \{\n    if \(p\.mist\) return recordMistake\(p, ok\);/);
+});
+
+test('LM-D15 in a merge: between a learned record and a live one of the same position, the later event wins, both directions', () => {
+  const base = M.add([], [it(FEN1, 'e2e4', 'f3')], NOW).list, id = base[0].id;
+  let fin = M.record(base, id, true, NOW).list; fin = M.record(fin, id, true, day(3) + 500).list; // learned on day 3
+  assert.equal(fin[0].done, true); assert.equal(fin[0].dt, day(3) + 500, 'the time it was learned');
+  const later = M.add(fin, [it(FEN1, 'e2e4', 'f3')], day(5)).list; // blundered again on day 5, on one device
+  assert.equal(later[0].done, false);
+  assert.equal(M.merge(later, fin)[0].done, false, 'the new blunder is later than the learning'); assert.equal(M.merge(fin, later)[0].done, false);
+  assert.deepEqual(M.merge(fin, later), later); assert.deepEqual(M.merge(later, fin), later);
+  // the other device still has the copy from before it was learned, with more tries: the learning is later
+  let stale = base; for (let i = 0; i < 6; i++) stale = M.record(stale, id, false, NOW + i).list;
+  assert.equal(M.merge(stale, fin)[0].done, true); assert.equal(M.merge(fin, stale)[0].done, true);
+  // learned again after the new blunder: done wins over the day 5 copy
+  let fin2 = M.record(later, id, true, day(5)).list; fin2 = M.record(fin2, id, true, day(8)).list; assert.equal(fin2[0].done, true);
+  assert.equal(M.merge(later, fin2)[0].done, true); assert.equal(M.merge(fin2, later)[0].done, true);
+  assert.equal(M.merge(fin, fin2)[0].dt, day(8)); assert.equal(M.merge(fin2, fin)[0].dt, day(8), 'two learned records: the later one');
+});
+
+test('LM-D5 in a merge (review finding 6): a repeat wins over the stale copy on another device, whichever has more tries, both directions', () => {
+  const base = M.add([], [it(FEN1, 'e2e4', 'f3')], NOW).list, id = base[0].id;
+  let stale = M.record(base, id, true, NOW).list; // solved once, 1 try, not due
+  let busy = base; for (let i = 0; i < 4; i++) busy = M.record(busy, id, false, NOW + i).list; // 4 tries
+  const rep = M.add(base, [it(FEN1, 'd2d4', 'a3')], day(2)).list; // the repeat, on a device with 0 tries
+  for (const other of [stale, busy]) for (const m of [M.merge(rep, other), M.merge(other, rep)]) {
+    assert.deepEqual([m[0].ok, m[0].due, m[0].best, m[0].t], [0, day(2), 'd2d4', day(2)], 'due now and unsolved, as the repeat left it');
+  }
+  // the same making on both sides: the copy with more tries (LM-D13), a tie keeps the device's
+  assert.equal(M.merge(stale, busy)[0].n, 4); assert.equal(M.merge(busy, stale)[0].n, 4);
+});
+
+test('LM-D19: a puzzle whose blunder left the game is removed if never tried, kept if tried or learned', () => {
+  let l = M.add([], [it(FEN1, 'e2e4', 'f3'), it(FEN2, 'd2d4', 'g4')], NOW).list; const a = l[0].id, b = l[1].id;
+  assert.deepEqual(M.drop(l, [a]).map((e) => e.id), [b]);
+  l = M.record(l, a, false, NOW).list;
+  assert.equal(M.drop(l, [a, b, 'my:none']).length, 1, 'the tried one stays'); assert.equal(M.drop(l, [a, b])[0].id, a);
+  assert.deepEqual(M.drop(l, []), l); assert.deepEqual(M.drop(l, null), l);
+});
+
+test('finding 5: what is known about a learned record pushed out by the cap', () => {
+  // 30 learned records are kept; the 31st learned pushes the oldest learned one out. A copy of that one on a device that
+  // never synced since can then come back through a merge: nothing on this side remembers it. (Reported: not solved here.)
+  let l = [];
+  for (let i = 0; i < 31; i++) { l = M.add(l, [it(fenN(i), 'a1b1', 'Kb1')], NOW + i * 1000).list; const id = M.key(fenN(i)); l = M.record(l, id, true, NOW + i * 1000).list; l = M.record(l, id, true, day(3) + i * 1000).list; }
+  assert.equal(l.length, 30); assert.ok(l.every((e) => e.done)); assert.ok(!l.some((e) => e.id === M.key(fenN(0))), 'the one learned first went');
+  assert.ok(l.some((e) => e.id === M.key(fenN(30))), 'the newest learned is kept: by the time it was learned');
+});
+
+test('LM-D20: one rule for "as good as the best move", shared by the grader and the blunder puzzles; LM-D17: a Beginner reads the move in plain words', () => {
+  const app = read('src/js/app.js');
+  assert.match(app, /function asGood\(best, mine\) \{ return best - mine <= BEST_LOSS \|\| \(best > MW && mine > MW\); \}/);
+  assert.equal((app.match(/BEST_LOSS/g) || []).length, 2, 'the margin is written once and used once');
+  assert.match(app, /if \(asGood\(best\.score, mine\)\) cls = 'best';/, 'the grader');
+  assert.match(app, /P\.p\.mist \? asGood\(/, 'the blunder puzzle');
+  assert.ok(app.includes("best > MW ? mine > MW && mine >= best - 2 : (mine >= best - 60 && mine >= 200)"), 'the bank puzzles’ own rule is unchanged');
+  assert.ok(app.includes("'You played ' + "), 'the move line');
+  assert.match(app, /mvPlain: 'You played ' \+ PNAME\[/);
 });

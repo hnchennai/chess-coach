@@ -293,6 +293,10 @@
     return null;
   }
 
+  /* The grader's "best move" margin, in centipawns, and its rule: a move is as good as the best one when it loses no more than
+     that against the best line, or both still force mate. LM1 (LM-D20): the player's own blunder puzzles use the same rule. */
+  var BEST_LOSS = 20;
+  function asGood(best, mine) { return best - mine <= BEST_LOSS || (best > MW && mine > MW); }
   function gradeUserMove(fenBefore, mv, gAfter, color) {
     var D = 12;
     return Brain.analyse(fenBefore, { depth: D, multipv: 3, fbDepth: 3 }).then(function (a) {
@@ -303,7 +307,7 @@
       return p.then(function (mine) {
         var loss = best.score - mine, cls;
         var missedMate = best.score > MW && mine <= MW, allowsMate = mine < -MW && best.score >= -MW;
-        if (loss <= 20 || (best.score > MW && mine > MW)) cls = 'best';
+        if (asGood(best.score, mine)) cls = 'best';
         else if (allowsMate) cls = 'blund';
         else if (missedMate) cls = mine > 300 ? 'inacc' : 'mist';
         else if (loss <= 60) cls = 'good';
@@ -1954,6 +1958,7 @@
     var n = G.history().length;
     [st.ann, st.notes, st.tags].forEach(function (o) { Object.keys(o).forEach(function (k) { if (+k >= n) delete o[k]; }); });
     st.sel = null; resetHints(); st.recorded = false; st.opp = null;
+    mistTakenBack(); /* LM1 (LM-D19) */
     var prev = st.notes[n - 1]; st.evalW = prev && typeof prev.ev === 'number' ? prev.ev : 0;
     if (prev && prev.side === 'e') st.opp = { san: G.history()[n - 1], why: prev.why };
     if (st.goal && st.goal.status === 'failed' && st.goal.type !== 'win') { st.goal.status = 'active'; st.goal.kept = false; }
@@ -1977,7 +1982,7 @@
     st.goal = opts.goal || null;
     G.reset(); st.ann = {}; st.notes = {}; st.tags = {}; st.sel = null; resetHints(); st.evalW = 20; st.flipped = false; st.over = false; st.recorded = false; st.opp = null; st.think = null;
     st.unseen = false; st.fbPre = null; /* G-D36: a new game ends the old game's result card */
-    st.mist = []; /* LM1: the old game's end card button goes with it */
+    st.mist = []; st.mistMade = []; /* LM1: the old game's end card button goes with it */
     st.fb = st.user === 'w'
       ? { cls: 'info', sym: '♙', title: 'Your move', mv: 'You play White', noSan: true, start: true, text: 'Grab the center. ' + mvcSan(START_FEN, 'e4') + ' or ' + mvcSan(START_FEN, 'd4') + ' are the classic first moves. Tap a piece to see where it can go.', tip: '<b>First 10 moves:</b> center pawns, knights and bishops out, then castle.' }
       : { cls: 'info', sym: '♙', title: 'Engine to move', mv: 'You play Black', noSan: true, start: true }; /* start: the game's opening line, before any move is talked about (FS1 fix 2b) */
@@ -2054,7 +2059,11 @@
     prof.games.unshift({ id: 'g' + Date.now(), d: Date.now(), r: r.r, user: st.user, level: st.level, acc: s.acc, counts: s.counts, tags: s.tags, sans: G.history(), ann: st.ann });
     prof.games = prof.games.slice(0, 30); dayRec().games++;
     /* LM1 (LM-D1 to D5): each blunder of the player's in this finished game becomes a puzzle of their own; st.mist: this game's */
-    var mk = Mistakes.add(prof.mist, gameBlunders(), Date.now()); prof.mist = mk.list; st.mist = mk.ids;
+    /* A game finished again (a take back after its end, LM-D19; or recorded again at an app start): the puzzles it already made are left as they are */
+    var bl = gameBlunders(), had = st.mist || [], idOf = function (b) { return Mistakes.key(b.fen); };
+    var mk = Mistakes.add(prof.mist, bl.filter(function (b) { return had.indexOf(idOf(b)) === -1 || !mistOf(idOf(b)); }), Date.now()); prof.mist = mk.list;
+    st.mist = bl.map(idOf).filter(function (id, i, a) { return a.indexOf(id) === i && !!mistOf(id); });
+    st.mistMade = (st.mistMade || []).concat(mk.made).filter(function (id, i, a) { return a.indexOf(id) === i && st.mist.indexOf(id) > -1; });
     if (r.r === 'W' && booted) { rateHappy = true; cheer(); } /* D2 (DP-D4): a won game is a happy moment, asked after its end card. U3: and a cheer */
     st.think = null; saveProfile();
     /* F-D19: the saved game must say it is recorded, or the next app start records it again (the player's own last move
@@ -2073,6 +2082,21 @@
       if (m && m.san !== sans[k]) out.push({ fen: g.fen(), best: keyOf(m), was: sans[k] });
     });
     return out;
+  }
+  /* LM-D19: a take back after the game has ended. A puzzle this game made whose blunder is no longer in the game is removed
+     if it was never tried; one that was tried stays (it is no longer this game's: the end card does not count it). */
+  function mistTakenBack() {
+    var had = st.mist || []; if (!had.length) return;
+    var now = gameBlunders().map(function (b) { return Mistakes.key(b.fen); }), here = function (id) { return now.indexOf(id) > -1; }, made = st.mistMade || [];
+    if (had.every(here)) return;
+    prof.mist = Mistakes.drop(prof.mist, made.filter(function (id) { return !here(id); }));
+    st.mist = had.filter(here); st.mistMade = made.filter(here); saveProfile();
+  }
+  /* Finding 8: a kept puzzle whose position cannot be set up, or whose answer or played move cannot be played there, is
+     dropped when the profile is read (app start, a merge): never dealt. */
+  function mistClean() {
+    var l = prof.mist || [], ok = l.filter(function (e) { try { var g = new Chess(); return g.load(e.fen) && !g.game_over() && !!findMove(g, e.best) && !!new Chess(e.fen).move(e.was); } catch (x) { return false; } });
+    if (ok.length !== l.length) prof.mist = ok;
   }
   /* LM-D8: this game's blunder puzzles that are due now, in the order played (the end card's button, and its set). */
   function gameMist() {
@@ -2185,7 +2209,7 @@
         stepEnd(s.unit && s.part ? s.unit : null, 'session', passed, s) + slotHost('step', s);
     } else {
       var mt = (plain() && msg.titlePlain) || msg.title; /* D24: no notation in a Beginner's quiz title */
-      body = '<div class="sesav">' + Avatar.coach(msgMood(msg), 52) + '</div>' + (mt ? '<h3' + (s.end ? ' class="ec-title" tabindex="-1"' : '') + '>' + esc(speak(mt)) + '</h3>' : '') + (msg.mv && !plain() ? '<p class="mono">' + figs(esc(msg.mv)) + '</p>' : '') + (msg.text ? '<p>' + speak(msg.text) + '</p>' : '') + (msg.tip ? '<p class="tip" style="margin-top:10px">' + speak(msg.tip) + '</p>' : '') +
+      body = '<div class="sesav">' + Avatar.coach(msgMood(msg), 52) + '</div>' + (mt ? '<h3' + (s.end ? ' class="ec-title" tabindex="-1"' : '') + '>' + esc(speak(mt)) + '</h3>' : '') + (msg.mv && !plain() ? '<p class="mono">' + figs(esc(msg.mv)) + '</p>' : '') + (msg.mvPlain && plain() ? '<p class="mvline">' + esc(msg.mvPlain) + '</p>' : '') + (msg.text ? '<p>' + speak(msg.text) + '</p>' : '') + (msg.tip ? '<p class="tip" style="margin-top:10px">' + speak(msg.tip) + '</p>' : '') +
         (s.canNext ? '<div class="row2 sesnext"><button class="btn primary" type="button" data-act="next">Next ›</button>' + (s.canRetry ? '<button class="btn" type="button" data-act="retry">Try again</button>' : '') + '</div>' : '') +
         (s.end ? stepEnd(s.unit, 'session', s.end.passed, s) + slotHost('step', s) : ''); /* an endgame drill that is over */
     }
@@ -2278,7 +2302,11 @@
     st.pz = { p: p, g: g, side: side, step: 0, done: false, wait: !!(p.pre && p.last), counted: !!st.ses.cnt };
     var goal = p.themes.indexOf('mateIn1') > -1 ? 'Find the checkmate.' : p.themes.indexOf('mateIn2') > -1 ? 'Find mate in 2.' : p.themes.indexOf('mateIn3') > -1 ? 'Find the forced mate.' : 'Find the best move.';
     /* LM1 (LM-D3, the spec's table): one of the player's own blunders opens with its own words and the move they played */
-    if (p.mist) st.ses.msg = { title: (side === 'w' ? 'White' : 'Black') + ' to move', text: 'You blundered here in your game. Find a better move.', mv: 'You played ' + p.was };
+    if (p.mist) {
+      var pm = new Chess(p.fen).move(p.was) || { piece: 'p', to: '', flags: '' }; /* LM-D17: a Beginner reads the move in plain words */
+      st.ses.msg = { title: (side === 'w' ? 'White' : 'Black') + ' to move', text: 'You blundered here in your game. Find a better move.', mv: 'You played ' + p.was, mvPlain: 'You played ' + PNAME[pm.piece] + (pm.captured ? ' takes on ' : ' to ') + pm.to };
+      if (/[kq]/.test(pm.flags)) st.ses.msg.mvPlain = 'You castled';
+    }
     else st.ses.msg = { title: (side === 'w' ? 'White' : 'Black') + ' to move', text: goal + (p.sol.length > 1 ? ' It takes ' + Math.ceil(p.sol.length / 2) + ' moves.' : '') + (st.pz.wait ? ' Watch their move first.' : '') };
     render();
     if (st.pz.wait) {
@@ -2296,12 +2324,14 @@
     if (mateOk) return puzzleAdvance(true, !!P.p.mist && !exact); /* LM1 (scenario 10): in a blunder puzzle another move that mates is solved another way */
     if (exact) return puzzleAdvance(isLast);
     st.busy = true; render();
-    Brain.analyse(fenB, { depth: 12, multipv: 1, fbDepth: 3 }).then(function (r0) {
+    /* LM1 (LM-D20): a blunder puzzle is judged as the grader judges a move: three lines, and the move's own line when it is one of them */
+    Brain.analyse(fenB, { depth: 12, multipv: P.p.mist ? 3 : 1, fbDepth: 3 }).then(function (r0) {
       return Brain.analyse(g.fen(), { depth: 11, multipv: 1, fbDepth: 2 }).then(function (r1) {
         if (st.pz !== P) return; /* G2b: the set was parked or ended meanwhile: this answer is dropped, the puzzle is dealt again on Resume */
         st.busy = false;
         var best = r0[0] ? r0[0].score : 0, mine = r1[0] ? -r1[0].score : 0;
-        var ok = best > MW ? mine > MW && mine >= best - 2 : (mine >= best - 60 && mine >= 200);
+        var hit = P.p.mist ? r0.filter(function (x) { return uciEq(x.uci, keyOf(mv)); })[0] : null; if (hit) mine = hit.score;
+        var ok = P.p.mist ? asGood(best, mine) : best > MW ? mine > MW && mine >= best - 2 : (mine >= best - 60 && mine >= 200);
         if (ok) return puzzleAdvance(true, true);
         puzzleFail(mv, want);
       });
@@ -3496,7 +3526,7 @@
   var cloud = { game: null, prof: null, gt: null, pt: null, ready: false, busy: null, tries: 0, retry: null }, KSEEN = 'suresh-chess-coach.cloudSeen', RETRY = [2000, 5000, 15000, 60000];
   function snapshot() {
     var s = { sans: G.history(), user: st.user, level: st.level, ann: st.ann, notes: st.notes, tags: st.tags, fb: st.fb, opp: st.opp, evalW: st.evalW, flipped: st.gf, recorded: st.recorded, goal: st.goal, unseen: st.unseen, t: st.t || 0 };
-    if (st.mist && st.mist.length) s.mist = st.mist; /* LM1 (LM-D8): the finished game's own blunder puzzles, for its end card after a restart; other games keep their saved shape */
+    if (st.mist && st.mist.length) { s.mist = st.mist; s.mistMade = st.mistMade || []; } /* LM1 (LM-D8): the finished game's own blunder puzzles, for its end card after a restart; other games keep their saved shape */
     return s;
   }
   function save() { st.t = Date.now(); var s = snapshot(); lsSet(STORE, s); push('game', s); }
@@ -3521,7 +3551,8 @@
     G.reset(); saved.sans.forEach(function (m) { G.move(m); });
     st.user = saved.user || 'w'; st.level = saved.level || 2; st.ann = saved.ann || {}; st.notes = saved.notes || {}; st.tags = saved.tags || {};
     st.fb = saved.fb || null; st.opp = saved.opp || null; st.evalW = saved.evalW || 0; st.gf = !!saved.flipped; st.recorded = !!saved.recorded; st.unseen = !!saved.unseen && G.game_over(); st.fbPre = null; st.t = saved.t || 0; st.goal = saved.goal || null;
-    st.mist = Array.isArray(saved.mist) ? saved.mist.filter(function (x) { return typeof x === 'string'; }) : []; /* LM1 */
+    var strs = function (a) { return Array.isArray(a) ? a.filter(function (x) { return typeof x === 'string'; }) : []; };
+    st.mist = strs(saved.mist); st.mistMade = strs(saved.mistMade); /* LM1 */
     st.sel = null; resetHints();
     $('levelSel').value = String(st.level);
     var last = G.history({ verbose: true }).slice(-1)[0];
@@ -3556,7 +3587,7 @@
         else if ((!c || !Array.isArray(c.sans) || localT > (c.t || 0)) && G.history().length) pushGame = true;
       } catch (e) { pushGame = G.history().length > 0; }
       var before = prof;
-      if (pc) prof = Profile.merge(prof, pc); /* if this throws, nothing is pushed and the pull retries */
+      if (pc) { prof = Profile.merge(prof, pc); mistClean(); } /* if this throws, nothing is pushed and the pull retries */
       try { afterMerge(before); } catch (e) {}
       prof.provisional = false; lsSet(PSTORE, prof);
       cloud.ready = true; cloud.tries = 0; lsSet(KSEEN, true);
@@ -3894,6 +3925,7 @@
   function start(data) {
     fillLevels();
     var raw = lsGet(PSTORE), p = Profile.migrate(raw); if (p) prof = p;
+    mistClean(); /* LM1 */
     loadResume(); /* G-D19: a lesson, set or drill that was waiting when the app was closed or killed */
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') dayTurn(); }); /* D1 fix 3c */
     armDay();

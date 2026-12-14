@@ -76,7 +76,8 @@
   /* PS-D26: a puzzle's record (prof.puz) with sprint misses in it. sp: how many of its tries (n) are sprint misses made since
      the player's last try at it outside a sprint. Progress leaves those out; the next try outside a sprint clears sp, so
      they count from then on. */
-  function spOf(r) { var n = r ? int(r.n) : 0, k = r ? int(r.sp) : 0; return Math.min(k, n); }
+  /* never more than the tries that were not solved (n minus ok), never under 0; a broken n or ok reads as 0 */
+  function spOf(r) { var n = r ? int(r.n) : 0, ok = r ? int(r.ok) : 0, k = r ? int(r.sp) : 0; return Math.min(k, Math.max(0, n - ok)); }
   function missed(r) { r.sp = spOf(r) + 1; r.n = int(r.n) + 1; return r; } /* one more sprint miss on this record */
   function tried(r) { if (r) delete r.sp; return r; } /* a try outside a sprint */
   function counted(r) { return { n: (r ? int(r.n) : 0) - spOf(r), ok: r ? int(r.ok) : 0 }; } /* what Progress counts */

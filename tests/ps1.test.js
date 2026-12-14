@@ -193,7 +193,9 @@ test('PS-D26: a sprint miss is marked on the record; Progress counts the record 
   S.tried(old); assert.equal('sp' in old, false); assert.deepEqual(S.counted(old), { n: 5, ok: 3 }, 'the next try outside a sprint: the sprint misses count from now');
   assert.equal(S.tried(undefined), undefined); assert.deepEqual(S.counted(null), { n: 0, ok: 0 });
   // a broken mark is put right
-  assert.deepEqual(S.cleanRec({ n: 2, ok: 1, sp: 9 }), { n: 2, ok: 1, sp: 2 }); assert.deepEqual(S.cleanRec({ n: 2, ok: 1, sp: 'x' }), { n: 2, ok: 1 });
+  assert.deepEqual(S.cleanRec({ n: 2, ok: 1, sp: 9 }), { n: 2, ok: 1, sp: 1 }, 'never more than n minus ok'); assert.deepEqual(S.counted({ n: 2, ok: 1, sp: 9 }), { n: 1, ok: 1 }, '1 of 1');
+  assert.deepEqual(S.counted({ n: 'x', ok: 1, sp: 2 }), { n: 0, ok: 1 }); assert.deepEqual(S.counted({ n: 3, ok: 'x', sp: 9 }), { n: 0, ok: 0 }); assert.deepEqual(S.counted({ n: 2, ok: 5, sp: 3 }), { n: 2, ok: 5 }, 'ok above n: no sprint miss fits, nothing negative');
+  assert.deepEqual(S.cleanRec({ n: 'x', ok: 0, sp: 2 }), { n: 'x', ok: 0 }); [{ n: NaN, sp: 1 }, { sp: 4 }, { n: -3, ok: -1, sp: 2 }].forEach((r) => { const c = S.counted(r); assert.ok(c.n >= 0 && c.ok >= 0 && c.n === c.n, JSON.stringify(c)); }); assert.deepEqual(S.cleanRec({ n: 2, ok: 1, sp: 'x' }), { n: 2, ok: 1 });
   assert.deepEqual(S.cleanRec({ n: 2, ok: 1, sp: -1 }), { n: 2, ok: 1 }); assert.deepEqual(S.cleanRec({ n: 2, ok: 1 }), { n: 2, ok: 1 }); assert.equal(S.cleanRec(null), null);
 });
 
@@ -207,7 +209,8 @@ test('PS-D26: the profile keeps the mark through migrate and merge; the app\u201
   const o = P.merge(A, B); assert.equal(o.puz.a.sp, 1); assert.equal(o.puz.a.n, 4); assert.equal('sp' in o.puz.b, false); assert.equal(o.puz.b.n, 3);
   const app = read('src/js/app.js');
   assert.ok(/function recordPuzzle\(p, ok\) \{[\s\S]{0,260}SP\.tried\(prof\.puz\[p\.id\]\)/.test(app), 'recordPuzzle clears the mark');
-  assert.ok(/function themeStats\(\) \{[\s\S]{0,420}SP\.counted\(r\)/.test(app), 'themeStats counts without sprint misses');
+  assert.ok(/function themeStats\(\) \{[\s\S]{0,420}SP\.counted\(r\); if \(!\(c\.n > 0\)\) return;/.test(app), 'themeStats counts without sprint misses, and gives no row to a puzzle with no other try');
+  assert.ok(/function startSprint\(\) \{[\s\S]{0,260}spAway = false;/.test(app), 'fix round 2: a run that starts clears the away mark');
 });
 
 test('PS-D30: a line marked later is not counted as shown while the app is away, and is read when it is shown again', () => {

@@ -499,7 +499,13 @@ const cases = [
   }],
   ['PS-D26 (owner): Progress leaves sprint misses out of its theme scores and weakest theme; they count from the next try outside a sprint', async (vp) => {
     let page = await open(vp, club({ rating: 1100, rn: 7 }));
-    const X = await opener(page, 40); await page.context().close();
+    const X = await opener(page, 40);
+    // fix round 2: a run with misses and no other puzzle history: Progress keeps its empty note, no "0/0" row
+    await start(page, vp); await miss(page); await miss(page); await miss(page); await settle(page);
+    if (PH(vp)) await closeX(page); await goTab(page, 'progress'); await settle(page);
+    const ts = await page.evaluate(() => { const e = document.getElementById('themeStats'); return { text: e.innerText, rows: e.querySelectorAll('.thstat').length, note: !!e.querySelector('.empty-note') }; });
+    assert.equal(ts.rows, 0, 'no theme row: ' + ts.text); assert.equal(ts.note, true, 'the empty note'); assert.ok(!/0\/0/.test(ts.text), ts.text);
+    assert.deepEqual(page.errors, []); await page.context().close();
     const puz = {}; puz[X] = { n: 3, ok: 2, box: 1, due: NOW + 9 * DAY };
     page = await open(vp, club({ rating: 1100, rn: 7, puz }));
     const weak = async () => { if (PH(vp) && (await st(page, 'scr')) === 'act') await closeX(page); await goTab(page, 'progress'); await settle(page); return page.evaluate(() => document.getElementById('panel-progress').innerText); };
@@ -582,6 +588,11 @@ const cases = [
     let s = await said(); assert.equal(s.length, 1, JSON.stringify(s)); assert.ok(s[0].indexOf(W.left) > -1 && s[0].indexOf(W.isNew(2)) > -1, s[0]);
     await page.evaluate(() => window.__coach.note('x')); await settle(page, 300); await hide(page, true); await hide(page, false); await settle(page, 300);
     assert.equal((await said()).length, 1, 'read once');
+    // fix round 2: the page went away with no pageshow after it (the away mark would stay): the next run, played on screen, is read
+    await page.evaluate(() => window.dispatchEvent(new Event('pagehide'))); await settle(page, 200);
+    await page.locator('#sessionCard [data-act="sprint"]').click(); await ready(page); await solve(page);
+    await advance(page, 200000); await over(page); await settle(page, 600);
+    s = await said(); assert.equal(s.length, 2, JSON.stringify(s)); assert.ok(s[1].indexOf(W.time) > -1 && s[1].indexOf(W.other(1, 2)) > -1, s[1]);
     return page;
   }],
   ['PS-D30, PS-D8: the app’s pause ends the run and she does not start speaking as the app leaves; she reads the card on return (pause before hidden, and hidden before pause)', async (vp) => {

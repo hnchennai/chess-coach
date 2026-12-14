@@ -2460,6 +2460,7 @@
   function startSprint() {
     if (!tabOpen('train')) return;
     stow('train'); clearSession(); st.rv = null; st.af = false; rateReset();
+    spAway = false; /* fix round 2: the player is here: a result card of a run played on screen is always read */
     st.ses = { kind: 'sprint', title: SP.COPY.title, count: 0, pass: null, unit: null, part: null, rated: false, zone: 'train', i: 0, right: 0, wrong: 0, items: [], opts: { sprint: true }, msg: null,
       sp: { id: ++spRuns, clock: SP.clock(), live: false, missed: [], why: null, left: SP.LIMIT, best: null, isNew: false } };
     openAct(); switchTab('train');
@@ -3680,7 +3681,7 @@
   }
   function themeStats() {
     var out = {};
-    Object.keys(prof.puz).forEach(function (id) { var r = prof.puz[id], p = PZ_BY[id]; if (!p) return; p.themes.forEach(function (t) { if (!THEMES[t]) return; var o = out[t] || (out[t] = { n: 0, ok: 0 }), c = SP.counted(r) /* PS-D26: without sprint misses */; o.n += c.n; o.ok += c.ok; }); });
+    Object.keys(prof.puz).forEach(function (id) { var r = prof.puz[id], p = PZ_BY[id]; if (!p) return; var c = SP.counted(r); if (!(c.n > 0)) return; /* PS-D26: without sprint misses; a puzzle with no other try gives no row */ p.themes.forEach(function (t) { if (!THEMES[t]) return; var o = out[t] || (out[t] = { n: 0, ok: 0 }); o.n += c.n; o.ok += c.ok; }); });
     Object.keys(out).forEach(function (k) { out[k].pct = out[k].n ? Math.round(100 * out[k].ok / out[k].n) : 0; });
     return out;
   }

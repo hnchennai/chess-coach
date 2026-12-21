@@ -320,6 +320,10 @@ header { justify-content: space-between; align-items: center; }
 .goalcard p { margin: 0; }
 .goalcard .gstat { margin-top: 6px; font-size: 13px; color: var(--muted); }
 .trainbtns { display: flex; flex-wrap: wrap; gap: 8px; }
+/* PS1: the sprint card's "Best: 14", and the run's clock line on its set card (the digits keep their width as they count down) */
+.sp-best { margin: -4px 0 12px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.session .sp-line { color: var(--ink); font-weight: 600; }
+#sprintBtn { min-height: 44px; }
 .credit { font-size: 11px; color: var(--muted); margin: 4px 2px 0; }
 .thstat { display: grid; grid-template-columns: 8.5em minmax(0, 1fr) 4.5em; gap: 8px; align-items: center; font-size: 13px; padding: 3px 0; }
 .thstat i { display: block; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }

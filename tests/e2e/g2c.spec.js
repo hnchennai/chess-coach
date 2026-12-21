@@ -42,6 +42,9 @@ const back = (page) => page.evaluate(() => {
   ls[0]({ canGoBack: false });
 });
 const calls = (page) => page.evaluate(() => window.__app.calls.slice());
+// What the app asks of the App plugin at start, and nothing else: back (G-D18), pause (RS1, RS-D10: Rani stops) and resume
+// (PS1, PS-D30: she reads a sprint's result card on return)
+const LISTENERS = ['addListener:backButton', 'addListener:pause', 'addListener:resume'];
 const mins = async (page) => (await calls(page)).filter((c) => c === 'minimizeApp').length;
 const focusId = (page) => page.evaluate(() => (document.activeElement && document.activeElement.id) || null);
 const sheetOpen = (page) => page.evaluate(() => !document.getElementById('settingsSheet').hidden);
@@ -105,7 +108,7 @@ const cases = [
   // ---------- G-D18: the listener ----------
   ['G-D18: in the native app with the App plugin, one backButton listener is added at start, and nothing else is called', async (vp) => {
     const page = await page0(vp, club());
-    assert.deepEqual(await calls(page), ['addListener:backButton']);
+    assert.deepEqual(await calls(page), LISTENERS);
     assert.equal(await page.evaluate(() => typeof window.__coach.backPressed), 'function', 'exposed on the test hook');
     return page;
   }],
@@ -408,10 +411,10 @@ const cases = [
   }],
   ['G-D40: the App plugin next to the ads plugin: one listener; a plugin that throws or rejects, or a failed minimize, logs nothing', async (vp) => {
     let page = await newPage(vp, club(), { ads: true, init: APP() });
-    assert.deepEqual(await calls(page), ['addListener:backButton']);
+    assert.deepEqual(await calls(page), LISTENERS);
     await page.context().close();
     page = await newPage(vp, club(), { init: APP({ throws: true }) });
-    assert.deepEqual(await calls(page), ['addListener:backButton']);
+    assert.deepEqual(await calls(page), LISTENERS);
     await goTab(page, 'path');
     assert.deepEqual(page.errors, []);
     await page.context().close();

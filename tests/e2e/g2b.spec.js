@@ -848,7 +848,8 @@ const cases = [
     assert.deepEqual([L.mode, L.scr, L.tab, L.board, L.tabs], ['play', 'act', 'play', true, true]);
     assert.deepEqual(await hist(page), ['f3', 'e5', 'g4', 'Qh4#']);
     const E = await G.endCard(page, '#gameEnd');
-    assert.deepEqual([E.shown, E.title, E.main, E.small], [true, 'Checkmate', 'Review this game', ['New game', 'Home']]);
+    // LM-D8 (LM1): this game has a new blunder puzzle (g4 let in the mate), so the end card offers it first among the small buttons
+    assert.deepEqual([E.shown, E.title, E.main, E.small], [true, 'Checkmate', 'Review this game', ['Practice your blunder', 'New game', 'Home']]);
     await shot(page, 'fix1_see_the_end');
     await closeX(page);
     assert.deepEqual(await cards(page), { play: null, learn: null, train: null }, 'opened once: the card is gone');

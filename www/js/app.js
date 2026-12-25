@@ -1157,7 +1157,7 @@
     return a;
   }
   /* FS-D13: a sheet, the level check or a note lies over the full screen board: Esc and back close that first */
-  function fsCovered() { var sh = $('settingsSheet'); return !!((sh && !sh.hidden) || frSheetOpen() || Placement.isOpen() || noteCur); }
+  function fsCovered() { var sh = $('settingsSheet'); return !!((sh && !sh.hidden) || frSheetOpen() || opSheetOpen() || Placement.isOpen() || noteCur); }
   function fsRule() {
     var ends = fsEnds(), opened = false;
     if (fsWant) { fsWant = false; if (!st.fs && !ends.length && boardShown() && fsPref()) st.fs = opened = true; }
@@ -1359,7 +1359,7 @@
     if (s.kind === 'sprint') return null; /* PS1 (PS-D8): a run never waits: no Resume card, nothing saved for a restart */
     var o = s.opts || {}, k = s.kind;
     var items = k === 'puzzles' ? s.items.filter(Boolean).map(function (p) { return p.id; }) /* LM1: a blunder puzzle's id is its prof.mist id */ : k === 'safety' ? s.items.map(function (it) { return [it.p.id, it.blunder ? 1 : 0]; }) : k === 'book' ? s.items.map(function (b) { return b.id; }) : [];
-    return Flow.entryOf({ over: sesEnded(), set: { kind: k, title: s.title, unit: s.unit, part: s.part, count: s.count, pass: s.pass, rated: s.rated, theme: o.theme, review: o.review, i: s.i, right: s.right, wrong: s.wrong, counted: s.cnt, ok: s.ok, items: items, daily: o.daily || null, mist: !!o.mist,
+    return Flow.entryOf({ over: sesEnded(), set: { kind: k, title: s.title, unit: s.unit, part: s.part, count: s.count, pass: s.pass, rated: s.rated, theme: o.theme, review: o.review, i: s.i, right: s.right, wrong: s.wrong, counted: s.cnt, ok: s.ok, rhy: s.rhy || null /* OT1 */, items: items, daily: o.daily || null, mist: !!o.mist,
       drill: st.dr ? { fen: st.dr.g.fen(), moves: st.dr.moves } : null } });
   }
   function waitOn(z) { return liveZone() === z ? liveEntry() : st.park[z]; }
@@ -1405,7 +1405,7 @@
     if (e.review) opts.review = true;
     if (e.mist) opts.mist = true; /* LM1 */
     if (e.daily) opts.daily = e.daily; /* D1: still the daily puzzle of the day it was dealt, after a Resume or a restart */
-    st.ses = { kind: e.kind, title: e.title, count: e.count, pass: opts.pass, unit: e.unit || null, part: e.part || null, rated: !!e.rated, i: e.i, right: e.right, wrong: e.wrong, items: items, opts: opts, msg: null, ok: e.counted ? e.ok : null };
+    st.ses = { kind: e.kind, title: e.title, count: e.count, pass: opts.pass, unit: e.unit || null, part: e.part || null, rated: !!e.rated, i: e.i, right: e.right, wrong: e.wrong, items: items, opts: opts, msg: null, ok: e.counted ? e.ok : null, rhy: e.counted && e.rhy ? e.rhy : null /* OT1 */ };
     openAct(); switchTab(ZTAB[z]);
     nextItem(true, e.counted);
   }
@@ -1574,7 +1574,7 @@
   /* One plugin call. Always a promise; a throw becomes a rejection, so no caller can leak an error. */
   function adCall(m, a) { try { var r = a === undefined ? AD[m]() : AD[m](a); return r && typeof r.then === 'function' ? r : Promise.resolve(r); } catch (e) { return Promise.reject(e); } }
   /* A-D12: a sheet, a dialog or an offer is open: Settings, the level check, any of Rani's notes, or one of Google's forms */
-  function adOverlay() { var sh = $('settingsSheet'); return !!((sh && !sh.hidden) || frSheetOpen() || Placement.isOpen() || noteCur || ad.form || st.fs); } /* FS1 (criterion 9): nor in full screen */
+  function adOverlay() { var sh = $('settingsSheet'); return !!((sh && !sh.hidden) || frSheetOpen() || opSheetOpen() || Placement.isOpen() || noteCur || ad.form || st.fs); } /* FS1 (criterion 9): nor in full screen */
   /* Criterion 1: the slot rule's own answer for the screen the player is on (the place stripPlace names, on phones too). */
   var AD_CARD = { game: 'gameEnd', learn: 'learnEnd', step: 'sessionCard' };
   /* A-D19: on Home the banner never shares the screen with the board, moved or not. The board column is hidden on Beginner Home. */
@@ -2037,6 +2037,7 @@
       if (!t || !t.best) { render(); return; }
       if (game && !st.hintLvl) st.fbPre = st.fb; /* fix round 1: what the coach line said before the first hint */
       st.hintLvl = Math.min(3, st.hintLvl + 1);
+      if (st.mode === 'book' && st.bk && st.bk.hintPly !== st.bk.ply) { st.bk.hintPly = st.bk.ply; st.bk.hints++; } /* OT1 (OT-D8): a Hint on a move is one mistake for the rhythm, however far it is taken */
       var fb;
       if (st.hintLvl === 1) { st.arrows = []; fb = { cls: 'info', sym: '♘', title: 'Hint 1: the idea', text: t.theme.idea, tip: 'Still stuck? Tap Hint again and I’ll show you which piece to move.' }; }
       else if (st.hintLvl === 2) { st.hls = [t.best.from]; fb = { cls: 'info', sym: '♘', title: 'Hint 2: the piece', text: t.theme.idea + ' The piece to move is highlighted on ' + t.best.from + '.', tip: 'Where can it go that does the most?' }; }
@@ -2253,7 +2254,7 @@
     }
     var done = !!(first && counted); /* a counted puzzle, question or opening line comes back finished, showing its result, Next ready */
     resetHints(); st.sel = null; st.flash = null; s.canNext = false; s.canRetry = false; s.msg = null; s.end = null; s.cnt = done;
-    if (!done) s.ok = null; /* round 2, item 4: the counted item's own outcome (true: solved or right) */
+    if (!done) { s.ok = null; s.rhy = null; } /* round 2, item 4: the counted item's own outcome (true: solved or right); OT1: and an opening line's rhythm result */
     if (s.i >= s.count) return finishSession();
     if (!first) boardUp();
     /* a puzzle that was already dealt for this place is dealt again (Resume); a rated set picks one only for a new place */
@@ -2751,8 +2752,8 @@
   /* done (fix round 1, item 4): the line was already played and scored: it comes back complete, Next ready */
   function startBook(line, done) {
     st.mode = 'book';
-    st.bk = { line: line, g: new Chess(), side: line.side, ply: 0, mistakes: 0, done: false, wait: false };
-    if (done) { line.moves.forEach(function (m) { st.bk.g.move(m); }); st.bk.ply = line.moves.length; st.bk.done = true; st.ses.msg = st.ses.ok ? { title: 'Line complete, no mistakes', text: 'You know this one.' } : { title: 'Line complete' }; st.ses.canNext = true; render(); return; }
+    st.bk = { line: line, g: new Chess(), side: line.side, ply: 0, mistakes: 0, hints: 0, hintPly: -1, done: false, wait: false }; /* OT1 (OT-D8): hints: the moves a Hint was used on */
+    if (done) { line.moves.forEach(function (m) { st.bk.g.move(m); }); st.bk.ply = line.moves.length; st.bk.done = true; st.ses.msg = st.ses.rhy ? bookMsg(0, st.ses.rhy) /* OT1: a line that counted comes back with its own words */ : st.ses.ok ? { title: 'Line complete, no mistakes', text: 'You know this one.' } : { title: 'Line complete' }; st.ses.canNext = true; render(); return; }
     st.ses.msg = { title: line.name, text: 'Play your moves from memory. You’re ' + (line.side === 'w' ? 'White' : 'Black') + '.' };
     render(); bookAuto();
   }
@@ -2780,9 +2781,26 @@
   function bookHintData() { var B = st.bk, g = new Chess(B.g.fen()), m = g.move(B.line.moves[B.ply]); return m ? { best: hintMove(m), theme: { idea: 'Think about the plan of this opening: ' + (B.side === 'w' ? 'center, develop, castle.' : 'match the center, develop, castle.') } } : null; }
   function bookDone() {
     var B = st.bk, s = st.ses; B.done = true;
-    if (!s.cnt) { s.cnt = true; s.ok = B.mistakes === 0; if (B.mistakes === 0) s.right++; else s.wrong++; }
-    s.msg = said({ title: B.mistakes === 0 ? 'Line complete, no mistakes' : 'Line complete', text: B.mistakes ? B.mistakes + ' mistake' + (B.mistakes === 1 ? '' : 's') + '. Repeat it until it’s automatic.' : 'You know this one.' });
+    if (!s.cnt) { s.cnt = true; s.ok = B.mistakes === 0; if (B.mistakes === 0) s.right++; else s.wrong++; s.rhy = openCount(B); }
+    s.msg = said(bookMsg(B.mistakes, s.rhy));
     s.canNext = true; render();
+  }
+  /* OT1 (OT-D4 to D11): a finished line and the rhythm. A picked line that is due moves in it, wherever it was played (Train's
+     button, the list, the lesson's practice): a wrong move or a Hint is a mistake (OT-D8). Any other finish is practice and
+     changes nothing. Returns [mistakes, days until it comes back], or null for practice. Never the rating, the set's score or
+     the day's counts (OT-D16). */
+  function openCount(B) {
+    var r = Openings.record(prof.open, B.line.id, B.mistakes + B.hints, Date.now());
+    if (!r.res) return null;
+    prof.open = r.open; saveProfile();
+    if (st.tab === 'train') renderTrain(); /* the count and the Due marks follow at once */
+    return [r.res.mistakes, r.res.days];
+  }
+  /* The message after a line. rhy: it counted (OT-D15: when it comes back, the spec's table); the title stays the drill's
+     own. Practice: the drill's own words, as before. */
+  function bookMsg(mist, rhy) {
+    if (rhy) return { title: rhy[0] ? 'Line complete' : 'Line complete, no mistakes', text: Openings.line({ mistakes: rhy[0], days: rhy[1] }) };
+    return { title: mist === 0 ? 'Line complete, no mistakes' : 'Line complete', text: mist ? mist + ' mistake' + (mist === 1 ? '' : 's') + '. Repeat it until it’s automatic.' : 'You know this one.' };
   }
   function puzzleHintData() {
     var P = st.pz, m = findMove(P.g, P.p.sol[P.step]);
@@ -3633,7 +3651,10 @@
   function renderTrain() {
     var counts = {}; PZ.forEach(function (p) { p.themes.forEach(function (t) { counts[t] = (counts[t] || 0) + 1; }); });
     $('themeList').innerHTML = Object.keys(THEMES).filter(function (t) { return counts[t] >= 3; }).map(function (t) { return '<button class="puz" type="button" data-theme="' + t + '">' + esc(THEMES[t]) + ' <small>' + counts[t] + '</small></button>'; }).join('');
-    $('bookList').innerHTML = COURSE.BOOK.map(function (b) { return '<button class="puz" type="button" data-book="' + b.id + '">' + esc(b.name) + '</button>'; }).join('');
+    /* OT1 (OT-D12, D14): a picked line that is due shows "Due"; "Your openings (N)": how many, disabled at none */
+    var now = Date.now(), odue = Openings.due(prof.open, COURSE.BOOK, now).length, ob = $('openingsBtn');
+    $('bookList').innerHTML = COURSE.BOOK.map(function (b) { return '<button class="puz" type="button" data-book="' + b.id + '">' + esc(b.name) + (Openings.isDue(prof.open, b.id, now) ? ' <small class="duemark">' + Openings.COPY.due + '</small>' : '') + '</button>'; }).join('');
+    ob.textContent = Openings.label(odue); ob.disabled = !odue; $('openPickBtn').textContent = Openings.COPY.pick;
     $('drillList').innerHTML = UNITS.filter(function (u) { return u.apply && u.apply.type === 'drill'; }).map(function (u) { return '<button class="puz' + ((prof.course[u.id] || {}).apply ? ' done' : '') + '" type="button" data-drill="' + u.id + '">' + esc(u.title) + '</button>'; }).join('');
     var due = dueList().length, rb = $('reviewDueBtn'); rb.textContent = 'Review missed (' + due + ')'; rb.disabled = !due;
     var mine = Mistakes.due(prof.mist, Date.now()).length, mb = $('mistakesBtn'); mb.textContent = 'Your mistakes (' + mine + ')'; mb.disabled = !mine; /* LM1 (LM-D7): how many are due now */
@@ -3648,8 +3669,56 @@
     if (kind === 'review') { var d = shuffle(dueList()).slice(0, 10); if (!d.length) return; return startSession('puzzles', { title: 'Review missed puzzles', count: d.length, items: d, review: true }); }
     /* LM1 (LM-D7, D8): Train's set is up to 10 due ones; the end card's ('mine') is that game's own */
     if (kind === 'mistakes' || kind === 'mine') { var ms = kind === 'mine' ? gameMist() : Mistakes.set(prof.mist, Date.now()); if (!ms.length) return; return startSession('puzzles', { title: 'Your mistakes', count: ms.length, items: ms.map(mistPuzzle), mist: true }); }
+    /* OT1 (OT-D13): up to 4 due lines of the player's own, the longest overdue first */
+    if (kind === 'openings') { var ol = Openings.set(prof.open, COURSE.BOOK, Date.now()); if (!ol.length) return; return startSession('book', { title: Openings.COPY.title, count: ol.length, items: ol }); }
     if (kind === 'safety') { var it = safetyItems(10, prof.rating > 1300); return startSession('safety', { title: 'Safe or blunder?', count: it.length, items: it }); }
   }
+  /* ---------- OT1 (OT-D2, D3): "Pick your openings": every line with its tick, grouped by the side the player has. A tap
+     changes the tick and saves at once; there is no Save button. A sheet, as Settings: it closes with its button, Esc, the
+     phone's back button or a tap beside it. ---------- */
+  var opOpener = null;
+  function opSheetOpen() { var sh = $('openSheet'); return !!sh && !sh.hidden; }
+  function opRows(side) {
+    return COURSE.BOOK.filter(function (b) { return b.side === side; }).map(function (b) {
+      var on = Openings.picked(prof.open, b.id);
+      return '<button class="oprow" type="button" role="checkbox" aria-checked="' + on + '" data-oppick="' + esc(b.id) + '"><span class="optick" aria-hidden="true">' + (on ? '\u2713' : '') + '</span><span class="opname">' + esc(b.name) + '</span></button>';
+    }).join('');
+  }
+  function opDraw() {
+    var C = Openings.COPY, box = $('openBody'); if (!box) return;
+    box.innerHTML = [['w', C.white], ['b', C.black]].map(function (g) { return '<section class="opgroup"><h3 class="settitle">' + g[1] + '</h3>' + opRows(g[0]) + '</section>'; }).join('');
+  }
+  function opOpen() {
+    var sh = $('openSheet'); if (!sh || opSheetOpen()) return;
+    sprintEnd('left'); /* PS-D27: nothing covers a running clock */
+    Voice.stop(); /* RS-D10: a sheet opens: she stops */
+    opOpener = document.activeElement;
+    sh.innerHTML = '<div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="openTitle" tabindex="-1"><div class="sheet-top"><h2 id="openTitle">' + Openings.COPY.pick + '</h2>' +
+      '<button class="pl-x" type="button" data-act="openclose" aria-label="Close"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6 L18 18 M18 6 L6 18"/></svg></button></div>' +
+      '<div class="card oppick" id="openBody"></div></div>';
+    opDraw();
+    sh.hidden = false; document.documentElement.classList.add('sheet-open'); adSync(); /* A-D12: no banner under a sheet */
+    var pn = sh.querySelector('.sheet-panel'); if (pn) pn.focus({ preventScroll: true });
+  }
+  function opClose() {
+    var sh = $('openSheet'); if (!sh || sh.hidden) return;
+    sh.hidden = true; sh.innerHTML = '';
+    var ss = $('settingsSheet'); if ((!ss || ss.hidden) && !frSheetOpen()) document.documentElement.classList.remove('sheet-open');
+    adSync();
+    var back = opOpener && opOpener.isConnected && opOpener.offsetParent !== null ? opOpener : $('openPickBtn'); opOpener = null;
+    if (back) back.focus();
+  }
+  function opToggle(id) {
+    if (!COURSE.BOOK.some(function (b) { return b.id === id; })) return;
+    prof.open = Openings.setPick(prof.open, id, !Openings.picked(prof.open, id), Date.now()); saveProfile();
+    opDraw(); renderTrain();
+    var b = $('openSheet').querySelector('[data-oppick="' + id + '"]'); if (b) b.focus({ preventScroll: true });
+  }
+  document.addEventListener('keydown', function (e) {
+    if (!opSheetOpen()) return;
+    if (e.key === 'Escape') { if (!e.defaultPrevented) { e.preventDefault(); opClose(); } return; }
+    if (e.key === 'Tab') trapTab($('openSheet').querySelector('.sheet-panel'), e);
+  });
   function themeStart(t) { var items = pickPuzzles([t], 0, 3000, 10); startSession('puzzles', { title: 'Theme: ' + (THEMES[t] || t), count: items.length, items: items, theme: t }); }
 
   /* ---------- Progress tab ---------- */
@@ -3854,7 +3923,7 @@
   });
   document.addEventListener('keydown', function (e) {
     if (/input|select|textarea/i.test(e.target.tagName || '')) return;
-    var ss = $('settingsSheet'); if ((ss && !ss.hidden) || frSheetOpen() || Placement.isOpen()) return; /* arrow keys in a sheet must not move the lesson or review behind it */
+    var ss = $('settingsSheet'); if ((ss && !ss.hidden) || frSheetOpen() || opSheetOpen() || Placement.isOpen()) return; /* arrow keys in a sheet must not move the lesson or review behind it */
     if (st.mode === 'review') { if (e.key === 'ArrowLeft') { navTo(st.rv.ply - 1); e.preventDefault(); } if (e.key === 'ArrowRight') { navTo(st.rv.ply + 1); e.preventDefault(); } }
     if (st.mode === 'lesson') { if (e.key === 'ArrowLeft') lessonNav(-1); if (e.key === 'ArrowRight') lessonNav(1); }
   });
@@ -3995,6 +4064,7 @@
   document.addEventListener('click', function (e) {
     if (e.target && e.target.id === 'settingsSheet') { closeSettings(); return; }
     if (e.target && e.target.id === 'friendSheet') { frClose(); return; }
+    if (e.target && e.target.id === 'openSheet') { opClose(); return; } /* OT1 */
     var t = e.target.closest('button'); if (!t || t.closest('.tabs')) return;
     var d = t.dataset;
     if (d.unit) { if (!phone() && st.mode !== 'play' && st.mode !== 'review') { stow('play'); clearSession(); st.mode = 'play'; resetHints(); } /* phones: looking at a lesson's page keeps what is waiting; only starting something ends it. Wide (G-D35): the lesson or set on the board waits */ st.end = null; st.unitOpen = d.unit; switchTab('path'); render(); return; }
@@ -4077,6 +4147,9 @@
     if (d.act === 'settings') { openSettings(); return; }
     if (d.act === 'lookopen') { openSettings('look'); return; } /* U4-D1: Home's row */
     if (d.act === 'settingsclose') { closeSettings(); return; }
+    if (d.act === 'openpick') { opOpen(); return; } /* OT1 (OT-D2) */
+    if (d.act === 'openclose') { opClose(); return; }
+    if (d.oppick) { opToggle(d.oppick); return; }
     if (d.act === 'privchoices') { adChoices(); return; }
     if (d.act === 'notedone') { hideNote(); return; }
     if (d.act === 'offeryes') { answerOffer(true); return; }
@@ -4143,6 +4216,7 @@
      with nothing open: the caller then puts the app in the background, as back did before. ---------- */
   function backPressed() {
     if (frSheetOpen()) { frClose(); return true; } /* FC3: a friend sheet closes first, as its Esc */
+    if (opSheetOpen()) { opClose(); return true; } /* OT1: the picker closes, as its Esc */
     var sh = $('settingsSheet'), step = Flow.backStep({ settings: !!sh && !sh.hidden, check: Placement.isOpen(), note: !!noteCur, fs: !!st.fs, wide: !phone(), scr: st.scr, tab: st.tab });
     /* fix round 1: Close, Home and leaving drop a sticky move tip and a move preview, as the X or a tab tap does. A sheet or a
        note closes as its Esc does, which leaves a tip behind it alone (s2a). */
@@ -4474,7 +4548,7 @@
     var f = frSheet;
     if (f && f.kind === 'accept' && f.col && !f.dead && f.cold) FR.setLaunch(f.url, Date.now()); /* fix 2: Not now counts for the replay window only */
     sh.hidden = true; frSheet = null; sh.innerHTML = '';
-    var ss = $('settingsSheet'); if (!ss || ss.hidden) document.documentElement.classList.remove('sheet-open');
+    var ss = $('settingsSheet'); if ((!ss || ss.hidden) && !opSheetOpen()) document.documentElement.classList.remove('sheet-open');
     adSync();
     var back = frOpener && frOpener.isConnected && frOpener.offsetParent !== null ? frOpener : null; frOpener = null;
     if (!noFocus) { if (back) back.focus(); else focusTab(); }

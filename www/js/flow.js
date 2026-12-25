@@ -238,6 +238,9 @@
     if (s.daily) e.daily = s.daily; /* D1: the daily puzzle (a 1-puzzle set): the day it was dealt; other sets keep their saved shape */
     /* round 2: the counted item's own outcome (true: solved or right, false: missed), so it comes back as it ended */
     if (e.counted) e.ok = s.ok === true ? true : s.ok === false ? false : null;
+    /* OT1 (OT-D15): a counted opening line that moved in the rhythm: [mistakes, days until it comes back], so its result line
+       comes back with the same words. Practice has none (the message is the drill's own). */
+    if (e.counted && s.kind === 'book' && s.rhy) e.rhy = [s.rhy[0], s.rhy[1]];
     return e;
   }
   /* THE CHECK OF A SAVED ENTRY (G-D19: fail safe). zone: the tab it waits on. f: the facts of this app and this player:
@@ -262,6 +265,8 @@
     if (e.right + e.wrong !== e.i + (e.counted ? 1 : 0) || e.right + e.wrong > e.count) return false;
     if (e.counted && typeof e.ok !== 'boolean') return false; /* round 2: a counted item carries its outcome */
     if (e.theme != null && typeof e.theme !== 'string') return false;
+    /* OT1: only a counted opening line carries its rhythm result: mistakes, and 1 day with any mistake, else 1 to 30 */
+    if (e.rhy != null && !(kind === 'book' && e.counted && Array.isArray(e.rhy) && e.rhy.length === 2 && isInt(e.rhy[0], 0, 999) && isInt(e.rhy[1], 1, 30) && (!e.rhy[0] || e.rhy[1] === 1))) return false;
     if (kind !== 'puzzles' && (e.rated || e.theme || e.review)) return false;
     /* D1: the daily puzzle: one puzzle, on Train, never rated (it picks nothing), themed, a review or a lesson part */
     if (e.daily != null && !(typeof e.daily === 'string' && /^\d{4}-\d{1,2}-\d{1,2}$/.test(e.daily))) return false;

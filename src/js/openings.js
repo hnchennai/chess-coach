@@ -14,7 +14,7 @@
   if (typeof module === 'object' && module.exports) module.exports = O; else root.Openings = O;
 })(typeof window !== 'undefined' ? window : this, function () {
   'use strict';
-  var STEPS = [1, 3, 7, 14, 30], SET = 4, MAX = 300, ID = /^[A-Za-z0-9_-]{1,40}$/, NOT_ID = /^(__proto__|constructor|prototype)$/, FAR = 31, MOST = 999, DAY = 86400000;
+  var STEPS = [1, 3, 7, 14, 30], SET = 4, MAX = 300, ID = /^[A-Za-z0-9_-]{1,40}$/, NOT_ID = /^(__proto__|constructor|prototype)$/, FAR = 31, MOST = 999;
   /* The spec's wording table, letter for letter. */
   var COPY = { title: 'Your openings', pick: 'Pick your openings', white: 'As White', black: 'As Black', due: 'Due' };
 
@@ -84,11 +84,17 @@
   /* Two copies (OT-D17): per line the copy tried later wins; per tick the newer choice wins. A tie on the time is settled by
      the records themselves, so both phones end with the same state whichever merges. */
   function later(x, y) { return y.t !== x.t ? y.t > x.t : JSON.stringify(y) > JSON.stringify(x); }
-  function join(a, b) { var out = {}; Object.keys(a).forEach(function (k) { out[k] = a[k]; }); Object.keys(b).forEach(function (k) { if (!out[k] || later(out[k], b[k])) out[k] = b[k]; }); return out; }
-  /* now (the profile's merge gives it): a line record tried more than a day after now is a clock that ran ahead. It reads as
-     never tried, so it cannot win every merge to come. */
-  function sane(lines, now) { if (!(num(now) > 0)) return lines; var out = {}; Object.keys(lines).forEach(function (k) { if (lines[k].t <= now + DAY) out[k] = lines[k]; }); return out; }
-  function merge(a, b, now) { var x = norm(a), y = norm(b); return { lines: join(sane(x.lines, now), sane(y.lines, now)), pick: join(x.pick, y.pick) }; }
+  function join(a, b) { var out = {}; Object.keys(a).forEach(function (k) { out[k] = a[k]; }); Object.keys(b).forEach(function (k) { var x = own(out, k); if (!x || later(x, b[k])) out[k] = b[k]; }); return out; }
+  /* now (the profile's merge gives it): a line record tried after now is from a clock that ran ahead. It is kept, with its
+     step (a merge never deletes progress): its time becomes now, so it cannot win every merge to come, and its date is 30
+     days after that at the most, so no later load reads it as broken. */
+  function clamp(lines, now) {
+    if (!(num(now) > 0)) return lines;
+    var out = {};
+    Object.keys(lines).forEach(function (k) { var l = lines[k], t = Math.min(l.t, now); out[k] = t === l.t ? l : { step: l.step, due: Math.min(l.due, dayStart(t, STEPS[STEPS.length - 1])), t: t }; });
+    return out;
+  }
+  function merge(a, b, now) { var x = norm(a), y = norm(b); return { lines: join(clamp(x.lines, now), clamp(y.lines, now)), pick: join(x.pick, y.pick) }; }
 
   return { STEPS: STEPS, SET: SET, COPY: COPY, norm: norm, picked: picked, setPick: setPick, isDue: isDue, due: due, set: set, record: record, line: line, label: label, merge: merge };
 });

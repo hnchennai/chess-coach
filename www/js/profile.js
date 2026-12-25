@@ -226,7 +226,7 @@
     o.daily = mergeDaily(a.daily, b.daily);
     o.mist = MIST.merge(a.mist, b.mist); /* LM1 (LM-D13): per puzzle the copy with more tries wins; a finished one stays finished */
     o.sprintBest = SPRINT.mergeBest(a.sprintBest, b.sprintBest); /* PS1 (PS-D20): the higher best wins, whichever copy is newer */
-    o.open = OPEN.merge(a.open, b.open, Date.now()); /* OT1 (OT-D17): per line the copy tried later wins; per tick the newer choice wins. now: a record from a clock that ran ahead does not win for ever */
+    o.open = OPEN.merge(a.open, b.open, Date.now()); /* OT1 (OT-D17): per line the copy tried later wins; per tick the newer choice wins. now: a record from a clock that ran ahead is kept, with its time set to now, so it does not win for ever */
     o.provisional = false;
     o.t = Math.max(a.t || 0, b.t || 0);
     o.v = Math.max(a.v, b.v, V);

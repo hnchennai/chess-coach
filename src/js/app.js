@@ -4119,7 +4119,7 @@
     if (d.act === 'fsgoal') { goalShow(); return; }
     if (d.act === 'fsexit') { fsLeave(); return; }
     if (d.act === 'resume') { resumeAct(d.z); return; }
-    if (d.again) { var s = st.ses; if (s && s.zone === 'train' && s.kind === 'drill' && UNIT[s.unit]) startDrill(s.unit, UNIT[s.unit].apply, 'train'); else if (s && s.unit && s.part) startPart(s.unit, s.part); else if (s && s.rated) trainStart('rated'); else if (s && s.kind === 'safety') trainStart('safety'); else if (s && s.opts && s.opts.theme) themeStart(s.opts.theme); else if (s && s.kind === 'book' && s.opts) startSession('book', s.opts); else exitMode(); return; }
+    if (d.again) { var s = st.ses; if (s && s.zone === 'train' && s.kind === 'drill' && UNIT[s.unit]) startDrill(s.unit, UNIT[s.unit].apply, 'train'); else if (s && s.unit && s.part) startPart(s.unit, s.part); else if (s && s.rated) trainStart('rated'); else if (s && s.kind === 'safety') trainStart('safety'); else if (s && s.opts && s.opts.theme) themeStart(s.opts.theme); else if (s && s.kind === 'book' && !s.unit && s.title === Openings.COPY.title && Openings.due(prof.open, COURSE.BOOK, Date.now()).length) trainStart('openings'); /* OT1 (OT-D13a): after a "Your openings" set, the next due lines; with none due the same lines again, as practice (the line below) */ else if (s && s.kind === 'book' && s.opts) startSession('book', s.opts); else exitMode(); return; }
     if (d.train) { trainStart(d.train); return; }
     if (d.theme) { themeStart(d.theme); return; }
     if (d.book) { var line = COURSE.BOOK.filter(function (b) { return b.id === d.book; })[0]; startSession('book', { title: 'Opening drill', count: 1, items: [line] }); return; }

@@ -50,7 +50,7 @@ const train = (page) => page.evaluate(() => {
 const sheet = (page) => page.evaluate(() => {
   const sh = document.getElementById('openSheet'); if (!sh || sh.hidden) return null;
   const pn = sh.querySelector('.sheet-panel'), r = pn.getBoundingClientRect(), out = { title: sh.querySelector('h2').textContent, groups: [], l: r.left, r: r.right, b: r.bottom, vw: window.innerWidth, vh: window.innerHeight, sw: document.documentElement.scrollWidth,
-    save: [...sh.querySelectorAll('button')].filter((x) => /save|done/i.test(x.textContent)).length, focusIn: pn.contains(document.activeElement), role: pn.getAttribute('role'), modal: pn.getAttribute('aria-modal') };
+    save: [...sh.querySelectorAll('button')].filter((x) => /save|done/i.test(x.textContent)).length, focusIn: pn.contains(document.activeElement), closeH: sh.querySelector('[data-act="openclose"]').getBoundingClientRect().height, closeW: sh.querySelector('[data-act="openclose"]').getBoundingClientRect().width, role: pn.getAttribute('role'), modal: pn.getAttribute('aria-modal') };
   sh.querySelectorAll('.opgroup').forEach((g) => out.groups.push({ name: g.querySelector('h3').textContent, rows: [...g.querySelectorAll('[data-oppick]')].map((e) => ({ id: e.dataset.oppick, name: e.querySelector('.opname').textContent, on: e.getAttribute('aria-checked') === 'true', role: e.getAttribute('role'), h: e.getBoundingClientRect().height })) }));
   return out;
 });
@@ -127,7 +127,9 @@ const cases = [
     assert.ok(s.groups.every((g) => g.rows.every((r) => r.on && r.role === 'checkbox')), 'scenario 1: all 7 ticked');
     assert.equal(s.save, 0, 'OT-D2: no Save button'); assert.equal(s.role, 'dialog'); assert.equal(s.modal, 'true'); assert.ok(s.focusIn, 'focus is in the sheet');
     assert.ok(s.l >= 0 && s.r <= s.vw && s.b <= s.vh + 1 && s.sw <= s.vw, 'the sheet is inside the screen ' + JSON.stringify(s));
-    if (PH(vp)) s.groups.forEach((g) => g.rows.forEach((r) => assert.ok(r.h >= 44, r.id + ' ' + r.h)));
+    // fix round 1, item 4: the picker's rows and its close button are 44px or more at every size (360x800 among them), no sideways scroll
+    s.groups.forEach((g) => g.rows.forEach((r) => assert.ok(r.h >= 44, r.id + ' ' + r.h))); assert.ok(s.closeH >= 44 && s.closeW >= 44, 'the close button ' + s.closeW + 'x' + s.closeH);
+    assert.equal(s.groups[0].rows.length + s.groups[1].rows.length, 7); assert.ok(s.sw <= s.vw, 'no sideways scroll');
     noDash(await page.evaluate(() => document.getElementById('openSheet').innerText));
     await shot(page, 'picker-' + vp.width);
     // Esc closes it, and focus goes back to the button; the dark part closes it too
@@ -335,6 +337,60 @@ const cases = [
     assert.equal(JSON.stringify((await profNow(page)).open), keep, 'not counted again');
     await next(page); await onBoard(page);
     assert.equal((await drill(page)).line, IDS[1]);
+    return page;
+  }],
+  // ---------- fix round 1, item 1: OT-D13a ----------
+  ['OT-D13a: the end card’s button after a "Your openings" set starts the next due lines (through a restart too); with none due it plays the same lines again as practice', async (vp) => {
+    const page = await newPage(vp, club({ rating: 1337, rn: 12 }), { tab: 'train' });
+    const again = async () => { await page.waitForFunction(() => window.__coach.st.ses && window.__coach.st.ses.finished); await settle(page); const b = page.locator('[data-again="1"]:visible').first(), words = await b.textContent(); await b.click(); await onBoard(page); await settle(page, 300); return words; };
+    await startSet(page, vp);
+    for (let i = 0; i < 4; i++) { const d = await playLine(page, BOOK[i]); assert.equal(d.text, W.tomorrow); if (i < 3) await next(page); }
+    // the app is closed on the last line's result, and opened again
+    await reload(page); await toTrain(page, vp);
+    await page.locator('#resumeTrain .rs-go').click(); await onBoard(page); await settle(page, 400);
+    let d = await drill(page); assert.equal(d.line, IDS[3]); assert.equal(d.text, W.tomorrow); assert.equal(d.set, W.title);
+    await next(page);
+    const words = await again();
+    d = await drill(page);
+    assert.equal(d.set, W.title); assert.equal(d.count, 3); assert.deepEqual(d.items, IDS.slice(4), 'the 3 lines still due, none of the 4 just played');
+    for (let i = 4; i < 7; i++) { d = await playLine(page, BOOK[i]); assert.equal(d.text, W.tomorrow, IDS[i]); await next(page); }
+    assert.deepEqual(await dueNow(page), []);
+    const keep = JSON.stringify((await profNow(page)).open);
+    assert.equal(await again(), words, 'the button’s words stay today’s');
+    d = await drill(page);
+    assert.equal(d.set, W.title); assert.deepEqual(d.items, IDS.slice(4), 'none due: the same lines again');
+    d = await playLine(page, BOOK[4], { wrong: { 1: 1 } });
+    assert.equal(d.text, OLD.many(1), 'practice: today’s message'); assert.equal(JSON.stringify((await profNow(page)).open), keep, 'nothing counted');
+    assert.equal(await page.evaluate(() => document.getElementById('openingsBtn').textContent), W.btn(0));
+    return page;
+  }],
+  // ---------- fix round 1, item 4: a live sprint (PS-D8, PS-D27) ----------
+  ['PS-D8, PS-D27: the picker opened during a sprint ends the run with its score kept; "Your openings" started during a run ends it as any other set does', async (vp) => {
+    const page = await newPage(vp, club({ rating: 1100, rn: 7 }), { tab: 'train' });
+    const run = () => page.evaluate(() => { const s = window.__coach.st.ses; return s && s.kind === 'sprint' ? { on: true, finished: !!s.finished, why: s.sp.why, right: s.right } : { on: false, kind: s ? s.kind : null }; });
+    const ready = () => page.waitForFunction(() => { const c = window.__coach.st; return c.ses && c.ses.kind === 'sprint' && !c.ses.finished && c.mode === 'puzzle' && c.pz && !c.pz.wait && !c.pz.done; }, null, { timeout: 15000 });
+    const solve = async () => { const b = (await run()).right; for (let k = 0; k < 8 && (await run()).right === b; k++) { await ready(); const mv = await page.evaluate(() => { const P = window.__coach.st.pz; return P.p.sol[P.step]; }); await tap(page, mv.slice(0, 2), mv.slice(2, 4)); await settle(page, 150); } assert.equal((await run()).right, b + 1, 'solved'); await ready(); };
+    const shown = (sel) => page.evaluate((q) => [...document.querySelectorAll(q)].filter((e) => e.getClientRects().length > 0).length, sel);
+    await toTrain(page, vp);
+    await page.locator('#sprintBtn').click(); await ready();
+    await solve();
+    if (PH(vp)) {
+      // a phone: a run is on the board screen, where Train's buttons are not (PS-D8: leaving it ends the run)
+      assert.equal(await shown('#openPickBtn, #openingsBtn'), 0, 'neither button is on the board screen');
+      await closeX(page); await settle(page);
+      assert.equal((await profNow(page)).sprintBest, 1, 'the score is kept'); assert.equal((await run()).on && !(await run()).finished, false);
+      await toTrain(page, vp); await openPicker(page); assert.ok(await sheet(page)); await closePicker(page);
+      return page;
+    }
+    await openPicker(page);
+    let r = await run();
+    assert.equal(r.finished, true, 'PS-D27: nothing covers a running clock'); assert.equal(r.why, 'left'); assert.equal(r.right, 1); assert.equal((await profNow(page)).sprintBest, 1, 'the score is kept');
+    assert.ok(await sheet(page), 'the picker is open'); await closePicker(page);
+    await page.locator('#sessionCard [data-act="sprint"]').click(); await ready();
+    await solve(); await solve();
+    await page.locator('#openingsBtn').click(); await onBoard(page); await settle(page, 400);
+    r = await run(); assert.equal(r.on, false); assert.equal(r.kind, 'book', 'the set took the board, as any other set start');
+    assert.equal((await drill(page)).set, W.title); assert.equal((await profNow(page)).sprintBest, 2, 'the score so far is kept');
     return page;
   }]
 ];

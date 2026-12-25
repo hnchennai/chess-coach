@@ -133,7 +133,7 @@ test('criterion 9: a broken value reads as the start state; a broken line or tic
 test('criterion 9 (OT-D17, scenario 13): the merge: per line the copy tried later wins; per tick the newer choice wins', () => {
   const a = O.norm({ lines: { x: { step: 3, due: day(7), t: NOW }, y: { step: 1, due: day(1), t: NOW - DAY }, z: { step: 2, due: day(3), t: NOW } },
     pick: { x: { on: false, t: NOW }, y: { on: true, t: NOW - 5 }, w: { on: false, t: 9 } } });
-  const b = O.norm({ lines: { x: { step: 0, due: day(-2), t: NOW - DAY }, y: { step: 0, due: day(1) + DAY, t: NOW + 5 }, q: { step: 5, due: day(30), t: 7 } },
+  const b = O.norm({ lines: { x: { step: 0, due: day(-2), t: NOW - DAY }, y: { step: 0, due: day(1) + DAY, t: NOW + 5 }, q: { step: 5, due: day(20), t: NOW - 3 * DAY } },
     pick: { x: { on: true, t: NOW - 1 }, y: { on: false, t: NOW }, v: { on: false, t: 3 } } });
   const m = O.merge(a, b), back = O.merge(b, a);
   assert.deepEqual(m.lines, { x: a.lines.x, y: b.lines.y, z: a.lines.z, q: b.lines.q });
@@ -144,6 +144,51 @@ test('criterion 9 (OT-D17, scenario 13): the merge: per line the copy tried late
   let o = O.setPick(O.norm(null), 'x', false, NOW); o = O.setPick(o, 'x', true, NOW);
   assert.equal(O.picked(o, 'x'), true); assert.ok(o.pick.x.t > NOW);
   assert.equal(O.picked(O.merge(O.setPick(O.norm(null), 'x', false, NOW), o), 'x'), true);
+});
+
+test('fix round 1, item 2: a wrong clock never locks a line out', () => {
+  const id = IDS[0], far = (due, t) => ({ lines: { [id]: { step: 5, due, t } }, pick: {} });
+  // saved while the phone's clock was years ahead: its own time and date agree, so only "now" shows it is wrong
+  const ahead = NOW + 900 * DAY, bad = O.norm(far(day(30, ahead), ahead));
+  assert.ok(bad.lines[id], 'kept at load: it may be another phone’s honest record');
+  assert.equal(O.isDue(bad, id, NOW), true, 'due later than 31 days from now: due now');
+  assert.deepEqual(O.due(bad, BOOK, NOW).map((b) => b.id), IDS, 'and in its place among the never tried');
+  const r = clean(bad, id, NOW);
+  assert.deepEqual(r.res, { mistakes: 0, days: 1 }, 'its steps start again'); assert.deepEqual(r.open.lines[id], { step: 1, due: day(1), t: NOW }, 'when a line is recorded, t is now');
+  // the longest real gap still holds
+  const real = clean(O.norm(far(day(0), NOW - 14 * DAY)), id, NOW).open;
+  assert.equal(real.lines[id].due, day(30)); assert.equal(O.isDue(real, id, NOW + 1000), false); assert.equal(O.isDue(real, id, day(30) - 1), false); assert.equal(O.isDue(real, id, day(30)), true);
+  // a record whose date is more than 31 days after its own time is broken: never tried, at load and before a merge compares
+  for (const due of [day(32), day(400), 1e300, Infinity]) assert.equal(O.norm(far(due, NOW)).lines[id], undefined, String(due));
+  assert.equal(O.norm(far(day(1), 1e300)).lines[id], undefined);
+  const good = O.norm(far(day(3), NOW - DAY));
+  assert.deepEqual(O.merge(good, far(1e300, NOW + 5)).lines[id], good.lines[id]); assert.deepEqual(O.merge(far(day(90), NOW + 5), good).lines[id], good.lines[id]);
+  // a record from a clock running ahead does not win a merge for ever: with "now" known, it reads as never tried
+  assert.deepEqual(O.merge(good, bad, NOW).lines[id], good.lines[id]); assert.deepEqual(O.merge(bad, good, NOW).lines[id], good.lines[id]);
+  assert.equal(O.merge(bad, null, NOW).lines[id], undefined);
+  assert.deepEqual(O.merge(good, O.norm(far(day(1), NOW + 3600000)), NOW).lines[id], { step: 5, due: day(1), t: NOW + 3600000 }, 'an hour ahead is another phone’s honest clock');
+  const old = { v: 5, level: 'club', rating: 1300, rn: 4, games: [], puz: {}, course: {}, days: {}, reviewed: [], t: 5, mist: [] }, now = Date.now(), nowAhead = now + 900 * DAY;
+  const mine = { lines: { [id]: { step: 2, due: day(3, now), t: now - 1000 } }, pick: {} };
+  assert.deepEqual(P.merge(Object.assign({}, old, { open: mine }), Object.assign({}, old, { open: far(day(30, nowAhead), nowAhead) })).open.lines[id], mine.lines[id], 'the profile’s merge knows now');
+});
+
+test('fix round 1, item 3: the mistakes count stops at 999, as the saved set’s check allows', () => {
+  const r = O.record(O.norm(null), IDS[0], 5000, NOW);
+  assert.deepEqual(r.res, { mistakes: 999, days: 1 }); assert.equal(O.line(r.res), '999 mistakes. This one comes back tomorrow.');
+  assert.equal(O.record(O.norm(null), IDS[0], 999, NOW).res.mistakes, 999); assert.equal(O.record(O.norm(null), IDS[0], 1e300, NOW).res.mistakes, 999);
+});
+
+test('fix round 1, item 5: __proto__, constructor and prototype are never line ids', () => {
+  const raw = JSON.parse('{"lines":{"__proto__":{"step":1,"due":5,"t":9},"constructor":{"step":1,"due":5,"t":9},"prototype":{"step":1,"due":5,"t":9},"ok_1":{"step":1,"due":5,"t":9}},"pick":{"__proto__":{"on":false,"t":1},"constructor":{"on":false,"t":1}}}');
+  const o = O.norm(raw);
+  assert.deepEqual(Object.keys(o.lines), ['ok_1']); assert.deepEqual(Object.keys(o.pick), []);
+  assert.equal(Object.getPrototypeOf(o.lines), Object.prototype); assert.equal(Object.getPrototypeOf(o.pick), Object.prototype); assert.equal({}.step, undefined);
+  for (const id of ['__proto__', 'constructor', 'prototype', 'toString']) {
+    assert.equal(O.picked(o, id), true, id);
+    if (id !== 'toString') { assert.deepEqual(O.setPick(o, id, false, NOW), o, id); assert.equal(O.record(o, id, 0, NOW).res, null, id); assert.equal(O.isDue(o, id, NOW), false, id); }
+  }
+  assert.ok(O.record(o, 'toString', 0, NOW).res, 'an odd but harmless name is a line like any other'); assert.equal(O.isDue(o, 'toString', NOW), true);
+  const m = O.merge(raw, raw); assert.deepEqual(Object.keys(m.lines), ['ok_1']); assert.equal(Object.getPrototypeOf(m.lines), Object.prototype);
 });
 
 test('criterion 9 (OT-D17): the profile: a save from before the update reads as 7 picked, none tried; migrate keeps the state; merge follows the rule', () => {

@@ -30,6 +30,8 @@ The rhythm (Suresh, 2026-12-24: the whole line, growing gaps)
   and stays at 30. A line never leaves.
 - OT-D7. A due line finished with one or more mistakes is due tomorrow, and its steps start again from 1 day.
 - OT-D8. A Hint used on a line counts as a mistake. (Suresh, 2026-12-25.)
+  One mistake for each move a Hint was used on, however many taps. The Hint counts for the rhythm only: the set's
+  score and a lesson's pass mark are as today. (Suresh, 2026-12-25.)
 - OT-D9. Days are calendar days on this phone: due from the start of that local day (as LM-D16).
 - OT-D10. A line counts only when it is finished. A line left half way changes nothing.
 - OT-D11. A line that is not due can still be practised from the list. That is practice: it changes nothing in the
@@ -39,6 +41,8 @@ On Train
 - OT-D12. Train gets a button "Your openings (N)" next to "Your mistakes". N is how many picked lines are due now. With
   none due it is disabled, as "Your mistakes" is. (Suresh, 2026-12-24.)
 - OT-D13. It starts a set of up to 4 due lines, titled "Your openings": the longest overdue first.
+- OT-D13a. The end card's button that plays a set again: on a "Your openings" set, while lines are still due it starts
+  the next up to 4 due lines. With none due it plays the same lines again as practice, as today. (Suresh, 2026-12-25.)
 - OT-D14. In the list of lines, a picked line that is due shows "Due". Lines not picked stay in the list for practice,
   as today.
 - OT-D15. After a line that counted, the message says when it comes back (the table below). After practice that did not

@@ -23,6 +23,7 @@ Source and place
 Reading the text
 - BG-D4. Only the main line of moves is read. Comments, side lines, move marks (!, ?), clock times and the result mark
   are skipped. Moves may be written with or without move numbers.
+- BG-D4a. Loose words around a game (a greeting, a link) are not a game. A game with no moves is not a game.
 - BG-D5. A text with more than one game shows a list, "Which game?", one row per game: the two names, the result and the
   date from the text. The player taps one. One game is brought at a time. (Suresh, 2026-12-23.) The list shows the first
   50 games of the text.
@@ -41,6 +42,8 @@ Rani reads it
 - BG-D10. Then the engine checks every move, with the same grader as a game played here. The screen shows
   "Rani is reading your game. Move 12 of 40." and a Cancel button. (Suresh, 2026-12-23.)
 - BG-D11. Cancel, leaving the screen, or the app being closed before the end: nothing is kept. No game, no puzzles.
+  Switching to another app for a while is not leaving: the reading carries on, or picks up when the player is back.
+  (Suresh, 2026-12-25.)
 - BG-D12. When the reading ends, the game is saved in "Games you brought" and its review opens at the first move, as the
   review of a past game does today. The other side's moves are explained as in the review of a friend game: the words
   never say "the engine" played them.
@@ -59,7 +62,8 @@ The list
   an 11th arrives the oldest goes. Its puzzles stay. (Suresh, 2026-12-23.)
 - BG-D18. A row reads: the date, "Asha vs Ravi", the player's side, the number of moves, and the result when the text
   has one (Won, Lost or Draw, from the player's side). The date is the game's date from the text, or the day it was
-  brought when the text has none. Without names it reads "Brought game".
+  brought when the text has none. Without both names it reads "Brought game"
+  (Suresh, 2026-12-25: one name alone is not shown in the row).
 - BG-D19. The list lives on this phone only, with its names. It is not in the cloud save. (Suresh, 2026-12-23.) It
   survives app updates and restarts. The puzzles are in the profile, so they are backed up as today.
 

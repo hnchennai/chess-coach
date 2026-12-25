@@ -506,7 +506,7 @@
     if (st.tab === 'coach') { if (plain()) renderBHome(); else renderCont(); } /* AC8: a game that starts or ends next to Home (desktop) shows at once */
     var u = viewUser(), pl = plain();
     $('oppLevel').textContent = pl ? '' : st.mode === 'play' ? OPP[st.level].name + ' · ' + (st.level === 8 ? 'max' : '~' + OPP[st.level].elo) : st.mode === 'review' && OPP[st.rv.level] ? OPP[st.rv.level].name : '';
-    $('oppName').textContent = st.mode === 'friend' || (st.mode === 'review' && st.rv && st.rv.fr) ? frOppName() : pl && (st.mode === 'play' || st.mode === 'review' || st.mode === 'drill') ? partnerName() : { play: 'Engine', review: 'Engine', puzzle: 'Puzzle', lesson: 'Lesson', drill: 'Stockfish', book: 'Opening book', squares: 'Board drill', quiz: 'Safe or blunder?', reach: 'Piece drill', placement: 'Level check' }[st.mode] || '';
+    $('oppName').textContent = st.mode === 'review' && st.rv && st.rv.bg ? bgOppName(st.rv.bg) /* BG1: the other player's name from the text */ : st.mode === 'friend' || (st.mode === 'review' && st.rv && st.rv.fr) ? frOppName() : pl && (st.mode === 'play' || st.mode === 'review' || st.mode === 'drill') ? partnerName() : { play: 'Engine', review: 'Engine', puzzle: 'Puzzle', lesson: 'Lesson', drill: 'Stockfish', book: 'Opening book', squares: 'Board drill', quiz: 'Safe or blunder?', reach: 'Piece drill', placement: 'Level check' }[st.mode] || '';
     $('youSwatch').style.background = u === 'w' ? '#FBF8F1' : '#1E1915';
     $('oppSwatch').style.background = u === 'w' ? '#1E1915' : '#FBF8F1';
     $('thinking').hidden = !st.busy;
@@ -598,7 +598,7 @@
       /* RS-D7 (fix round 1): the words on screen. Her bubble by the board has no tip line and its headline can be its own
          (v.bub: a Beginner's review step). Fix round 2: the tip is read when the coach card that shows it is on screen too. */
       var parts = v.parts ? (vShown($('coachStrip')) ? [v.bub || v.parts[0], v.parts[1]].concat(onCard && v.parts[2] ? [v.parts[2]] : []) : v.parts) : null;
-      Voice.show(v.slot, v.id, parts ? parts.map(speak) : null, { again: !!v.again, quiet: !!(sh && !sh.hidden) || Placement.isOpen(), later: !!v.later, away: spAway });
+      Voice.show(v.slot, v.id, parts ? parts.map(speak) : null, { again: !!v.again, quiet: !!(sh && !sh.hidden) || Placement.isOpen() || bgOpen() /* BG-D13: silent under the Bring a game screen */, later: !!v.later, away: spAway });
     } catch (e) {}
   }
   /* Fix round 1: her line is not on screen. While a screen opens the page is drawn more than once, and between two drawings
@@ -982,11 +982,11 @@
     if (st.mode === 'review') {
       var rv = st.rv, n = rv.notes[rv.ply - 1], mv = rv.sans[rv.ply - 1], lm = rv.ply ? lastMove(rv.g) : null, sw = pl && lm ? Words.say(lm, lm.color === rv.user) : '';
       think.hidden = true; $('newCard').hidden = true;
-      if (!rv.ply) { setVerdict({ cls: 'info', sym: '♙', title: 'Start of the game', eyebrow: 'Review', text: pl ? 'Tap Next to step through. Every move is explained.' : 'Tap Next to step through. Every move is explained, yours and the engine’s. Tap a move in the list to jump there, or ask the coach for a game summary.' }); setOpp(null); return; }
+      if (!rv.ply) { setVerdict({ cls: 'info', sym: '♙', title: 'Start of the game', eyebrow: 'Review', text: pl || rv.bg /* BG-D12: a brought game's other side is not the engine */ ? 'Tap Next to step through. Every move is explained.' : 'Tap Next to step through. Every move is explained, yours and the engine’s. Tap a move in the list to jump there, or ask the coach for a game summary.' }); setOpp(null); return; }
       var isUser = (rv.ply - 1) % 2 === (rv.user === 'w' ? 0 : 1);
       if (!n) { setVerdict({ cls: 'info', sym: '♙', title: 'Analyzing…', eyebrow: 'Review', mv: mv, words: sw }); setOpp(null); return; }
       if (isUser) { setVerdict({ cls: n.cls, sym: CLS[n.cls].sym, title: CLS[n.cls].title, eyebrow: 'Your move ' + Math.ceil(rv.ply / 2), mv: 'You played ' + mv, words: sw, text: n.text, tip: n.tip }); setOpp(null); }
-      else if (rv.fr) { setVerdict({ cls: 'info', sym: '♟', title: pl ? sw : Friends.COPY.rvTitle, eyebrow: 'Move ' + Math.ceil(rv.ply / 2), mv: Friends.COPY.rvPlayed + mv, words: '', text: Friends.COPY.rvText }); setOpp({ san: mv, why: n.why || [], label: pl ? '' : Friends.COPY.rvPlayed + mv }); } /* FC4: a friend game's review */
+      else if (rv.fr || rv.bg) { /* BG-D12: a brought game's other side is explained as a friend's */ setVerdict({ cls: 'info', sym: '♟', title: pl ? sw : Friends.COPY.rvTitle, eyebrow: 'Move ' + Math.ceil(rv.ply / 2), mv: Friends.COPY.rvPlayed + mv, words: '', text: Friends.COPY.rvText }); setOpp({ san: mv, why: n.why || [], label: pl ? '' : Friends.COPY.rvPlayed + mv }); } /* FC4: a friend game's review */
       else { setVerdict({ cls: 'info', sym: '♟', title: pl ? sw : 'Engine’s move', eyebrow: 'Move ' + Math.ceil(rv.ply / 2), mv: 'Engine played ' + mv, words: '', text: 'Here is what it was up to.' }); setOpp({ san: mv, why: n.why || [], label: pl ? '' : null }); }
       return;
     }
@@ -1157,7 +1157,7 @@
     return a;
   }
   /* FS-D13: a sheet, the level check or a note lies over the full screen board: Esc and back close that first */
-  function fsCovered() { var sh = $('settingsSheet'); return !!((sh && !sh.hidden) || frSheetOpen() || Placement.isOpen() || noteCur); }
+  function fsCovered() { var sh = $('settingsSheet'); return !!((sh && !sh.hidden) || frSheetOpen() || bgOpen() || Placement.isOpen() || noteCur); }
   function fsRule() {
     var ends = fsEnds(), opened = false;
     if (fsWant) { fsWant = false; if (!st.fs && !ends.length && boardShown() && fsPref()) st.fs = opened = true; }
@@ -1333,6 +1333,7 @@
       rc.hidden = false;
     }
     renderFriends(); /* FC3: the Friend games card above Recent games (FRIENDS GLUE) */
+    renderBrought(page, ph); /* BG1: "Bring a game" and "Games you brought" (BRING GLUE) */
   }
   /* Resume: the board screen opens on what is waiting. The game: as "Resume game" (G2b: a lesson or set that is open is
      parked, exitMode). A lesson or set that never left the board: only the screen opens. One that is parked or was read from
@@ -1574,7 +1575,7 @@
   /* One plugin call. Always a promise; a throw becomes a rejection, so no caller can leak an error. */
   function adCall(m, a) { try { var r = a === undefined ? AD[m]() : AD[m](a); return r && typeof r.then === 'function' ? r : Promise.resolve(r); } catch (e) { return Promise.reject(e); } }
   /* A-D12: a sheet, a dialog or an offer is open: Settings, the level check, any of Rani's notes, or one of Google's forms */
-  function adOverlay() { var sh = $('settingsSheet'); return !!((sh && !sh.hidden) || frSheetOpen() || Placement.isOpen() || noteCur || ad.form || st.fs); } /* FS1 (criterion 9): nor in full screen */
+  function adOverlay() { var sh = $('settingsSheet'); return !!((sh && !sh.hidden) || frSheetOpen() || bgOpen() /* BG-D22 */ || Placement.isOpen() || noteCur || ad.form || st.fs); } /* FS1 (criterion 9): nor in full screen */
   /* Criterion 1: the slot rule's own answer for the screen the player is on (the place stripPlace names, on phones too). */
   var AD_CARD = { game: 'gameEnd', learn: 'learnEnd', step: 'sessionCard' };
   /* A-D19: on Home the banner never shares the screen with the board, moved or not. The board column is hidden on Beginner Home. */
@@ -2082,12 +2083,14 @@
   /* LM1 (LM-D2, D3): the player's moves of the game on the board that Rani graded a blunder, in the order played: the position
      before each, the best move found when it was graded (the note's, kept with the game on every move), and the move played.
      A move taken back is no longer in st.ann or st.notes (takeBack), so it gives none (LM-D4). */
-  function gameBlunders() {
-    var sans = G.history(), out = [];
-    Object.keys(st.ann).map(Number).sort(function (a, b) { return a - b; }).forEach(function (k) {
-      var n = st.notes[k]; if (st.ann[k] !== 'blund' || !n || n.side !== 'u' || !n.best || !(k < sans.length)) return;
+  function gameBlunders() { return blundersOf(G.history(), st.ann, st.notes, st.user); }
+  /* The same for any graded game (BG1, BG-D14: a brought game's, by the unchanged rule). */
+  function blundersOf(sans, ann, notes, user) {
+    var out = [];
+    Object.keys(ann).map(Number).sort(function (a, b) { return a - b; }).forEach(function (k) {
+      var n = notes[k]; if (ann[k] !== 'blund' || !n || n.side !== 'u' || !n.best || !(k < sans.length)) return;
       var g = gameAt(sans, k), pr = /=([QRBN])/.exec(n.best.san || '');
-      var m = g.turn() === st.user ? findMove(g, n.best.from + n.best.to + (pr ? pr[1].toLowerCase() : '')) : null;
+      var m = g.turn() === user ? findMove(g, n.best.from + n.best.to + (pr ? pr[1].toLowerCase() : '')) : null;
       if (m && m.san !== sans[k]) out.push({ fen: g.fen(), best: keyOf(m), was: sans[k] });
     });
     return out;
@@ -2159,15 +2162,15 @@
     if (!src) seenEnd(); /* G-D36: the review of the finished game opens its result card */
     clearSession();
     st.rvFrom = src && st.tab === 'progress' ? 'progress' : 'play'; /* G-D23: where Close goes back to */
-    var past = !!src, sans = past ? src.sans : G.history(), notes = past ? {} : JSON.parse(JSON.stringify(st.notes));
+    var past = !!src, sans = past ? src.sans : G.history(), notes = past ? (src.bg && src.notes ? JSON.parse(JSON.stringify(src.notes)) /* BG-D12: a brought game is already graded */ : {}) : JSON.parse(JSON.stringify(st.notes));
     var ann = past ? JSON.parse(JSON.stringify(src.ann || {})) : JSON.parse(JSON.stringify(st.ann)), user = past ? src.user : st.user, s = summarize(ann, {}, user);
     st.mode = 'review'; st.sel = null; resetHints();
-    st.rv = { id: past ? src.id : null, sans: sans, notes: notes, ann: ann, user: user, level: past ? src.level : st.level, past: past, ply: past ? 0 : sans.length, acc: s.acc, counts: s.counts, g: null, fr: past && src.fr ? src.fr : null };
+    st.rv = { id: past ? src.id : null, sans: sans, notes: notes, ann: ann, user: user, level: past ? src.level : st.level, past: past, ply: past ? 0 : sans.length, acc: s.acc, counts: s.counts, g: null, fr: past && src.fr ? src.fr : null, bg: past && src.bg ? src.bg : null };
     openAct(); switchTab('play'); gotoPly(st.rv.ply);
   }
   function gotoPly(p) {
     var rv = st.rv; p = Math.max(0, Math.min(rv.sans.length, p)); rv.ply = p;
-    if (p === rv.sans.length && rv.sans.length >= 10 && (rv.past || G.game_over())) { var rid = rv.id || ('cur' + rv.sans.length + rv.sans.slice(-1)[0]); prof.reviewed = prof.reviewed || []; if (prof.reviewed.indexOf(rid) === -1) { prof.reviewed.push(rid); prof.reviewed = prof.reviewed.slice(-50); saveProfile(); checkReviews(); } }
+    if (!rv.bg /* BG-D20: a brought game counts nowhere: not in prof.reviewed */ && p === rv.sans.length && rv.sans.length >= 10 && (rv.past || G.game_over())) { var rid = rv.id || ('cur' + rv.sans.length + rv.sans.slice(-1)[0]); prof.reviewed = prof.reviewed || []; if (prof.reviewed.indexOf(rid) === -1) { prof.reviewed.push(rid); prof.reviewed = prof.reviewed.slice(-50); saveProfile(); checkReviews(); } }
     rv.g = gameAt(rv.sans, p); st.arrows = []; st.hls = [];
     var n = rv.notes[p - 1];
     if (p > 0 && !n) { render(); analyzePly(rv, p - 1).then(function () { if (st.mode === 'review' && st.rv === rv && rv.ply === p) gotoPly(p); }); return; }
@@ -2957,7 +2960,7 @@
     else if (st.mode === 'review' && st.rv) {
       var n = st.rv.notes[st.rv.ply - 1], lm = pl && st.rv.ply ? lastMove(st.rv.g) : null, sw = lm ? Words.say(lm, lm.color === st.rv.user) : '';
       if (n && n.side === 'u') { t = sw ? sw + ' ' + CLS[n.cls].title + '.' : CLS[n.cls].title; x = n.text; mood = Avatar.moodFor(n.cls); }
-      else if (n && n.why) { t = sw || (st.rv.fr ? Friends.COPY.rvPlayed : 'Engine played ') + st.rv.sans[st.rv.ply - 1]; x = n.why.length ? n.why[n.why.length - 1].h : ''; }
+      else if (n && n.why) { t = sw || (st.rv.fr || st.rv.bg ? Friends.COPY.rvPlayed : 'Engine played ') + st.rv.sans[st.rv.ply - 1]; x = n.why.length ? n.why[n.why.length - 1].h : ''; }
       else if (sw) { t = sw; x = ''; }
       else { t = 'Review'; x = 'Step through with Next.'; }
     }
@@ -3265,6 +3268,7 @@
      the top while the sheet scrolls, U4-D11), with focus on its heading. The gear opens Settings at the top. */
   function openSettings(at) {
     var sh = $('settingsSheet'); if (!sh || !sh.hidden) return;
+    bringClose(true); /* BG-D11: leaving the Bring a game screen keeps nothing */
     sprintEnd('left'); /* PS-D27: nothing covers a running clock: any way into Settings ends a run */
     Voice.stop(); Voice.probe(); /* RS-D10: Settings opens: she stops. RS-D13: a voice installed meanwhile is found */
     setOpener = document.activeElement; renderLevelCard(); renderLook(); renderSound(); adDebug(); renderRemind(); remindPerm(); renderFriendSet();
@@ -3854,7 +3858,7 @@
   });
   document.addEventListener('keydown', function (e) {
     if (/input|select|textarea/i.test(e.target.tagName || '')) return;
-    var ss = $('settingsSheet'); if ((ss && !ss.hidden) || frSheetOpen() || Placement.isOpen()) return; /* arrow keys in a sheet must not move the lesson or review behind it */
+    var ss = $('settingsSheet'); if ((ss && !ss.hidden) || frSheetOpen() || bgOpen() || Placement.isOpen()) return; /* arrow keys in a sheet must not move the lesson or review behind it */
     if (st.mode === 'review') { if (e.key === 'ArrowLeft') { navTo(st.rv.ply - 1); e.preventDefault(); } if (e.key === 'ArrowRight') { navTo(st.rv.ply + 1); e.preventDefault(); } }
     if (st.mode === 'lesson') { if (e.key === 'ArrowLeft') lessonNav(-1); if (e.key === 'ArrowRight') lessonNav(1); }
   });
@@ -3997,6 +4001,14 @@
     if (e.target && e.target.id === 'friendSheet') { frClose(); return; }
     var t = e.target.closest('button'); if (!t || t.closest('.tabs')) return;
     var d = t.dataset;
+    /* BG1: Bring your games (BRING GLUE) */
+    if (d.act === 'bring') { bringOpen(); return; }
+    if (d.act === 'bgclose' || d.act === 'bgcancel') { bringClose(); return; }
+    if (d.act === 'bgfile') { var bf = $('bgFile'); if (bf) bf.click(); return; }
+    if (d.act === 'bgread') { bgRead(); return; }
+    if (d.bgpick != null) { bgPick(bg && bg.games ? bg.games[+d.bgpick] : null); return; }
+    if (d.bgside) { bgSide(d.bgside); return; }
+    if (d.bgrev) { bgReview(d.bgrev); return; }
     if (d.unit) { if (!phone() && st.mode !== 'play' && st.mode !== 'review') { stow('play'); clearSession(); st.mode = 'play'; resetHints(); } /* phones: looking at a lesson's page keeps what is waiting; only starting something ends it. Wide (G-D35): the lesson or set on the board waits */ st.end = null; st.unitOpen = d.unit; switchTab('path'); render(); return; }
     if (d.part) { goPart(d.u, d.part); return; } /* D52 (amends D49): Learn's Start buttons ask first too, so an unfinished game is never dropped without a tap */
     if (d.zgo) { switchTab(d.zgo); return; }
@@ -4143,6 +4155,7 @@
      with nothing open: the caller then puts the app in the background, as back did before. ---------- */
   function backPressed() {
     if (frSheetOpen()) { frClose(); return true; } /* FC3: a friend sheet closes first, as its Esc */
+    if (bgOpen()) { bringClose(); return true; } /* BG1: so does the Bring a game screen (BG-D11: a reading is dropped) */
     var sh = $('settingsSheet'), step = Flow.backStep({ settings: !!sh && !sh.hidden, check: Placement.isOpen(), note: !!noteCur, fs: !!st.fs, wide: !phone(), scr: st.scr, tab: st.tab });
     /* fix round 1: Close, Home and leaving drop a sticky move tip and a move preview, as the X or a tab tap does. A sheet or a
        note closes as its Esc does, which leaves a tip behind it alone (s2a). */
@@ -4459,7 +4472,7 @@
   function frSheetOpen() { var sh = $('friendSheet'); return !!sh && !sh.hidden; }
   function frOpen(kind, o) {
     var sh = $('friendSheet'); if (!sh) return;
-    closeSettings(true);
+    closeSettings(true); bringClose(true); /* BG-D11 */
     if (!frSheetOpen()) frOpener = document.activeElement;
     frSheet = Object.assign({ kind: kind, msg: null, busy: false }, o || {});
     sh.innerHTML = '<div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="fgTitle" tabindex="-1"><div class="sheet-top"><h2 id="fgTitle"></h2>' +
@@ -5043,6 +5056,142 @@
     frPushBoot(); /* FC5: a phone that already said yes or no to notifications */
     if (!later && typeof frApp.getLaunchUrl === 'function') pcall(function () { return frApp.getLaunchUrl(); }).then(function (r) { if (r && r.url) frLink(r.url, true); }).catch(rmNone);
   }
+  /* ---------- BRING GLUE (BG1, docs/specs/bring-your-games.product.md). The reader, the list and the words are bring.js.
+     Here: Play's button and list, the screen (paste or open a file, which game, which side, the reading) and what the end of
+     a reading does. The list lives in its own key on this phone (BG-D19): never in prof, never pushed to the cloud save.
+     A reading keeps nothing until its end (BG-D11): every way out of the screen only drops it. ---------- */
+  var BG = window.Bring, BGKEY = BG.KEY, bgList = BG.norm(lsGet(BGKEY), Chess), bg = null, bgOpener = null, bgRun = 0, bgGrader = null;
+  function bgOn() { return !plain(); } /* BG-D3: not for Beginners */
+  function bgOpen() { var sh = $('bringSheet'); return !!sh && !sh.hidden; }
+  /* Written whole. When the phone's storage is full the oldest games give up their notes (bring.js lean), never a game. */
+  function bgSave() { var l = bgList; while (l) { try { localStorage.setItem(BGKEY, JSON.stringify(l)); return; } catch (e) { l = BG.lean(l); } } }
+  function bgDay(t) { return new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }); } /* as a game row's date (gameRow) */
+  function bgOppName(b) { return b.name || (b.side === 'w' ? BG.COPY.white : BG.COPY.black); }
+  /* Play: the button, and the list under Recent games (BG-D2, D17). Where "Start new game" shows: a phone's start page, and
+     a wide screen's Play panel outside a review or a friend board. */
+  function renderBrought(page, ph) {
+    var bc = $('bringCard'), lc = $('broughtPlay'); if (!bc || !lc) return;
+    var on = bgOn() && (ph ? page : st.mode !== 'review' && st.mode !== 'friend'), b = $('bringBtn');
+    if (b.textContent !== BG.COPY.button) b.textContent = BG.COPY.button;
+    if (bc.hidden === on) bc.hidden = !on;
+    if (!on || !bgList.length) { if (!lc.hidden) lc.hidden = true; return; }
+    var h = '<div class="hist">' + bgList.map(function (e) {
+      return '<div class="hrow bgrow"><div class="bg-line">' + esc(BG.line(e, bgDay(e.d))) + '</div><button class="btn sm" type="button" data-bgrev="' + esc(e.id) + '">' + esc(BG.COPY.review) + '</button></div>';
+    }).join('') + '</div>';
+    if (lc._h !== h) { lc._h = h; $('broughtTitle').textContent = BG.COPY.list; $('broughtList').innerHTML = h; }
+    lc.hidden = false;
+  }
+  function bringOpen() {
+    var sh = $('bringSheet'), C = BG.COPY; if (!sh || !bgOn() || bgOpen()) return;
+    closeSettings(true); if (frSheetOpen()) frClose(true);
+    sprintEnd('left'); /* PS-D27: nothing covers a running clock */
+    Voice.stop(); hideTip(); if (st.pv) endPreview(); /* BG-D13: she says nothing under this screen */
+    bgOpener = document.activeElement;
+    bg = { step: 'paste', drawn: '', err: '', games: null, game: null, k: 0, n: 0 };
+    sh.innerHTML = '<div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="bgTitle" tabindex="-1"><div class="sheet-top"><h2 id="bgTitle">' + esc(C.title) + '</h2>' +
+      '<button class="pl-x" type="button" data-act="bgclose" aria-label="' + esc(Flow.COPY.close) + '"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6 L18 18 M18 6 L6 18"/></svg></button></div>' +
+      '<div class="card fg-sheet bg-sheet" id="bgBody"></div></div>';
+    sh.hidden = false; document.documentElement.classList.add('sheet-open'); adSync(); /* BG-D22, A-D12: no banner under a sheet */
+    bgDraw();
+  }
+  /* Cancel, the X, Esc, the back button, or anything else that takes the screen: a reading in flight is dropped (BG-D11). */
+  function bringClose(noFocus) {
+    var sh = $('bringSheet'); if (!sh || sh.hidden) return;
+    bgRun++; bg = null; sh.hidden = true; sh.innerHTML = '';
+    document.documentElement.classList.remove('sheet-open'); adSync();
+    var back = bgOpener && bgOpener.isConnected && bgOpener.offsetParent !== null ? bgOpener : null; bgOpener = null;
+    if (!noFocus) { if (back) back.focus(); else focusTab(); }
+  }
+  /* One step is drawn once (the box keeps what was typed); the error line and the count are written into it. */
+  function bgDraw() {
+    var body = $('bgBody'), C = BG.COPY, h; if (!bg || !body) return;
+    if (bg.drawn !== bg.step) {
+      bg.drawn = bg.step;
+      if (bg.step === 'paste') h = '<p class="bg-lead" id="bgLine">' + esc(C.line) + '</p>' +
+        '<textarea id="bgText" aria-labelledby="bgLine" aria-describedby="bgMsg" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>' +
+        '<p class="fg-msg bg-err" id="bgMsg" role="alert"></p>' + /* BG-D8: errors, under the box */
+        '<div class="fg-acts"><button class="btn big" type="button" data-act="bgfile">' + esc(C.open) + '</button><button class="btn primary big" type="button" data-act="bgread">' + esc(C.read) + '</button></div>' +
+        '<input id="bgFile" type="file" accept=".pgn,.txt,text/plain,application/x-chess-pgn" hidden>';
+      else if (bg.step === 'pick') h = '<h3 id="bgQ">' + esc(C.which) + '</h3><p class="fg-msg bg-err" id="bgMsg" role="alert"></p><div class="bg-picks">' + bg.games.map(function (g, i) {
+        var r = BG.pickRow(g);
+        return '<button class="btn bg-pick" type="button" data-bgpick="' + i + '"><span class="bg-n">' + (i + 1) + '</span> <span>' + esc([r.names, r.res, r.d ? bgDay(r.d) : ''].filter(Boolean).join(C.sep)) + '</span></button>';
+      }).join('') + '</div>'; /* a game of the list that cannot be read: the line is over the rows, in view however long the list */
+      else if (bg.step === 'side') h = '<h3 id="bgQ">' + esc(C.side) + '</h3><div class="fg-acts">' + ['w', 'b'].map(function (c) {
+        return '<button class="btn big" type="button" data-bgside="' + c + '">' + esc(BG.sideLabel(c, c === 'w' ? bg.game.w : bg.game.b)) + '</button>';
+      }).join('') + '</div>';
+      else h = '<p class="bg-prog" id="bgProg"></p><div class="fg-acts"><button class="btn big" type="button" data-act="bgcancel">' + esc(C.cancel) + '</button></div>';
+      body.innerHTML = h;
+      var pn = $('bringSheet').querySelector('.sheet-panel'); if (pn) { pn.scrollTop = 0; try { pn.focus({ preventScroll: true }); } catch (e) {} }
+    }
+    var m = $('bgMsg'); if (m && m.textContent !== bg.err) { m.textContent = bg.err; if (bg.err && m.scrollIntoView) m.scrollIntoView({ block: 'nearest' }); }
+    var p = $('bgProg'), t = BG.reading(bg.k, bg.n); if (p && p.textContent !== t) p.textContent = t;
+  }
+  function bgStep(s) { bg.step = s; bg.err = ''; bgDraw(); }
+  function bgErr(code) { bg.err = BG.error(code); bgDraw(); } /* BG-D8: the line shows, nothing else changes */
+  function bgRead() { var t = $('bgText'); if (bg && bg.step === 'paste') bgTake(t ? t.value : ''); }
+  /* The text, pasted or from a file: one game goes on to the side question; more give the "Which game?" list (BG-D5). */
+  function bgTake(text) {
+    var r = BG.scan(text);
+    if (r.err) { bgErr(r.err); return; }
+    if (r.games.length > 1) { bg.games = r.games; bgStep('pick'); return; }
+    bgPick(r.games[0]);
+  }
+  function bgPick(raw) {
+    if (!bg || !raw || (bg.step !== 'paste' && bg.step !== 'pick')) return;
+    var r = BG.read(raw, Chess);
+    if (r.err) { bgErr(r.err); return; }
+    bg.game = r.game; bgStep('side');
+  }
+  /* BG-D1: a file is read on the phone, as text. Nothing is sent anywhere. BG-D7: a file over 2 MB is not opened. */
+  function bgFile(input) {
+    var f = input.files && input.files[0], run = bgRun; if (!f || !bg || bg.step !== 'paste') return;
+    if (f.size > BG.MAX_BYTES) { input.value = ''; bgErr('read'); return; }
+    var fr = new FileReader();
+    fr.onload = function () { if (bg && run === bgRun && bg.step === 'paste') bgTake(String(fr.result || '')); };
+    fr.onerror = function () { if (bg && run === bgRun && bg.step === 'paste') bgErr('read'); };
+    fr.readAsText(f); input.value = '';
+  }
+  document.addEventListener('change', function (e) { if (e.target && e.target.id === 'bgFile') bgFile(e.target); });
+  /* BG-D9, D10: the side is chosen and Rani reads the game: every move goes through the grader of a game played here
+     (analyzePly: gradeUserMove for the player's moves, the explanation for the other side's), one after the other, with
+     the count on screen. Nothing is said aloud and nothing is kept until the last move is done. */
+  function bgSide(c) {
+    if (!bg || bg.step !== 'side' || !bg.game || (c !== 'w' && c !== 'b')) return;
+    var g = bg.game, run = ++bgRun, rv = { sans: g.sans, user: c, notes: {}, ann: {} }, n = g.sans.length, i = 0;
+    bg.n = BG.moves(n); bg.k = 1; bgStep('read');
+    (function next() {
+      if (run !== bgRun || !bg) return; /* BG-D11: cancelled or left */
+      if (i >= n) { bgDone(g, c, rv); return; }
+      var k = i++; bg.k = Math.floor(k / 2) + 1; bgDraw();
+      Promise.resolve(bgGrader ? bgGrader(k, g.sans.slice(), c) : null).then(function (note) { /* bgGrader: only tests set it (window.__coach.bring.grader) */
+        if (!note) return analyzePly(rv, k);
+        rv.notes[k] = note; if (note.side === 'u') rv.ann[k] = note.cls;
+      }).then(next, next);
+    })();
+  }
+  /* BG-D12, D14: the reading ended. The game goes in the list, the player's blunders become puzzles by the unchanged rules
+     of Learn from your mistakes (Mistakes.add: LM-D5, D6, D15), and the review opens at the first move. Nothing else is
+     touched: not prof.games, the day's counts, the game on the board or what waits on Learn and Train (BG-D20, D21). */
+  function bgDone(g, user, rv) {
+    var now = Date.now(), e = BG.entry(g, user, rv.ann, rv.notes, now);
+    bgList = BG.add(bgList, e); bgSave();
+    var bl = blundersOf(e.sans, e.ann, e.notes, user);
+    if (bl.length) { prof.mist = Mistakes.add(prof.mist, bl, now).list; saveProfile(); }
+    bringClose(true);
+    bgReview(e.id);
+  }
+  /* A brought game's review: as a past game's, with every move already graded (BG-D12) */
+  function bgReview(id) {
+    var e = null; bgList.forEach(function (x) { if (x.id === id) e = x; });
+    if (!e || !bgOn()) return;
+    enterReview({ id: e.id, sans: e.sans.slice(), ann: e.ann, notes: e.notes, user: e.user, bg: { name: BG.oppName(e), side: e.user === 'w' ? 'b' : 'w' } });
+  }
+  document.addEventListener('keydown', function (e) {
+    if (!bgOpen()) return;
+    if (e.key === 'Escape') { if (!e.defaultPrevented) { e.preventDefault(); bringClose(); } return; }
+    if (e.key === 'Tab') trapTab($('bringSheet').querySelector('.sheet-panel'), e);
+  });
+
   if (window.claude && window.claude.hot && window.claude.hot.snapshot) { try { window.claude.hot.snapshot(snapshot); } catch (e) {} }
   window.claude && window.claude.hot && window.claude.hot.ready ? window.claude.hot.ready(start) : start((window.claude && window.claude.hot && window.claude.hot.data) || {});
   window.__coach = { st: st, getProf: function () { return prof; }, PZ: PZ, startPart: startPart, trainStart: trainStart, openPlacement: openPlacement, nextUnit: nextUnit, hist: function () { return G.history(); }, openSettings: openSettings,
@@ -5053,6 +5202,7 @@
     fr: function () { return FR ? Friends.safeCopy(FR.store()) : null; }, /* FC3: the friend store without the refresh token (e2e, fix 8) */
     frTick: function () { frTick(); }, /* FC4: the 60 s timer's work, at once (e2e) */
     newGame: function () { newGame(false); }, /* FC4 fix round 2: what Start new game and Home's game steps do (e2e) */
+    bring: { grader: function (f) { bgGrader = typeof f === 'function' ? f : null; }, step: function () { return bg ? bg.step : null; } }, /* BG1: the reading's grader replaced by a test's (fn(i, sans, user) gives move i's note, or a promise of it; nothing: the app's own grader), and the screen's step (e2e) */
     sprint: { advance: function (ms) { spSkew += +ms || 0; sprintTick(); }, left: function () { return sprintOn() ? sprintLeft() : null; } }, /* PS1: the run's clock moved forward, and read (e2e: no test waits 3 minutes) */
     cheer: function () { cheerNow(); }, /* U3: the cheer as the events start it (e2e: where the stars go in 3D and full screen) */
     nextLabel: function () { return nextAction(currentStage()).label; } /* today's Next step, for the e2e check that the Continue card follows it */ };

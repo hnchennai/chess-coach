@@ -208,7 +208,10 @@ test('the built app loads the list’s rules before the profile, and src and www
 
 test('LM-D1, scenario 12: puzzles are made in one place only, the step that records a finished computer game; a friend game never reaches it', () => {
   const app = read('src/js/app.js');
-  assert.equal((app.match(/Mistakes\.add\(/g) || []).length, 1);
+  // BG1 (BG-D14, approved 2026-12-23) adds the one other place: the end of a brought game's reading (bgDone), by the same rules
+  assert.equal((app.match(/Mistakes\.add\(/g) || []).length, 2);
+  const bgd = app.slice(app.indexOf('  function bgDone('), app.indexOf('  function bgReview('));
+  assert.ok(bgd.includes('Mistakes.add(prof.mist, bl, now)') && bgd.includes('var bl = blundersOf('), 'the other one is bgDone');
   const fin = app.slice(app.indexOf('  function finishGame() {'), app.indexOf('  /* LM1 (LM-D2, D3): the player'));
   assert.ok(fin.includes('var bl = gameBlunders()') && fin.includes('Mistakes.add(prof.mist, bl.filter('), 'in finishGame, with the game put in the history');
   assert.ok(fin.indexOf('prof.games.unshift(') < fin.indexOf('Mistakes.add(') && fin.indexOf('Mistakes.add(') < fin.indexOf('saveProfile()'), 'LM-D4: the same step');
@@ -217,7 +220,8 @@ test('LM-D1, scenario 12: puzzles are made in one place only, the step that reco
   assert.equal(pushes.length, 2); assert.equal(pushes.filter((l) => /Mistakes|gameBlunders/.test(l)).length, 0);
   assert.match(app, /function userMove\(from, to\) \{[\s\S]{0,400}if \(st\.mode === 'friend'\) return friendMove\(from, to\);/, 'a friend move is never graded, so it has no blunder note');
   // only a move graded a blunder, with its best move, by the player
-  assert.match(app, /st\.ann\[k\] !== 'blund' \|\| !n \|\| n\.side !== 'u' \|\| !n\.best/);
+  assert.match(app, /function gameBlunders\(\) \{ return blundersOf\(G\.history\(\), st\.ann, st\.notes, st\.user\); \}/); // BG1: the rule moved, unchanged, into blundersOf so a brought game uses the same one
+  assert.match(app, /ann\[k\] !== 'blund' \|\| !n \|\| n\.side !== 'u' \|\| !n\.best/);
   // LM-D10: the rating is touched only by a bank puzzle
   const rec = app.slice(app.indexOf('  function recordMistake('), app.indexOf('  function mistSolved('));
   assert.ok(!/prof\.rating|prof\.rn|prof\.puz\b/.test(rec)); assert.ok(/d\.puz\+\+/.test(rec));

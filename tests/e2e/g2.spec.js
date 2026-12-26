@@ -220,7 +220,7 @@ const cases = [
     const page = await newPage(vp, club(), {});
     await goTab(page, 'play');
     if (PH(vp)) {
-      assert.deepEqual(await visibleIds(page, '#panel-play > *'), ['newCard'], 'Play is a start page: New game only (no game, no finished games)');
+      assert.deepEqual(await visibleIds(page, '#panel-play > *'), ['newCard', 'bringCard'], 'Play is a start page: New game, and BG1’s Bring a game (no game, no finished games)');
       await shot(page, vp, 'play_empty');
     }
     // the tap and the measurement in one synchronous step: nothing is painted in between
@@ -274,7 +274,7 @@ const cases = [
     await shot(page, vp, 'home_improver_game');
     // Play: the start page, Resume first
     await goTab(page, 'play');
-    assert.deepEqual(await visibleIds(page, '#panel-play > *'), ['resumePlay', 'newCard', 'recentPlay'], 'G-D6: Resume game, New game, Recent games');
+    assert.deepEqual(await visibleIds(page, '#panel-play > *'), ['resumePlay', 'newCard', 'bringCard', 'recentPlay'], 'G-D6: Resume game, New game, Recent games (BG1: Bring a game after New game)');
     const P = await resume(page, 'resumePlay');
     assert.deepEqual([P.title, P.line, P.button], [WORDS.game, 'Move 12, your turn', WORDS.game]);
     assert.ok(P.h >= 44);
@@ -424,7 +424,7 @@ const cases = [
       L = await look(page);
       assert.deepEqual([L.tab, L.board, L.mode], ['play', false, 'play']);
       assert.equal(await resume(page, 'resumePlay'), null, 'a finished game has no Resume card');
-      assert.deepEqual(await visibleIds(page, '#panel-play > *'), ['newCard', 'recentPlay']);
+      assert.deepEqual(await visibleIds(page, '#panel-play > *'), ['newCard', 'bringCard', 'recentPlay']); // BG1 (BG-D2)
     }
     // a puzzle set's end card
     await page.evaluate(() => window.__coach.trainStart('rated'));
@@ -563,7 +563,7 @@ const cases = [
     assert.ok(!/Resume game/.test(await text(page)));
     await goTab(page, 'play');
     assert.equal(await resume(page, 'resumePlay'), null);
-    assert.deepEqual(await visibleIds(page, '#panel-play > *'), ['newCard', 'recentPlay']);
+    assert.deepEqual(await visibleIds(page, '#panel-play > *'), ['newCard', 'bringCard', 'recentPlay']); // BG1 (BG-D2)
     assert.equal(await page.locator('#recentPlay .hrow').count(), 3, 'the last three');
     assert.deepEqual(await page.locator('#recentPlay [data-review]').evaluateAll((bs) => bs.map((b) => b.dataset.gid)), ['a', 'b', 'c']);
     for (const h of await page.locator('#recentPlay [data-review]').evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().height))) assert.ok(h >= 44, 'a Review button is ' + h + 'px high');

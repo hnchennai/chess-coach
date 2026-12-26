@@ -172,7 +172,11 @@
         </div>
         <!-- FC3: Friend games, Android app only (app.js FRIENDS GLUE fills it). Empty and hidden on the web and while the feature is off -->
         <div class="card fgcard" id="friendCard" hidden></div>
+        <!-- BG1 (BG-D2, D3): "Bring a game", for every level but Beginner (app.js BRING GLUE shows it and fills the words) -->
+        <div class="card bgcard" id="bringCard" hidden><button class="btn" id="bringBtn" type="button" data-act="bring"></button></div>
         <div class="card" id="recentPlay" hidden><p class="eyebrow">Recent games</p><div id="recentList"></div></div>
+        <!-- BG1 (BG-D17): "Games you brought", under Recent games; on this phone only -->
+        <div class="card" id="broughtPlay" hidden><p class="eyebrow" id="broughtTitle"></p><div id="broughtList"></div></div>
       </div>
 
       <!-- TRAIN -->
@@ -262,4 +266,6 @@
 <div class="sheet" id="friendSheet" hidden></div>
 <!-- OT1 (OT-D2): "Pick your openings", filled by app.js opOpen -->
 <div class="sheet" id="openSheet" hidden></div>
+<!-- BG1: the "Bring a game" screen: paste or open, which game, which side, the reading (app.js BRING GLUE) -->
+<div class="sheet" id="bringSheet" hidden></div>
 <div class="raninote" id="raniNote" role="status" hidden></div>

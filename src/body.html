@@ -191,6 +191,7 @@
             <button class="btn primary" type="button" data-train="rated" id="ratedBtn">Start 10 rated puzzles</button>
             <button class="btn" type="button" data-train="review" id="reviewDueBtn">Review missed</button>
             <button class="btn" type="button" data-train="mistakes" id="mistakesBtn">Your mistakes</button>
+            <button class="btn" type="button" data-train="openings" id="openingsBtn">Your openings</button>
             <button class="btn" type="button" data-train="safety">Safe or blunder?</button>
           </div>
         </div>
@@ -208,6 +209,8 @@
         <div class="card">
           <p class="eyebrow">Opening drills</p>
           <div class="puzrow" id="bookList"></div>
+          <!-- OT1 (OT-D2): the picker of the player's own lines (app.js opOpen) -->
+          <div class="trainbtns opbtns"><button class="btn" type="button" data-act="openpick" id="openPickBtn">Pick your openings</button></div>
         </div>
         <div class="card">
           <p class="eyebrow">Endgame drills</p>
@@ -261,6 +264,8 @@
 </div>
 <!-- FC3: the friend sheet (Challenge a friend, or A friend challenges you), filled by app.js FRIENDS GLUE -->
 <div class="sheet" id="friendSheet" hidden></div>
+<!-- OT1 (OT-D2): "Pick your openings", filled by app.js opOpen -->
+<div class="sheet" id="openSheet" hidden></div>
 <!-- BG1: the "Bring a game" screen: paste or open, which game, which side, the reading (app.js BRING GLUE) -->
 <div class="sheet" id="bringSheet" hidden></div>
 <div class="raninote" id="raniNote" role="status" hidden></div>

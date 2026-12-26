@@ -155,7 +155,7 @@ const cases = [
     await toTrain(page, vp);
     let b = await trainBtn(page);
     assert.equal(b.text, W.btn(0)); assert.equal(b.disabled, true, 'scenario 9, and a profile from before the update'); assert.ok(b.on);
-    assert.equal(b.prev, 'reviewDueBtn'); assert.equal(b.next, 'Safe or blunder?'); assert.deepEqual(b.row.slice(1), ['Review missed', 'Your mistakes', 'Safe or blunder?']);
+    assert.equal(b.prev, 'reviewDueBtn'); assert.equal(b.next, 'Your openings (7)'); assert.deepEqual(b.row.slice(1), ['Review missed', 'Your mistakes', 'Your openings', 'Safe or blunder?']); // OT1 (OT-D12): "Your openings (N)" stands next to it
     assert.equal(b.h, b.prevH); assert.ok(b.h >= 36); assert.ok(b.left >= 0 && b.right <= b.vw && b.scrollW <= b.vw, JSON.stringify(b)); assert.equal(b.cls, 'btn');
     await page.locator('#mistakesBtn').click({ force: true }); await settle(page, 200); assert.equal(await st(page, 'ses'), null, 'off: nothing starts');
     await shot(page, 'train0-' + vp.width);

@@ -9,6 +9,8 @@
   var MIST = (root && root.Mistakes) || (typeof require === 'function' ? require('./mistakes.js') : null);
   /* PS1: the puzzle sprint's best score (prof.sprintBest) is read and merged by sprint.js: loaded before this file in the app */
   var SPRINT = (root && root.Sprint) || (typeof require === 'function' ? require('./sprint.js') : null);
+  /* OT1: the opening trainer's picks and rhythm (prof.open) are read and merged by openings.js: loaded before this file in the app */
+  var OPEN = (root && root.Openings) || (typeof require === 'function' ? require('./openings.js') : null);
   /* One table, used everywhere (product spec "Levels"). opp = index into the app's OPP list. */
   var LEVELS = {
     beginner: { id: 'beginner', name: 'Beginner', min: 0, max: 800, rating: 600, opp: 1, courseLevel: 1, who: 'Never played, or know little more than the moves.' },
@@ -67,7 +69,7 @@
 
   function blank() {
     return { v: V, games: [], puz: {}, rating: 800, rn: 0, course: {}, days: {}, reviewed: [], t: 0, theme: null,
-      level: null, levelT: 0, placed: null, start: null, showAll: false, unlockAll: false, provisional: false, pgsDeclined: false, levelOfferT: 0, pieceTags: true, sound: true, buzz: true, voice: false, voiceAsked: false, daily: blankDaily(), mist: [], sprintBest: null };
+      level: null, levelT: 0, placed: null, start: null, showAll: false, unlockAll: false, provisional: false, pgsDeclined: false, levelOfferT: 0, pieceTags: true, sound: true, buzz: true, voice: false, voiceAsked: false, daily: blankDaily(), mist: [], sprintBest: null, open: OPEN.norm(null) };
   }
   /* Daily puzzle (D1): today's pick and its result, and how many daily puzzles were finished. d: the local day ('2026-11-25',
      as prof.days keys), id: the puzzle, r: null | 'solved' | 'missed', n: finished count (at least; merge keeps the larger). */
@@ -102,6 +104,7 @@
     o.mist = MIST.norm(o.mist); /* LM1 (criterion 10): a save from before the update, or a broken list, reads as none */
     Object.keys(o.puz).forEach(function (id) { SPRINT.cleanRec(o.puz[id]); }); /* PS-D26: a record's sprint misses, made sane */
     o.sprintBest = SPRINT.normBest(o.sprintBest); /* PS1 (PS-D21): a save from before the sprint, or a broken value, reads as no run yet (null) */
+    o.open = OPEN.norm(o.open); /* OT1 (OT-D17, criterion 9): a save from before the update, or a broken value, reads as every line picked, none tried */
     if (!LEVELS[o.level]) o.level = null;
     if ((+p.v || 0) < V && !o.level && hasProgress(o)) {
       o.level = levelFromRating(o.rating); o.levelT = 0; o.placed = 'derived'; o.start = 'rules'; o.unlockAll = true; o.provisional = false;
@@ -223,6 +226,7 @@
     o.daily = mergeDaily(a.daily, b.daily);
     o.mist = MIST.merge(a.mist, b.mist); /* LM1 (LM-D13): per puzzle the copy with more tries wins; a finished one stays finished */
     o.sprintBest = SPRINT.mergeBest(a.sprintBest, b.sprintBest); /* PS1 (PS-D20): the higher best wins, whichever copy is newer */
+    o.open = OPEN.merge(a.open, b.open, Date.now()); /* OT1 (OT-D17): per line the copy tried later wins; per tick the newer choice wins. now: a record from a clock that ran ahead is kept, with its time set to now, so it does not win for ever */
     o.provisional = false;
     o.t = Math.max(a.t || 0, b.t || 0);
     o.v = Math.max(a.v, b.v, V);

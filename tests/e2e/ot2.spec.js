@@ -1,5 +1,6 @@
 // E2E for slice OT2, Opening trainer part 2 (docs/specs/opening-trainer.product.md, part 2): OT-D20 to OT-D29, scenarios 1 to
-// 9, acceptance criteria 1 to 10. Part 1's own suite is tests/e2e/ot1.spec.js.
+// 10, acceptance criteria 1 to 11 (OT-D30, fix round 1: the last move's reason shows with the line's result). Part 1's own suite
+// is tests/e2e/ot1.spec.js.
 // Scenario 9 and criterion 10 (offline, no network request): the runner fails any case in which a request leaves the app's own
 // files, and one case plays with the browser offline.
 // Run: OT2_VP=412x915 node tests/e2e/ot2.spec.js   (serves www/ itself; needs Playwright with Chromium). One viewport per process.
@@ -59,7 +60,7 @@ const drill = (page) => page.evaluate(() => {
   const card = document.getElementById('sessionCard'), bub = document.querySelector('#coachStrip .bub'), box = (e) => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, cut: e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1 }; };
   const seen = [card, bub].filter(vis).map((e) => ({ text: e.innerText.replace(/\s+/g, ' ').trim(), box: box(e) }));
   return { set: s && s.title, count: s && s.count, items: s && s.items.map((x) => x.id), line: b && b.line.id, ply: b && b.ply, wait: !!(b && b.wait), done: !!(b && b.done), mistakes: b && b.mistakes, hints: b && b.hints, right: s && s.right, wrong: s && s.wrong,
-    title: m && m.title, text: m && m.text, mv: m && m.mv, seen, vw: window.innerWidth, vh: window.innerHeight, sw: document.documentElement.scrollWidth };
+    title: m && m.title, text: m && m.text, why: m && m.why, mv: m && m.mv, seen, vw: window.innerWidth, vh: window.innerHeight, sw: document.documentElement.scrollWidth };
 });
 // the message is on screen, whole: in a place the player sees, inside the screen, not cut
 const onScreen = (d, words, what) => {
@@ -71,8 +72,9 @@ const onScreen = (d, words, what) => {
 const onBoard = (page) => page.waitForFunction(() => { const c = window.__coach.st; return c.mode === 'book' && !!c.bk; }, null, { timeout: 30000 });
 const myTurn = (page, ply) => page.waitForFunction((k) => { const c = window.__coach.st; return c.mode === 'book' && c.bk.ply === k && !c.bk.wait && !c.busy; }, ply, { timeout: 30000 });
 async function tap(page, from, to) { await page.locator('#board .sq[data-sq="' + from + '"]').click(); await page.locator('#board .sq[data-sq="' + to + '"]').click(); }
-// Plays the line on the board to its end, checking Rani's reason after each of the player's moves but the last (OT-D22): the
-// message at once, and again when the other side has replied and it is the player's turn. o.wrong: { n: k } plays k wrong moves
+// Plays the line on the board to its end, checking Rani's reason after each of the player's moves (OT-D22): the message at
+// once, and again when the other side has replied and it is the player's turn. The last move's reason (OT-D30) is checked with
+// the line's result: on the same message, before the result text, on screen and whole. o.wrong: { n: k } plays k wrong moves
 // before the player's n-th move; o.hint: { n: k } taps Hint k times before it; o.each(d, n, reason) sees every checked message.
 async function playLine(page, line, o) {
   o = o || {}; const g = new Chess(); let mine = 0, bad = 0;
@@ -109,10 +111,20 @@ async function playLine(page, line, o) {
   }
   await page.waitForFunction(() => window.__coach.st.bk.done, null, { timeout: 30000 });
   await settle(page, 300);
-  return drill(page);
+  const d = await drill(page), lastWhy = line.why[line.why.length - 1];
+  assert.equal(mine, line.why.length, line.id + ': the last move played is the one of the last reason');
+  assert.match(d.title, /^Line complete/, line.id);
+  assert.equal(d.why, lastWhy, line.id + ': OT-D30, the last move’s reason is with the result');
+  assert.ok(d.text && d.text !== lastWhy, line.id + ': the result text is still there');
+  onScreen(d, lastWhy + ' ' + d.text, line.id + ' last move: the reason, then the result,');
+  return d;
 }
 const fromList = async (page, vp, id) => { await toTrain(page, vp); await page.locator('#bookList [data-book="' + id + '"]').click(); await onBoard(page); await settle(page, 300); };
 const next = async (page) => { await G.nextBtn(page).click(); await settle(page, 300); };
+const reload = async (page) => { await page.reload(); await page.waitForFunction(() => window.__coach && window.Placement); await settle(page); };
+const resume = async (page, vp) => { await toTrain(page, vp); await page.locator('#resumeTrain .rs-go').click(); await onBoard(page); await settle(page, 400); };
+const startSet = async (page, vp) => { await toTrain(page, vp); await page.locator('#openingsBtn').click(); await onBoard(page); await settle(page, 300); };
+const lastOf = (line) => line.why[line.why.length - 1];
 // A fake speechSynthesis that records every line (as rs1.spec.js and ot1.spec.js)
 function fakeSpeech(voices) {
   const V = window.__v = { said: [], end: null };
@@ -317,8 +329,144 @@ const cases = [
       const d = await playLine(page, line, { each: async () => { reasons++; } });
       assert.equal(d.title, W.clean, line.id); assert.equal(d.text, W.practice, line.id + ': practice, today’s words'); assert.equal(d.mistakes, 0, line.id);
     }
-    assert.equal(reasons, 200 - 30, 'every reason but each line’s last was read on the board');
+    assert.equal(reasons, 200 - 30, 'every reason but each line’s last was read on the board after its move; the 30 last ones with the result (playLine, OT-D30)');
     assert.deepEqual((await profNow(page)).open, open(lines, allOn()), 'practice changed nothing');
+    return page;
+  }],
+  // ---------- OT-D30 (fix round 1): scenario 10; criterion 11 ----------
+  ['S10, AC11 (OT-D30): the last move’s reason shows with the result, before it, on the same card: counted and clean, as practice, after a wrong last move, after a Hint on it', async (vp) => {
+    const page = await newPage(vp, club({ rating: 1337, rn: 12 }), Object.assign({ tab: 'train' }, touch(vp)));
+    const IT2 = byName('Italian: Two Knights'), IT3 = byName('Italian vs Hungarian Defense');
+    // counted, no mistake
+    await fromList(page, vp, IT1.id);
+    let d = await playLine(page, IT1);
+    assert.equal(lastOf(IT1), 'The rook backs up the e4 pawn and waits behind the centre.', 'the approved reason of 7. Re1');
+    assert.equal(d.title, W.clean, 'the title is unchanged'); assert.equal(d.why, lastOf(IT1)); assert.equal(d.text, W.tomorrow, 'the result wording is unchanged'); assert.equal(d.mv, undefined);
+    d.seen.forEach((x) => { assert.ok(x.text.includes(W.clean), 'the title is on it: ' + x.text); assert.ok(x.text.indexOf(lastOf(IT1)) < x.text.indexOf(W.tomorrow), 'the reason first: ' + x.text); assert.equal(x.text.split(lastOf(IT1)).length, 2, 'once: ' + x.text); assert.ok(!x.text.includes(W.book), 'not a "Book move" message: ' + x.text); });
+    assert.ok(d.seen.length >= 1); noDash(d.seen[0].text);
+    assert.equal(await G.nextBtn(page).isVisible(), true, 'no extra tap: Next is there with it');
+    await shot(page, 'last-reason-' + vp.width);
+    // practice (it is not due now): the reason, then the drill's own words
+    await fromList(page, vp, IT1.id);
+    d = await playLine(page, IT1);
+    assert.equal(d.title, W.clean); assert.equal(d.why, lastOf(IT1)); assert.equal(d.text, W.practice, 'practice: today’s words');
+    // a wrong move on the last move, then the right one
+    await fromList(page, vp, IT2.id);
+    const nLast = IT2.why.length;
+    d = await playLine(page, IT2, { wrong: { [nLast]: 1 }, onWrong: async () => { const x = await drill(page); assert.equal(x.title, W.wrong); assert.ok(!x.seen.some((q) => q.text.includes(lastOf(IT2))), 'the reason waits for the right move'); } });
+    assert.equal(d.mistakes, 1); assert.equal(d.title, W.done); assert.equal(d.why, lastOf(IT2)); assert.equal(d.text, W.one);
+    // a Hint on the last move
+    await fromList(page, vp, IT3.id);
+    d = await playLine(page, IT3, { hint: { [IT3.why.length]: 1 }, onHint: async () => { const x = await drill(page); assert.ok(!x.seen.some((q) => q.text.includes(lastOf(IT3))), 'a Hint does not give the reason away'); } });
+    assert.equal(d.hints, 1); assert.equal(d.why, lastOf(IT3)); assert.equal(d.text, W.one, 'OT-D8, as part 1');
+    return page;
+  }],
+  ['S10, AC11 (OT-D30): a line that comes back as done after a restart shows the result only, as today', async (vp) => {
+    const page = await newPage(vp, club({ rating: 1337, rn: 12 }), { tab: 'train' });
+    await startSet(page, vp);
+    const first = BOOK.find((b) => b.id === OLDIDS[0]);
+    let d = await playLine(page, first);
+    assert.equal(d.why, lastOf(first)); assert.equal(d.text, W.tomorrow);
+    const keep = JSON.stringify((await profNow(page)).open);
+    await reload(page); await resume(page, vp);
+    d = await drill(page);
+    assert.equal(d.line, first.id); assert.equal(d.done, true); assert.equal(d.title, W.clean); assert.equal(d.text, W.tomorrow); assert.equal(d.why, undefined, 'the result only');
+    assert.ok(d.seen.length >= 1 && d.seen.every((x) => !x.text.includes(lastOf(first))), 'no reason on screen: ' + JSON.stringify(d.seen.map((x) => x.text)));
+    onScreen(d, W.tomorrow);
+    assert.equal(JSON.stringify((await profNow(page)).open), keep, 'not counted again');
+    return page;
+  }],
+  ['S10, AC11 (OT-D30): with Rani’s voice on she reads the last move’s reason, then the result, once each, in that order', async (vp) => {
+    const page = await newPage(vp, club({ voice: true, voiceAsked: true }), { tab: 'train', voice: true, init: [fakeSpeech, VOICES] });
+    await settle(page); await fromList(page, vp, IT1.id); await settle(page, 900);
+    const n = (await said(page)).length;
+    const d = await playLine(page, IT1);
+    await settle(page, 1200);
+    const all = (await said(page)).slice(n), end = all[all.length - 1], why = await spoken(page, [lastOf(IT1)]), res = await spoken(page, [W.tomorrow]);
+    assert.equal(d.text, W.tomorrow);
+    const each = []; for (const w of IT1.why.slice(0, -1)) each.push(await spoken(page, [w]));
+    assert.deepEqual(all, each.concat([await spoken(page, [W.clean, lastOf(IT1), W.tomorrow])]), 'each move’s reason once, then the line’s end: its title as today, the reason, the result');
+    assert.ok(end.indexOf(why) > 0 && end.indexOf(why) < end.indexOf(res), 'the reason, then the result: ' + end);
+    assert.equal(all.join(' | ').split(why).length, 2, 'the reason once'); assert.equal(all.join(' | ').split(res).length, 2, 'the result once');
+    assert.ok(!/book move/i.test(end), end);
+    return page;
+  }],
+  ['S10, AC11 (OT-D30): with the voice off nothing is read at the end of a line; the reason and the result are on screen', async (vp) => {
+    const page = await newPage(vp, club({ voiceAsked: true }), { tab: 'train', voice: true, init: [fakeSpeech, VOICES] });
+    await settle(page); await fromList(page, vp, IT1.id);
+    const d = await playLine(page, IT1);
+    await settle(page, 900);
+    assert.equal(d.why, lastOf(IT1)); assert.equal(d.text, W.tomorrow); assert.deepEqual(await said(page), []);
+    return page;
+  }],
+  // ---------- fix round 1, item 1: a line that is not ticked, played where it can still be played ----------
+  ['OT-D11, D25, D26: an old line that is unticked still comes up in the Openings lesson’s practice: it plays as practice, its record and "Your openings (N)" do not change', async (vp) => {
+    const unit = COURSE.UNITS.find((u) => u.apply === 'book'); assert.ok(unit);
+    // "Black vs London" is unticked and would be due (asked for since yesterday) if it were ticked
+    const o = open({ [B4.id]: rec(1, dayStart(-1), NOW - 3 * DAY) }, { [B4.id]: { on: false, t: NOW - 2 * DAY } });
+    const page = await newPage(vp, club({ unlockAll: true, showAll: true, open: o }), { tab: 'path' });
+    await settle(page); await toTrain(page, vp);
+    let t = await train(page); assert.equal(t.text, W.btn(6)); assert.ok(!t.rows.some((r) => r.id === B4.id), 'OT-D25: not in Train’s list');
+    let first = null;
+    for (let k = 0; k < 400 && first !== B4.id; k++) first = await page.evaluate((id) => { window.__coach.startPart(id, 'apply'); return window.__coach.st.ses.items[0].id; }, unit.id);
+    assert.equal(first, B4.id, 'the lesson’s practice starts with the unticked line');
+    await onBoard(page); await settle(page, 300);
+    let d = await playLine(page, B4, { wrong: { 2: 1 } });
+    assert.equal(d.set, W.lesson); assert.equal(d.mistakes, 1); assert.equal(d.title, W.done); assert.equal(d.text, '1 mistake. Repeat it until it’s automatic.', 'practice: the drill’s own words, not the rhythm’s');
+    assert.deepEqual((await profNow(page)).open, o, 'the line’s record is untouched, and no pick is written'); assert.deepEqual((await saved(page)).open, o);
+    // and clean: still practice
+    first = null;
+    for (let k = 0; k < 400 && first !== B4.id; k++) first = await page.evaluate((id) => { window.__coach.startPart(id, 'apply'); return window.__coach.st.ses.items[0].id; }, unit.id);
+    assert.equal(first, B4.id); await onBoard(page); await settle(page, 300);
+    d = await playLine(page, B4);
+    assert.equal(d.title, W.clean); assert.equal(d.text, W.practice, 'practice: "You know this one.", no date');
+    assert.deepEqual((await profNow(page)).open, o);
+    await toTrain(page, vp); t = await train(page); assert.equal(t.text, W.btn(6), '"Your openings (N)" is unchanged');
+    return page;
+  }],
+  // ---------- fix round 1, item 3: a set that waits, across a restart ----------
+  ['A waiting "Your openings" set that holds new lines survives a restart and goes on with its new line, which then counts', async (vp) => {
+    const four = [KNIGHT, byName('White vs Sicilian: Open'), byName('Queen’s Gambit: Accepted'), byName('Black: Nimzo-Indian')];
+    const pick = Object.assign(Object.fromEntries(OLDIDS.map((id) => [id, { on: false, t: NOW - DAY }])), Object.fromEntries(four.map((b) => [b.id, { on: true, t: NOW - DAY }])));
+    const page = await newPage(vp, club({ open: open({}, pick) }), { tab: 'train' });
+    await startSet(page, vp);
+    const order = (await drill(page)).items; assert.deepEqual(order.slice().sort(), four.map((b) => b.id).sort());
+    order.forEach((id) => assert.ok(NEW.some((b) => b.id === id), id + ' is a new line'));
+    let d = await playLine(page, BOOK.find((b) => b.id === order[0])); assert.equal(d.text, W.tomorrow);
+    await next(page); await onBoard(page); assert.equal((await drill(page)).line, order[1]);
+    await reload(page); await toTrain(page, vp);
+    assert.equal((await train(page)).text, W.btn(3));
+    await resume(page, vp);
+    d = await drill(page);
+    assert.equal(d.set, 'Your openings'); assert.deepEqual(d.items, order, 'the same 4 lines'); assert.equal(d.line, order[1], 'it goes on with its new line'); assert.equal(d.done, false); assert.equal(d.right, 1);
+    d = await playLine(page, BOOK.find((b) => b.id === order[1]));
+    assert.equal(d.title, W.clean); assert.equal(d.text, W.tomorrow, 'still ticked and due: it counts');
+    const p = await profNow(page); assert.deepEqual([p.open.lines[order[1]].step, p.open.lines[order[1]].due], [1, dayStart(1)]);
+    await toTrain(page, vp); assert.equal((await train(page)).text, W.btn(2));
+    return page;
+  }],
+  ['A line unticked while its "Your openings" set waits comes back as practice after a restart and records nothing', async (vp) => {
+    const four = [KNIGHT, byName('White vs Sicilian: Open'), byName('Queen’s Gambit: Accepted'), byName('Black: Nimzo-Indian')];
+    const pick = Object.assign(Object.fromEntries(OLDIDS.map((id) => [id, { on: false, t: NOW - DAY }])), Object.fromEntries(four.map((b) => [b.id, { on: true, t: NOW - DAY }])));
+    const page = await newPage(vp, club({ open: open({}, pick) }), Object.assign({ tab: 'train' }, touch(vp)));
+    await startSet(page, vp);
+    const order = (await drill(page)).items, second = BOOK.find((b) => b.id === order[1]);
+    let d = await playLine(page, BOOK.find((b) => b.id === order[0])); assert.equal(d.text, W.tomorrow);
+    await next(page); await onBoard(page); assert.equal((await drill(page)).line, order[1]);
+    // the app is closed; opened again, the player unticks the line the set waits on; closed and opened once more
+    await reload(page); await toTrain(page, vp);
+    await openPicker(page); await page.locator('#openSheet [data-oppick="' + order[1] + '"]').scrollIntoViewIfNeeded(); await tick(page, order[1]); await closePicker(page);
+    let t = await train(page); assert.equal(t.text, W.btn(2)); assert.ok(!t.rows.some((r) => r.id === order[1]), 'off Train’s list');
+    await reload(page);
+    const keep = (await profNow(page)).open;
+    assert.equal(keep.pick[order[1]].on, false); assert.equal(keep.lines[order[1]], undefined);
+    await resume(page, vp);
+    d = await drill(page);
+    assert.deepEqual(d.items, order, 'the set is the one that waited'); assert.equal(d.line, order[1]); assert.equal(d.done, false);
+    d = await playLine(page, second);
+    assert.equal(d.title, W.clean); assert.equal(d.text, W.practice, 'practice: the drill’s own words, no date');
+    assert.deepEqual((await profNow(page)).open, keep, 'nothing recorded'); assert.deepEqual((await saved(page)).open, keep);
+    await toTrain(page, vp); t = await train(page); assert.equal(t.text, W.btn(2), 'the due count is as it was');
     return page;
   }],
   // ---------- scenario 9; criterion 10 ----------

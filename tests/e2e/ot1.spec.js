@@ -279,9 +279,9 @@ const cases = [
     // never in the set: the 6 others, 4 at a time
     await startSet(page, vp);
     let d = await drill(page); assert.ok(!d.items.includes(LONDON.id)); assert.deepEqual(d.items, IDS.filter((id) => id !== LONDON.id).slice(0, 4));
-    // (part 1 practised it from the list here while unticked; OT-D25 took unticked lines off the list. A line that is not
-    // picked is still practice wherever it is played: tests/ot1.test.js and tests/e2e/ot2.spec.js.)
-    assert.deepEqual((await profNow(page)).open.lines[LONDON.id], was);
+    // (part 1 practised it from the list here while unticked; OT-D25 took unticked lines off the list. An unticked line is
+    // still played, as practice, in the Openings lesson's practice step and in a set that waited: tests/e2e/ot2.spec.js,
+    // "an old line that is unticked still comes up in the Openings lesson’s practice" and "A line unticked while its set waits".)
     // a restart keeps the choice
     await reload(page); await toTrain(page, vp); assert.equal((await train(page)).text, W.btn(6));
     // ticked again: where it was (overdue for 2 days: the first of the set)

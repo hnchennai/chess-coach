@@ -133,7 +133,8 @@ The title above each message stays today's ("Line complete, no mistakes" / "Line
 # Opening trainer, part 2 (slice OT2)
 
 Status: lines and reasons approved by Suresh, 2026-12-27 ("Approved as written"); decisions from his answers of the same day.
-Part 1 above stays as it is, but for OT-D14's "Lines not picked stay in the list for practice", which OT-D25 replaces.
+Part 1 above stays as it is, but for OT-D14's "Lines not picked stay in the list for practice", which OT-D25 replaces
+(confirmed by Suresh's answer "Only ticked lines", 2026-12-27).
 
 ### Goal
 The player can train 30 opening lines instead of 7, and Rani says in one line why each of their moves is played.
@@ -156,11 +157,19 @@ The player can train 30 opening lines instead of 7, and Rani says in one line wh
 - OT-D28. Part 1's rules do not change: rhythm, due count, set of 4, hint as a mistake, merge. A new line that is ticked
   for the first time is due now (OT-D5). (Decided by Claude: follows from part 1.)
 - OT-D29. Works offline. No network call. No rating change.
+- OT-D30. The reason for a line's last move shows with the result. When the player plays the last move correctly, the
+  "Line complete" message shows that move's reason first, as its own sentence, and then the result text as today, on the
+  same card with no extra tap. The title and the result wording do not change. With Rani's voice on she reads the reason,
+  then the result, once each, in that order; with voice off, nothing. It applies wherever a line is drilled (the list, a
+  "Your openings" set, the lesson), for a counted finish and for practice, and also when the last move was reached after
+  a mistake or a Hint on it (as OT-D22). A line that comes back as already done after a restart shows the result only,
+  as today.
 
 ### Wording (new text only)
 | Where | Text |
 |---|---|
 | After a correct move | Book move ✓ / (Rani's reason for that move) |
+| After a line's last move | (today's "Line complete" title) / (Rani's reason for that move) (today's result text) |
 | Train's list with no line ticked | No openings picked. Tap "Pick your openings" to add some. |
 
 ### Scenarios
@@ -176,6 +185,10 @@ The player can train 30 opening lines instead of 7, and Rani says in one line wh
 7. Given Rani's voice is on, when Asha plays a correct move, then the reason is read aloud; with voice off, nothing is.
 8. Given the Openings lesson's practice step, then its 4 lines are always from today's 7.
 9. Given the phone is offline, everything above works.
+10. Given Asha drills "Italian: Giuoco Piano" and it is due, when she plays the last move 7. Re1 with no mistake, then
+    under "Line complete, no mistakes" she reads the Re1 reason and after it "You know this one. I will ask again
+    tomorrow."; with Rani's voice on she hears the reason, then the result, once each. When she closes the app there and
+    opens it again, the line comes back done with the result only.
 
 ### Acceptance criteria
 1. COURSE.BOOK holds 30 lines; every move is legal; every line ends on the player's move; each player move has exactly
@@ -189,6 +202,10 @@ The player can train 30 opening lines instead of 7, and Rani says in one line wh
 8. The lesson's practice lines are all from the 7 old ids. (D26)
 9. Part 1's unit tests and its browser suite still pass unchanged, apart from counts that name the number of lines. (D28)
 10. No network request is made. (D29)
+11. After the last move of a line, played correctly, the "Line complete" message shows that move's reason and then
+    today's result text, title and result wording unchanged: for a counted finish and for practice, from the list, in a
+    "Your openings" set and in the lesson, and after a mistake or a Hint on that move. Voice on: the reason, then the
+    result, each read once. Voice off: nothing. A line restored as done after a restart shows the result only. (D30)
 
 ### Out of scope
 The player's own lines. Single positions as cards. Changing any of today's 7 lines. Course lesson text.
@@ -198,6 +215,8 @@ The player's own lines. Single positions as cards. Changing any of today's 7 lin
 |---|---|
 | Lines and reasons | Confirmed by Suresh ("Approved as written", 2026-12-27) |
 | D21 to D26 | Confirmed by Suresh (question rounds, 2026-12-27) |
+| D25 replaces part 1's OT-D14 for unticked lines (they are not in Train's list) | Confirmed by Suresh ("Only ticked lines", 2026-12-27) |
 | D27, D28 | Decided by Claude, follows from confirmed decisions |
-| Empty list text | NEEDS Suresh's yes (new wording) |
+| D30: the last move's reason shows with the result | Confirmed by Suresh ("Show it with the result", 2026-12-27) |
+| Empty list text | Confirmed by Suresh ("Yes, build it", 2026-12-27) |
 | Lines not checked by an engine or a titled player | Told to Suresh; accepted with the approval |

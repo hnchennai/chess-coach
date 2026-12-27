@@ -582,7 +582,7 @@
     if (sprintOn()) return sprintVoice(); /* PS1 (PS-D11): silent while the clock runs; she reads the result card */
     if (st.ses && st.mode !== 'friend') {
       m = st.ses.finished ? null : st.ses.msg;
-      return { slot: 'ses', id: st.ses.finished ? 'end' : m ? vid(m) : 'none', parts: m && vSay.has(m) ? [m.quietTitle ? '' /* OT2 (OT-D23): a book move's reason is read without its "Book move" headline */ : (pl && m.titlePlain) || m.title, m.text, m.tip] : null, card: $('sessionCard') };
+      return { slot: 'ses', id: st.ses.finished ? 'end' : m ? vid(m) : 'none', parts: m && vSay.has(m) ? [m.quietTitle ? '' /* OT2 (OT-D23): a book move's reason is read without its "Book move" headline */ : (pl && m.titlePlain) || m.title, m.why ? m.why + (m.text ? ' ' + m.text : '') : m.text, m.tip] : null, card: $('sessionCard') }; /* m.why (OT-D30): the last move's reason, read before the line's result. Still [title, text, tip]: voiceLine reads them by place */
     }
     return { slot: 'none', id: 'none', parts: null, card: null };
   }
@@ -2225,7 +2225,7 @@
         stepEnd(s.unit && s.part ? s.unit : null, 'session', passed, s) + slotHost('step', s);
     } else {
       var mt = (plain() && msg.titlePlain) || msg.title; /* D24: no notation in a Beginner's quiz title */
-      body = '<div class="sesav">' + Avatar.coach(msgMood(msg), 52) + '</div>' + (mt ? '<h3' + (s.end ? ' class="ec-title" tabindex="-1"' : '') + '>' + esc(speak(mt)) + '</h3>' : '') + (msg.mv && !plain() ? '<p class="mono">' + figs(esc(msg.mv)) + '</p>' : '') + (msg.mvPlain && plain() ? '<p class="mvline">' + esc(msg.mvPlain) + '</p>' : '') + (msg.text ? '<p>' + speak(msg.text) + '</p>' : '') + (msg.tip ? '<p class="tip" style="margin-top:10px">' + speak(msg.tip) + '</p>' : '') +
+      body = '<div class="sesav">' + Avatar.coach(msgMood(msg), 52) + '</div>' + (mt ? '<h3' + (s.end ? ' class="ec-title" tabindex="-1"' : '') + '>' + esc(speak(mt)) + '</h3>' : '') + (msg.mv && !plain() ? '<p class="mono">' + figs(esc(msg.mv)) + '</p>' : '') + (msg.mvPlain && plain() ? '<p class="mvline">' + esc(msg.mvPlain) + '</p>' : '') + (msg.why ? '<p>' + speak(msg.why) + '</p>' : '') + (msg.text ? '<p>' + speak(msg.text) + '</p>' : '') + (msg.tip ? '<p class="tip" style="margin-top:10px">' + speak(msg.tip) + '</p>' : '') +
         (s.canNext ? '<div class="row2 sesnext"><button class="btn primary" type="button" data-act="next">Next ›</button>' + (s.canRetry ? '<button class="btn" type="button" data-act="retry">Try again</button>' : '') + '</div>' : '') +
         (s.end ? stepEnd(s.unit, 'session', s.end.passed, s) + slotHost('step', s) : ''); /* an endgame drill that is over */
     }
@@ -2775,8 +2775,10 @@
       /* OT2 (OT-D22): Rani's reason for this move, in place of the "Your bishop moves to c4." sentence (that one stays for a
          line with no reason). It is the set's message until the player's next move, so it is there while the other side
          replies. OT-D23: she reads it aloud, the reason only (quietTitle); this is OT2's change to RS1's "a quick line, not
-         read". The line's last move goes straight to the line's result, as before: nothing is read that is cut off at once. */
+         read". The line's last move goes straight to the line's result, so its reason is not read here, where it would be cut
+         off at once. OT-D30: it is kept (lastWhy) and shows with the result, and is read with it (bookDone). */
       var why = Openings.why(B.line, B.ply), last = B.ply + 1 >= B.line.moves.length;
+      if (last) B.lastWhy = why;
       B.ply++;
       s.msg = why ? { title: 'Book move ✓', mv: mv.san, text: why, quietTitle: true } : { title: 'Book move ✓', mv: mv.san, text: cap1(describe(mv, 'your')) + '.' };
       if (why && !last) said(s.msg);
@@ -2795,7 +2797,7 @@
   function bookDone() {
     var B = st.bk, s = st.ses; B.done = true;
     if (!s.cnt) { s.cnt = true; s.ok = B.mistakes === 0; if (B.mistakes === 0) s.right++; else s.wrong++; s.rhy = openCount(B); }
-    s.msg = said(bookMsg(B.mistakes, s.rhy));
+    s.msg = said(bookMsg(B.mistakes, s.rhy, B.lastWhy)); /* OT-D30: the last move's reason, then the result; read in that order */
     s.canNext = true; render();
   }
   /* OT1 (OT-D4 to D11): a finished line and the rhythm. A picked line that is due moves in it, wherever it was played (Train's
@@ -2810,10 +2812,15 @@
     return [r.res.mistakes, r.res.days];
   }
   /* The message after a line. rhy: it counted (OT-D15: when it comes back, the spec's table); the title stays the drill's
-     own. Practice: the drill's own words, as before. */
-  function bookMsg(mist, rhy) {
-    if (rhy) return { title: rhy[0] ? 'Line complete' : 'Line complete, no mistakes', text: Openings.line({ mistakes: rhy[0], days: rhy[1] }) };
-    return { title: mist === 0 ? 'Line complete, no mistakes' : 'Line complete', text: mist ? mist + ' mistake' + (mist === 1 ? '' : 's') + '. Repeat it until it’s automatic.' : 'You know this one.' };
+     own. Practice: the drill's own words, as before.
+     why (OT2, OT-D30): Rani's reason for the line's last move, just played. It is its own sentence before the result text
+     (msg.why: the card, her bubble by the board and her voice put it before msg.text); the title and the result wording do
+     not change. A line that comes back as done after a restart (startBook) gives none: the result only. */
+  function bookMsg(mist, rhy, why) {
+    var m = rhy ? { title: rhy[0] ? 'Line complete' : 'Line complete, no mistakes', text: Openings.line({ mistakes: rhy[0], days: rhy[1] }) }
+      : { title: mist === 0 ? 'Line complete, no mistakes' : 'Line complete', text: mist ? mist + ' mistake' + (mist === 1 ? '' : 's') + '. Repeat it until it’s automatic.' : 'You know this one.' };
+    if (why) m.why = why;
+    return m;
   }
   function puzzleHintData() {
     var P = st.pz, m = findMove(P.g, P.p.sol[P.step]);
@@ -2995,7 +3002,7 @@
     else if (st.mode === 'lesson' && st.ls) { t = st.ls.unit.title; x = st.ls.unit.lesson[st.ls.i].text; mood = 'happy'; }
     else if (sprintOn()) { var sw0 = sprintWords(st.ses); t = sw0[0]; x = sw0[1]; mood = sw0[2]; } /* PS1 */
     else if (st.ses && st.ses.finished) { var sok = st.ses.pass == null || st.ses.right >= st.ses.pass; t = sok ? 'Session complete' : 'Almost there'; x = st.ses.right + ' of ' + st.ses.count + ' correct.'; mood = sok ? 'proud' : 'worried'; }
-    else if (st.ses && st.ses.msg) { t = (pl && st.ses.msg.titlePlain) || st.ses.msg.title || ''; x = st.ses.msg.text || (pl ? '' : st.ses.msg.mv) || ''; mood = msgMood(st.ses.msg); }
+    else if (st.ses && st.ses.msg) { t = (pl && st.ses.msg.titlePlain) || st.ses.msg.title || ''; x = st.ses.msg.text || (pl ? '' : st.ses.msg.mv) || ''; if (st.ses.msg.why) x = st.ses.msg.why + (x ? ' ' + x : ''); /* OT-D30 */ mood = msgMood(st.ses.msg); }
     /* U5-D9: the goal the player asked for (the top line's name) stands until the message under it changes */
     var base = t + '\n' + x; el._base = base;
     if (goalAsk && (!st.fs || goalAsk.base !== base || !goalFor())) goalAsk = null;

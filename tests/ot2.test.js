@@ -148,3 +148,38 @@ test('criteria 4 to 8: the app uses them (the browser suite tests/e2e/ot2.spec.j
   assert.ok(lesson && /COURSE\.BOOK\.filter\(function \(b\) \{ return !b\.off; \}\)/.test(lesson), 'OT-D26: the lesson picks from today’s 7');
   assert.equal(read('www/js/app.js'), app); assert.equal(read('www/js/openings.js'), read('src/js/openings.js'));
 });
+
+// Fix round 1, OT-D30: the reason for a line's last move shows with the line's result (the browser suite plays it).
+test('criterion 11 (OT-D30): the line’s end message carries the last move’s reason before the result; a line restored as done does not', () => {
+  const app = read('src/js/app.js');
+  const mv = app.slice(app.indexOf('function bookMove('), app.indexOf('function bookHintData('));
+  const done = app.slice(app.indexOf('function bookDone('), app.indexOf('function openCount('));
+  const msg = app.slice(app.indexOf('function bookMsg('), app.indexOf('function puzzleHintData('));
+  const start = app.slice(app.indexOf('function startBook('), app.indexOf('function bookAuto('));
+  assert.match(mv, /B\.lastWhy = /, 'the last move’s reason is kept for the result');
+  assert.match(done, /said\(bookMsg\(B\.mistakes, s\.rhy, B\.lastWhy\)\)/, 'and given to the result message, which is read');
+  assert.match(msg, /function bookMsg\(mist, rhy, why\)/);
+  assert.match(msg, /m\.why = why/, 'its own field: the title and the result text stay as they were');
+  assert.match(start, /bookMsg\(0, st\.ses\.rhy\)/, 'after a restart: the result only');
+  assert.doesNotMatch(start, /lastWhy|Openings\.why/, 'after a restart: no reason');
+  // the card shows it as its own paragraph before the text; Rani's bubble by the board puts it before the text; the voice reads it between the title and the text
+  assert.match(app, /\(msg\.why \? '<p>' \+ speak\(msg\.why\) \+ '<\/p>' : ''\) \+ \(msg\.text \? '<p>' \+ speak\(msg\.text\) \+ '<\/p>' : ''\)/);
+  assert.match(app, /\[m\.quietTitle \? '' [^\]]*m\.title, m\.why \? m\.why \+ \(m\.text \? ' ' \+ m\.text : ''\) : m\.text, m\.tip\]/, 'voice: title, reason then result, tip (three places, as voiceLine reads them)');
+});
+
+// Fix round 1, item 2: openings.js reads a bare id as a line that starts ticked (part 1's callers gave ids). In the app every
+// call must give the line itself, or a new line would read as ticked and recordable for everyone.
+test('OT-D21: app.js never gives Openings.picked / isDue / record / setPick a bare id as the line', () => {
+  const strip = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '');
+  // the second argument: anything that ends in .id, a dataset value, or a name that says it is an id
+  const BAD = /Openings\s*\.\s*(picked|isDue|record|setPick)\s*\(\s*[^,()]+,\s*(?:[^,()]*\.id|[^,()]*\.dataset\.[A-Za-z]+|[^,()]*\[\s*['"]id['"]\s*\]|id|[A-Za-z_$]*Id)\s*[,)]/;
+  const calls = (s) => (strip(s).match(/Openings\s*\.\s*(picked|isDue|record|setPick)\s*\(/g) || []).length;
+  // the check itself: it sees the mistake, and passes the right calls
+  for (const bad of ['Openings.picked(prof.open, b.id)', 'Openings.isDue(prof.open, b.id, now)', 'Openings.record(prof.open, B.line.id, 0, Date.now())', 'Openings.setPick(prof.open, ln.id, true, Date.now())', 'Openings.picked( prof.open , x.line.id )', 'Openings.picked(prof.open, id)', 'Openings.isDue(prof.open, e.dataset.book, now)', 'Openings.record(o, lineId, 0, now)', "Openings.picked(o, b['id'])"]) assert.match(bad, BAD, bad);
+  for (const good of ['Openings.picked(prof.open, b)', 'Openings.isDue(prof.open, b, now)', 'Openings.record(prof.open, B.line, B.mistakes + B.hints, Date.now())', 'Openings.setPick(prof.open, ln, !Openings.picked(prof.open, ln), Date.now())']) assert.doesNotMatch(good, BAD, good);
+  for (const f of ['src/js/app.js', 'www/js/app.js']) {
+    const src = strip(read(f)), hit = src.match(BAD);
+    assert.equal(hit, null, f + ': a bare id reads as a line that starts ticked: ' + (hit && hit[0]));
+    assert.ok(calls(src) >= 6, f + ': the calls are there to check (' + calls(src) + ')');
+  }
+});

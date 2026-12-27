@@ -127,3 +127,77 @@ The title above each message stays today's ("Line complete, no mistakes" / "Line
 | A set is up to 4 lines, longest overdue first (OT-D13) | In the question Suresh approved (4); order decided by Claude |
 | Unfinished line counts nothing; unticked line keeps its state; merge rule (OT-D3, D10, D17) | Decided by Claude, delegated ("go ahead") |
 | A due line finished in the course lesson's practice counts (OT-D16) | Decided by Claude, delegated |
+
+---
+
+# Opening trainer, part 2 (slice OT2)
+
+Status: lines and reasons approved by Suresh, 2026-12-27 ("Approved as written"); decisions from his answers of the same day.
+Part 1 above stays as it is, but for OT-D14's "Lines not picked stay in the list for practice", which OT-D25 replaces.
+
+### Goal
+The player can train 30 opening lines instead of 7, and Rani says in one line why each of their moves is played.
+
+### Decisions (Suresh, 2026-12-27, unless marked)
+- OT-D20. 30 lines: today's 7 plus 23 new (14 as White, 9 as Black). The list, the moves and the 200 reasons are the
+  approved draft, used word for word. It is kept in tests/fixtures/ot2-lines.json; scripts/book-lines.js writes
+  COURSE.BOOK (src/js/course.js) from it.
+- OT-D21. The 23 new lines start unticked. Today's 7 stay ticked. A tick the player already changed is never touched.
+- OT-D22. Rani's reason shows right after the player plays the correct move, in place of today's "Your bishop moves
+  to c4." line under "Book move ✓". It stays until the player's next move. After a wrong move the "Not the book move"
+  message is as today; the reason shows when the right move is then played. After a Hint, the same.
+- OT-D23. When Rani's voice is on she reads the reason aloud. (Today this quick line is not read.)
+- OT-D24. The same levels as today's Opening drills see the 30 lines and the reasons.
+- OT-D25. Train's "Opening drills" list shows only the ticked lines, with the Due mark as today. "Pick your openings"
+  shows all 30. With no line ticked the list shows one line of text (see Wording).
+- OT-D26. The Openings lesson's practice step picks its 4 lines from today's 7 only, as now.
+- OT-D27. The reasons show wherever a line is drilled: from the list, in a "Your openings" set and in the lesson.
+  (Decided by Claude: follows from D22.)
+- OT-D28. Part 1's rules do not change: rhythm, due count, set of 4, hint as a mistake, merge. A new line that is ticked
+  for the first time is due now (OT-D5). (Decided by Claude: follows from part 1.)
+- OT-D29. Works offline. No network call. No rating change.
+
+### Wording (new text only)
+| Where | Text |
+|---|---|
+| After a correct move | Book move ✓ / (Rani's reason for that move) |
+| Train's list with no line ticked | No openings picked. Tap "Pick your openings" to add some. |
+
+### Scenarios
+1. Given Asha drills "Italian: Giuoco Piano", when she plays 3. Bc4, then she reads "The bishop aims at f7, the weakest
+   square near Black's king." and it stays while Black replies.
+2. Given Asha plays 3. Bb5 in that line, then she sees "Not the book move" as today; when she then plays Bc4 she reads
+   the Bc4 reason. The line counts one mistake.
+3. Given Ravi updates the app with all 7 lines ticked and 2 due, then Train still shows "Your openings (2)" and a list
+   of 7; the picker shows 30 lines with 23 unticked.
+4. Given Ravi ticks "London System", then it appears in Train's list with "Due" and "Your openings" goes up by one.
+5. Given Ravi had unticked "Black vs London" before the update, then it stays unticked after it.
+6. Given Meena unticks every line, then Train's list shows the one line of text and "Your openings" is disabled.
+7. Given Rani's voice is on, when Asha plays a correct move, then the reason is read aloud; with voice off, nothing is.
+8. Given the Openings lesson's practice step, then its 4 lines are always from today's 7.
+9. Given the phone is offline, everything above works.
+
+### Acceptance criteria
+1. COURSE.BOOK holds 30 lines; every move is legal; every line ends on the player's move; each player move has exactly
+   one reason; the 7 old ids, names and moves are unchanged. (D20)
+2. Text of every line and reason equals the approved draft. No em dashes. (D20)
+3. With no pick record, an old line reads as ticked and a new line as unticked; an existing pick record wins. (D21)
+4. After a correct move the message is "Book move ✓" with that move's reason; it is still shown after the reply. (D22)
+5. A wrong move and a Hint behave as today; the reason shows when the right move is played. (D22)
+6. Voice on: the reason is spoken. Voice off: not. (D23)
+7. Train's list holds exactly the ticked lines; the picker holds all 30 in two groups; the empty text shows at none. (D25)
+8. The lesson's practice lines are all from the 7 old ids. (D26)
+9. Part 1's unit tests and its browser suite still pass unchanged, apart from counts that name the number of lines. (D28)
+10. No network request is made. (D29)
+
+### Out of scope
+The player's own lines. Single positions as cards. Changing any of today's 7 lines. Course lesson text.
+
+### Assumption register
+| Assumption | Status |
+|---|---|
+| Lines and reasons | Confirmed by Suresh ("Approved as written", 2026-12-27) |
+| D21 to D26 | Confirmed by Suresh (question rounds, 2026-12-27) |
+| D27, D28 | Decided by Claude, follows from confirmed decisions |
+| Empty list text | NEEDS Suresh's yes (new wording) |
+| Lines not checked by an engine or a titled player | Told to Suresh; accepted with the approval |

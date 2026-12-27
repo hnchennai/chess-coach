@@ -6,9 +6,14 @@
      lines: one record per line that was tried while it was due. No record: never tried, so due now (OT-D5).
        step: clean due runs in a row, 0 to 5 (the gap it now waits is STEPS[step - 1]); due: from when it is asked again (the
        start of a local day, OT-D9); t: when it was tried. A merge keeps the copy tried later.
-     pick: one record per tick the player ever changed. No record: picked (OT-D1). on: the choice; t: when it was made. A merge
-       keeps the newer choice. A line unticked keeps its record in lines (OT-D3).
-   A line id this app does not know (a newer app's line, OT2) is kept as it is. ---------- */
+     pick: one record per tick the player ever changed. No record: picked (OT-D1), but for a line of part 2 that starts
+       unticked (OT-D21, below). on: the choice; t: when it was made. A merge keeps the newer choice. A line unticked keeps
+       its record in lines (OT-D3).
+   A line id this app does not know (a newer app's line) is kept as it is.
+   OT2 (part 2, OT-D20 to D29): the app has 30 lines. The 23 new ones start unticked: the app's line says so ({ id, off: true },
+   COURSE.BOOK), and this file is told by being given the line where part 1 gave its id. picked, setPick, isDue and record
+   take either: an id reads as a line that starts ticked. No pick record is ever written for it: a record is only ever the
+   player's own tap, so it always wins (OT-D21). why(): Rani's reason for one of the player's moves (OT-D22). ---------- */
 (function (root, factory) {
   var O = factory();
   if (typeof module === 'object' && module.exports) module.exports = O; else root.Openings = O;
@@ -17,6 +22,8 @@
   var STEPS = [1, 3, 7, 14, 30], SET = 4, MAX = 300, ID = /^[A-Za-z0-9_-]{1,40}$/, NOT_ID = /^(__proto__|constructor|prototype)$/, FAR = 31, MOST = 999;
   /* The spec's wording table, letter for letter. */
   var COPY = { title: 'Your openings', pick: 'Pick your openings', white: 'As White', black: 'As Black', due: 'Due' };
+  /* OT2's wording (part 2's table). NONE: Train's list with no line ticked (OT-D25). */
+  var NONE = 'No openings picked. Tap "Pick your openings" to add some.';
 
   function isObj(x) { return !!x && typeof x === 'object' && !Array.isArray(x); }
   function num(x) { return typeof x === 'number' && isFinite(x) && x >= 0 ? x : -1; }
@@ -43,21 +50,29 @@
      every line picked, none tried (OT-D17, criterion 9). */
   function norm(x) { return { lines: table(isObj(x) ? x.lines : null, lineRec), pick: table(isObj(x) ? x.pick : null, pickRec) }; }
 
-  function picked(o, id) { var p = isObj(o) && isObj(o.pick) ? own(o.pick, id) : null; return !(p && p.on === false); }
+  /* OT2: a line of the app ({ id, off }) or its id. off: it starts unticked (OT-D21). */
+  function lid(b) { return isObj(b) ? b.id : b; }
+  function startsOff(b) { return isObj(b) && b.off === true; }
+  function picked(o, b) {
+    var p = isObj(o) && isObj(o.pick) ? own(o.pick, lid(b)) : null;
+    if (p && p.on === false) return false;
+    if (p && p.on === true) return true; /* OT-D21: the player's own choice wins */
+    return !startsOff(b);
+  }
   /* OT-D2: one tap, saved at once by the caller. A second choice in the same instant is still the newer one. */
-  function setPick(o, id, on, now) {
-    var out = norm(o); if (!isId(id)) return out;
+  function setPick(o, b, on, now) {
+    var out = norm(o), id = lid(b); if (!isId(id)) return out;
     var old = own(out.pick, id);
     out.pick[id] = { on: !!on, t: Math.max(num(now), old ? old.t + 1 : 0, 0) };
     return out;
   }
   /* OT-D3, D5: only a picked line is in the rhythm; one never tried is due now. */
-  function isDue(o, id, now) { var s = norm(o), l = live(own(s.lines, id), now); return isId(id) && picked(s, id) && (!l || l.due <= now); }
+  function isDue(o, b, now) { var s = norm(o), id = lid(b), l = live(own(s.lines, id), now); return isId(id) && picked(s, b) && (!l || l.due <= now); }
   /* OT-D12, D13: the picked lines due now, the longest overdue first (one never tried has always been due); the list's own
-     order breaks a tie. book: the app's lines ({ id, ... }); the same objects come back. */
+     order breaks a tie. book: the app's lines ({ id, off, ... }); the same objects come back. */
   function due(o, book, now) {
     var s = norm(o), since = function (b) { var l = live(own(s.lines, b.id), now); return l ? l.due : 0; };
-    return (book || []).map(function (b, i) { return { b: b, i: i }; }).filter(function (x) { return isDue(s, x.b.id, now); })
+    return (book || []).map(function (b, i) { return { b: b, i: i }; }).filter(function (x) { return isDue(s, x.b, now); })
       .sort(function (x, y) { return since(x.b) - since(y.b) || x.i - y.i; }).map(function (x) { return x.b; });
   }
   function set(o, book, now) { return due(o, book, now).slice(0, SET); }
@@ -66,9 +81,9 @@
      res is null when it did not count: the line is not picked, or it is not due (practice, OT-D11); open is then unchanged.
      It counted: res = { mistakes, days }: clean, one step up, due in 1, 3, 7, 14, then 30 days (OT-D6); with a mistake, due
      tomorrow and the steps start again (OT-D7). */
-  function record(o, id, mistakes, now) {
-    var out = norm(o);
-    if (!isId(id) || !isDue(out, id, now)) return { open: out, res: null };
+  function record(o, b, mistakes, now) {
+    var out = norm(o), id = lid(b);
+    if (!isId(id) || !isDue(out, b, now)) return { open: out, res: null };
     var m = Math.min(MOST, Math.max(0, Math.floor(+mistakes || 0))) /* 999 at most: what a saved set's check allows (flow.js) */, old = live(own(out.lines, id), now), step = m ? 0 : Math.min(STEPS.length, (old ? old.step : 0) + 1), days = m ? 1 : STEPS[step - 1];
     out.lines[id] = { step: step, due: dayStart(now, days), t: now };
     return { open: out, res: { mistakes: m, days: days } };
@@ -80,6 +95,15 @@
     return 'You know this one. I will ask again ' + (res.days === 1 ? 'tomorrow' : 'in ' + res.days + ' days') + '.';
   }
   function label(n) { return COPY.title + ' (' + n + ')'; }
+  /* OT2 (OT-D22): Rani's reason for the move at ply (0 is the line's first move), which must be one of the player's own:
+     why[k] is the reason for the player's k-th own move. '' when the line has none for it (the drill then says its own
+     sentence, as before part 2). */
+  function why(b, ply) {
+    if (!isObj(b) || !Array.isArray(b.why) || typeof ply !== 'number' || ply < 0 || Math.floor(ply) !== ply) return '';
+    if ((ply % 2 === 0) !== (b.side === 'w')) return '';
+    var w = b.why[Math.floor(ply / 2)];
+    return typeof w === 'string' && w.trim() ? w : '';
+  }
 
   /* Two copies (OT-D17): per line the copy tried later wins; per tick the newer choice wins. A tie on the time is settled by
      the records themselves, so both phones end with the same state whichever merges. */
@@ -96,5 +120,5 @@
   }
   function merge(a, b, now) { var x = norm(a), y = norm(b); return { lines: join(clamp(x.lines, now), clamp(y.lines, now)), pick: join(x.pick, y.pick) }; }
 
-  return { STEPS: STEPS, SET: SET, COPY: COPY, norm: norm, picked: picked, setPick: setPick, isDue: isDue, due: due, set: set, record: record, line: line, label: label, merge: merge };
+  return { STEPS: STEPS, SET: SET, COPY: COPY, NONE: NONE, norm: norm, picked: picked, setPick: setPick, isDue: isDue, due: due, set: set, record: record, line: line, label: label, why: why, merge: merge };
 });

@@ -17,7 +17,8 @@ const NOW = new Date(2026, 11, 25, 15, 30).getTime(); // an afternoon on this ph
 const day = (n, from) => { const d = new Date(from == null ? NOW : from); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n).getTime(); };
 // course.js is a plain script: read in its own context; a copy, so the lines are this realm's plain objects
 const ctx = {}; vm.createContext(ctx); vm.runInContext(read('www/js/course.js'), ctx);
-const BOOK = JSON.parse(JSON.stringify(ctx.COURSE.BOOK)), IDS = BOOK.map((b) => b.id);
+// OT2 (OT-D20, D21): the app now has 30 lines; part 1's rules are tested on its 7 (the 23 new ones start unticked: tests/ot2.test.js)
+const BOOK = JSON.parse(JSON.stringify(ctx.COURSE.BOOK)).filter((b) => !b.off), IDS = BOOK.map((b) => b.id);
 const clean = (o, id, now) => O.record(o, id, 0, now);
 
 test('the app has today’s 7 lines, and the module does not change them', () => {

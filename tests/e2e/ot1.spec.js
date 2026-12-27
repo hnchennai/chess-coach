@@ -13,8 +13,8 @@ const G = require('./g2.spec.js');
 const { Chess } = require('../../www/vendor/chess.js');
 const { newPage, st, goTab, closeX, club, PH, NOW, DAY, PKEY } = G;
 
-const ALL = [{ width: 360, height: 800 }, { width: 412, height: 915 }, { width: 1280, height: 900 }];
-const VIEWPORTS = ALL.filter((v) => !process.env.OT1_VP || v.width + 'x' + v.height === process.env.OT1_VP);
+const SIZES = [{ width: 360, height: 800 }, { width: 412, height: 915 }, { width: 1280, height: 900 }];
+const VIEWPORTS = SIZES.filter((v) => !process.env.OT1_VP || v.width + 'x' + v.height === process.env.OT1_VP);
 const ONLY = process.env.OT1_ONLY ? new RegExp(process.env.OT1_ONLY) : null;
 const SHOTS = process.env.OT1_SHOTS || '';
 // The spec's wording table, letter for letter.
@@ -25,7 +25,9 @@ const W = { btn: (n) => 'Your openings (' + n + ')', title: 'Your openings', pic
 const OLD = { clean: 'You know this one.', many: (n) => n + ' mistake' + (n === 1 ? '' : 's') + '. Repeat it until it’s automatic.', drill: 'Opening drill', lesson: 'Opening repertoire' };
 
 const COURSE = (() => { const c = {}; vm.createContext(c); vm.runInContext(fs.readFileSync(path.join(__dirname, '../../www/js/course.js'), 'utf8'), c); return JSON.parse(JSON.stringify({ BOOK: c.COURSE.BOOK, UNITS: c.COURSE.UNITS.map((u) => ({ id: u.id, apply: u.apply ? u.apply.type : null })) })); })();
-const BOOK = COURSE.BOOK, IDS = BOOK.map((b) => b.id), LONDON = BOOK.find((b) => b.name === 'Black vs London');
+// OT2 (OT-D20, D21, D25): the app now has 30 lines. Part 1's 7 are the ticked ones of a profile from before the update, so they
+// are the lines of this suite (BOOK); the 23 new ones start unticked and show in the picker only (ALL). tests/e2e/ot2.spec.js.
+const ALL = COURSE.BOOK, BOOK = ALL.filter((b) => !b.off), IDS = BOOK.map((b) => b.id), LONDON = BOOK.find((b) => b.name === 'Black vs London');
 const dayStart = (n, from) => { const d = new Date(from == null ? Date.now() : from); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n).getTime(); };
 const rec = (step, due, t) => ({ step, due, t: t == null ? NOW - DAY : t });
 const open = (lines, pick) => ({ lines: lines || {}, pick: pick || {} });
@@ -122,14 +124,15 @@ const cases = [
     await openPicker(page);
     let s = await sheet(page);
     assert.equal(s.title, W.pick); assert.deepEqual(s.groups.map((g) => g.name), [W.white, W.black]);
-    assert.deepEqual(s.groups[0].rows.map((r) => r.id), BOOK.filter((b) => b.side === 'w').map((b) => b.id)); assert.deepEqual(s.groups[1].rows.map((r) => r.id), BOOK.filter((b) => b.side === 'b').map((b) => b.id));
-    assert.deepEqual(s.groups[0].rows.concat(s.groups[1].rows).map((r) => r.name), BOOK.filter((b) => b.side === 'w').concat(BOOK.filter((b) => b.side === 'b')).map((b) => b.name));
-    assert.ok(s.groups.every((g) => g.rows.every((r) => r.on && r.role === 'checkbox')), 'scenario 1: all 7 ticked');
+    assert.deepEqual(s.groups[0].rows.map((r) => r.id), ALL.filter((b) => b.side === 'w').map((b) => b.id)); assert.deepEqual(s.groups[1].rows.map((r) => r.id), ALL.filter((b) => b.side === 'b').map((b) => b.id));
+    assert.deepEqual(s.groups[0].rows.concat(s.groups[1].rows).map((r) => r.name), ALL.filter((b) => b.side === 'w').concat(ALL.filter((b) => b.side === 'b')).map((b) => b.name));
+    assert.ok(s.groups.every((g) => g.rows.every((r) => r.role === 'checkbox')));
+    assert.deepEqual(s.groups[0].rows.concat(s.groups[1].rows).filter((r) => r.on).map((r) => r.id), IDS, 'scenario 1: all 7 ticked (OT-D21: the 23 new lines start unticked)');
     assert.equal(s.save, 0, 'OT-D2: no Save button'); assert.equal(s.role, 'dialog'); assert.equal(s.modal, 'true'); assert.ok(s.focusIn, 'focus is in the sheet');
     assert.ok(s.l >= 0 && s.r <= s.vw && s.b <= s.vh + 1 && s.sw <= s.vw, 'the sheet is inside the screen ' + JSON.stringify(s));
     // fix round 1, item 4: the picker's rows and its close button are 44px or more at every size (360x800 among them), no sideways scroll
     s.groups.forEach((g) => g.rows.forEach((r) => assert.ok(r.h >= 44, r.id + ' ' + r.h))); assert.ok(s.closeH >= 44 && s.closeW >= 44, 'the close button ' + s.closeW + 'x' + s.closeH);
-    assert.equal(s.groups[0].rows.length + s.groups[1].rows.length, 7); assert.ok(s.sw <= s.vw, 'no sideways scroll');
+    assert.equal(s.groups[0].rows.length + s.groups[1].rows.length, 30, 'OT-D20: the picker shows all 30'); assert.ok(s.sw <= s.vw, 'no sideways scroll');
     noDash(await page.evaluate(() => document.getElementById('openSheet').innerText));
     await shot(page, 'picker-' + vp.width);
     // Esc closes it, and focus goes back to the button; the dark part closes it too
@@ -266,20 +269,19 @@ const cases = [
     await toTrain(page, vp); assert.equal((await train(page)).text, W.btn(7));
     await openPicker(page); await tick(page, LONDON.id);
     let s = await sheet(page);
-    assert.deepEqual(s.groups[1].rows.map((r) => [r.id, r.on]), BOOK.filter((b) => b.side === 'b').map((b) => [b.id, b.id !== LONDON.id]), 'the tick changes at once');
+    assert.deepEqual(s.groups[1].rows.map((r) => [r.id, r.on]), ALL.filter((b) => b.side === 'b').map((b) => [b.id, !b.off && b.id !== LONDON.id]), 'the tick changes at once (OT-D21: the new lines are unticked)');
     assert.equal(await page.evaluate(() => document.getElementById('openingsBtn').textContent), W.btn(6), 'not counted in N');
     let sv = await saved(page);
     assert.equal(sv.open.pick[LONDON.id].on, false, 'OT-D2: saved at once, no Save button'); assert.deepEqual(sv.open.lines[LONDON.id], was, 'OT-D3: it keeps its place');
     await closePicker(page);
     let t = await train(page);
-    assert.equal(t.text, W.btn(6)); assert.equal(t.rows.length, 7, 'OT-D14: it stays in the list for practice'); assert.equal(t.rows.find((r) => r.id === LONDON.id).due, null);
+    assert.equal(t.text, W.btn(6)); assert.equal(t.rows.length, 6); assert.equal(t.rows.find((r) => r.id === LONDON.id), undefined, 'OT-D25 (part 2, in place of OT-D14\'s "stays in the list"): Train lists the ticked lines only');
     // never in the set: the 6 others, 4 at a time
     await startSet(page, vp);
     let d = await drill(page); assert.ok(!d.items.includes(LONDON.id)); assert.deepEqual(d.items, IDS.filter((id) => id !== LONDON.id).slice(0, 4));
-    // practised from the list while unticked: practice
-    await fromList(page, vp, LONDON.id);
-    d = await playLine(page, LONDON);
-    assert.equal(d.text, OLD.clean); assert.deepEqual((await profNow(page)).open.lines[LONDON.id], was);
+    // (part 1 practised it from the list here while unticked; OT-D25 took unticked lines off the list. A line that is not
+    // picked is still practice wherever it is played: tests/ot1.test.js and tests/e2e/ot2.spec.js.)
+    assert.deepEqual((await profNow(page)).open.lines[LONDON.id], was);
     // a restart keeps the choice
     await reload(page); await toTrain(page, vp); assert.equal((await train(page)).text, W.btn(6));
     // ticked again: where it was (overdue for 2 days: the first of the set)
@@ -291,7 +293,7 @@ const cases = [
     await openPicker(page); for (const id of IDS) await tick(page, id);
     s = await sheet(page); assert.ok(s.groups.every((g) => g.rows.every((r) => !r.on)), 'OT-D3: all ticks may be off');
     await closePicker(page);
-    t = await train(page); assert.equal(t.text, W.btn(0)); assert.equal(t.disabled, true, 'scenario 10'); assert.deepEqual(t.rows.map((r) => r.due), IDS.map(() => null)); assert.equal(t.rows.length, 7);
+    t = await train(page); assert.equal(t.text, W.btn(0)); assert.equal(t.disabled, true, 'scenario 10'); assert.equal(t.rows.length, 0, 'OT-D25: no line ticked, no line listed');
     const mode = await st(page, 'mode');
     await page.evaluate(() => window.__coach.trainStart('openings')); await settle(page, 200);
     assert.equal(await st(page, 'mode'), mode, 'nothing due: nothing starts');
@@ -319,8 +321,9 @@ const cases = [
     const n = (await said(page)).length;
     await playLine(page, BOOK[0]);
     await page.waitForFunction((k) => window.__v.said.length > k, n, { timeout: 15000 }); await settle(page, 1200);
-    const s = (await said(page)).slice(n);
-    assert.equal(s.length, 1, 'read once: ' + JSON.stringify(s)); assert.ok(s[0].includes(W.tomorrow), s[0]); assert.ok(s[0].startsWith(W.clean), s[0]); noDash(s[0]);
+    // OT-D23 (part 2): she now reads her reason after each book move too; the result line is the last thing she reads, once
+    const all = (await said(page)).slice(n), s = all.filter((x) => x.includes(W.tomorrow));
+    assert.equal(s.length, 1, 'read once: ' + JSON.stringify(all)); assert.equal(all[all.length - 1], s[0], 'and last'); assert.ok(s[0].startsWith(W.clean), s[0]); noDash(s[0]);
     return page;
   }],
   // ---------- a counted line after a restart ----------

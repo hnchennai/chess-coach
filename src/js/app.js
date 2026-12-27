@@ -582,7 +582,7 @@
     if (sprintOn()) return sprintVoice(); /* PS1 (PS-D11): silent while the clock runs; she reads the result card */
     if (st.ses && st.mode !== 'friend') {
       m = st.ses.finished ? null : st.ses.msg;
-      return { slot: 'ses', id: st.ses.finished ? 'end' : m ? vid(m) : 'none', parts: m && vSay.has(m) ? [(pl && m.titlePlain) || m.title, m.text, m.tip] : null, card: $('sessionCard') };
+      return { slot: 'ses', id: st.ses.finished ? 'end' : m ? vid(m) : 'none', parts: m && vSay.has(m) ? [m.quietTitle ? '' /* OT2 (OT-D23): a book move's reason is read without its "Book move" headline */ : (pl && m.titlePlain) || m.title, m.text, m.tip] : null, card: $('sessionCard') };
     }
     return { slot: 'none', id: 'none', parts: null, card: null };
   }
@@ -2771,7 +2771,17 @@
   function bookMove(from, to) {
     var B = st.bk, s = st.ses, want = B.line.moves[B.ply], g = B.g, mv = g.move({ from: from, to: to, promotion: 'q' });
     if (!mv) return; st.sel = null; resetHints();
-    if (mv.san === want) { B.ply++; s.msg = { title: 'Book move ✓', mv: mv.san, text: cap1(describe(mv, 'your')) + '.' }; /* RS1 fix round 1: a quick line, not read */ render(); bookAuto(); return; }
+    if (mv.san === want) {
+      /* OT2 (OT-D22): Rani's reason for this move, in place of the "Your bishop moves to c4." sentence (that one stays for a
+         line with no reason). It is the set's message until the player's next move, so it is there while the other side
+         replies. OT-D23: she reads it aloud, the reason only (quietTitle); this is OT2's change to RS1's "a quick line, not
+         read". The line's last move goes straight to the line's result, as before: nothing is read that is cut off at once. */
+      var why = Openings.why(B.line, B.ply), last = B.ply + 1 >= B.line.moves.length;
+      B.ply++;
+      s.msg = why ? { title: 'Book move ✓', mv: mv.san, text: why, quietTitle: true } : { title: 'Book move ✓', mv: mv.san, text: cap1(describe(mv, 'your')) + '.' };
+      if (why && !last) said(s.msg);
+      render(); bookAuto(); return;
+    }
     B.mistakes++; B.wait = true; render();
     setTimeout(function () {
       if (st.bk !== B) return; /* G2b */
@@ -2793,7 +2803,7 @@
      changes nothing. Returns [mistakes, days until it comes back], or null for practice. Never the rating, the set's score or
      the day's counts (OT-D16). */
   function openCount(B) {
-    var r = Openings.record(prof.open, B.line.id, B.mistakes + B.hints, Date.now());
+    var r = Openings.record(prof.open, B.line, B.mistakes + B.hints, Date.now()); /* OT2: the line itself, so a new line never ticked is practice */
     if (!r.res) return null;
     prof.open = r.open; saveProfile();
     if (st.tab === 'train') renderTrain(); /* the count and the Due marks follow at once */
@@ -2933,7 +2943,7 @@
     if (a.type === 'game') return newGame(true, { level: a.level, color: 'r', goal: { type: a.goal, unit: id, text: a.text, status: 'active' } });
     if (a.type === 'drill') return startDrill(id, a);
     if (a.type === 'reviews') { checkReviews(); switchTab('progress'); return; }
-    if (a.type === 'book') { var lines = shuffle(COURSE.BOOK.slice()).slice(0, 4); return startSession('book', { title: 'Opening repertoire', count: 4, pass: 3, unit: id, part: 'apply', items: lines }); }
+    if (a.type === 'book') { var lines = shuffle(COURSE.BOOK.filter(function (b) { return !b.off; })).slice(0, 4); /* OT2 (OT-D26): from the 7 lines of part 1 only */ return startSession('book', { title: 'Opening repertoire', count: 4, pass: 3, unit: id, part: 'apply', items: lines }); }
   }
 
   function msgMood(m) {
@@ -3655,9 +3665,10 @@
   function renderTrain() {
     var counts = {}; PZ.forEach(function (p) { p.themes.forEach(function (t) { counts[t] = (counts[t] || 0) + 1; }); });
     $('themeList').innerHTML = Object.keys(THEMES).filter(function (t) { return counts[t] >= 3; }).map(function (t) { return '<button class="puz" type="button" data-theme="' + t + '">' + esc(THEMES[t]) + ' <small>' + counts[t] + '</small></button>'; }).join('');
-    /* OT1 (OT-D12, D14): a picked line that is due shows "Due"; "Your openings (N)": how many, disabled at none */
-    var now = Date.now(), odue = Openings.due(prof.open, COURSE.BOOK, now).length, ob = $('openingsBtn');
-    $('bookList').innerHTML = COURSE.BOOK.map(function (b) { return '<button class="puz" type="button" data-book="' + b.id + '">' + esc(b.name) + (Openings.isDue(prof.open, b.id, now) ? ' <small class="duemark">' + Openings.COPY.due + '</small>' : '') + '</button>'; }).join('');
+    /* OT1 (OT-D12, D14): a picked line that is due shows "Due"; "Your openings (N)": how many, disabled at none.
+       OT2 (OT-D25): the list holds the ticked lines only (30 buttons would bury Train); with none ticked, one line of text. */
+    var now = Date.now(), odue = Openings.due(prof.open, COURSE.BOOK, now).length, ob = $('openingsBtn'), mineBook = COURSE.BOOK.filter(function (b) { return Openings.picked(prof.open, b); });
+    $('bookList').innerHTML = mineBook.length ? mineBook.map(function (b) { return '<button class="puz" type="button" data-book="' + b.id + '">' + esc(b.name) + (Openings.isDue(prof.open, b, now) ? ' <small class="duemark">' + Openings.COPY.due + '</small>' : '') + '</button>'; }).join('') : '<p class="empty-note" id="bookNone">' + esc(Openings.NONE) + '</p>';
     ob.textContent = Openings.label(odue); ob.disabled = !odue; $('openPickBtn').textContent = Openings.COPY.pick;
     $('drillList').innerHTML = UNITS.filter(function (u) { return u.apply && u.apply.type === 'drill'; }).map(function (u) { return '<button class="puz' + ((prof.course[u.id] || {}).apply ? ' done' : '') + '" type="button" data-drill="' + u.id + '">' + esc(u.title) + '</button>'; }).join('');
     var due = dueList().length, rb = $('reviewDueBtn'); rb.textContent = 'Review missed (' + due + ')'; rb.disabled = !due;
@@ -3684,7 +3695,7 @@
   function opSheetOpen() { var sh = $('openSheet'); return !!sh && !sh.hidden; }
   function opRows(side) {
     return COURSE.BOOK.filter(function (b) { return b.side === side; }).map(function (b) {
-      var on = Openings.picked(prof.open, b.id);
+      var on = Openings.picked(prof.open, b); /* OT2 (OT-D21): a new line starts unticked */
       return '<button class="oprow" type="button" role="checkbox" aria-checked="' + on + '" data-oppick="' + esc(b.id) + '"><span class="optick" aria-hidden="true">' + (on ? '\u2713' : '') + '</span><span class="opname">' + esc(b.name) + '</span></button>';
     }).join('');
   }
@@ -3713,8 +3724,8 @@
     if (back) back.focus();
   }
   function opToggle(id) {
-    if (!COURSE.BOOK.some(function (b) { return b.id === id; })) return;
-    prof.open = Openings.setPick(prof.open, id, !Openings.picked(prof.open, id), Date.now()); saveProfile();
+    var ln = COURSE.BOOK.filter(function (b) { return b.id === id; })[0]; if (!ln) return;
+    prof.open = Openings.setPick(prof.open, ln, !Openings.picked(prof.open, ln), Date.now()); saveProfile();
     opDraw(); renderTrain();
     var b = $('openSheet').querySelector('[data-oppick="' + id + '"]'); if (b) b.focus({ preventScroll: true });
   }

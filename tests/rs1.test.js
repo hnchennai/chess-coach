@@ -436,10 +436,15 @@ test('fix 4, Android: speak is refused for the language: she picks the next Engl
   V.show('ls', 'p1', ['One'], { again: true }); V.stop(); await later();
   assert.deepEqual(g.T.speaks.map((x) => x.text), ['One.'], 'stopped meanwhile: not tried again');
 });
-test('fix 3, fix 7: the switch answers the offer; "Book move" is not one of her read lines', () => {
+// OT-D23 (opening trainer part 2) reverses fix 7 for this one message: after a correct book move Rani now says her reason
+// for the move, and that reason is read aloud. She reads the reason only, never the "Book move" headline. The old sentence
+// ("Your bishop moves to c4."), kept for a line with no reason, is still a quick line and is not read.
+test('fix 3; OT-D23 (was fix 7): the switch answers the offer; a book move’s reason is one of her read lines, its "Book move" headline is not', () => {
   const app = fs.readFileSync(path.join(__dirname, '../src/js/app.js'), 'utf8');
   assert.match(app, /d\.act === 'voice'\)[^\n]*prof\.voiceAsked = true/);
-  assert.doesNotMatch(app, /said\(\{ title: 'Book move/);
+  assert.match(app, /if \(why && !last\) said\(s\.msg\)/, 'OT-D23: the reason is read');
+  assert.match(app, /m\.quietTitle \? ''/, 'OT-D23: without the headline');
+  assert.doesNotMatch(app, /said\(\{ title: 'Book move/, 'the sentence without a reason is still not read');
   assert.match(fs.readFileSync(path.join(__dirname, '../docs/specs/rani-speaks.product.md'), 'utf8'), /RS-D18/);
 });
 

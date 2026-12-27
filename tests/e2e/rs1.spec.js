@@ -698,14 +698,19 @@ const cases = [
     await allClean(page);
     return page;
   }],
-  ['Fix 7: the opening drill’s "Book move" line is not read (a quick line)', async (vp) => {
+  // OT-D23 (opening trainer part 2) reverses fix 7 for this one message: after a correct book move Rani says her reason for the
+  // move, and that reason is read aloud, once. She reads the reason only, not the "Book move" headline.
+  ['OT-D23 (was fix 7): the opening drill’s reason after a book move is read, without its "Book move" headline', async (vp) => {
     const page = await open(vp, on(club()));
     await page.evaluate(() => window.__coach.startPart('rep', 'apply'));
     await page.waitForFunction(() => window.__coach.st.mode === 'book' && window.__coach.st.bk && !window.__coach.st.bk.wait); await settle(page, 300);
     const mv = await page.evaluate(() => { const B = window.__coach.st.bk, C = new window.Chess(B.g.fen()), m = C.move(B.line.moves[B.ply]); return m.from + m.to; });
     await page.locator('#board .sq[data-sq="' + mv.slice(0, 2) + '"]').click(); await page.locator('#board .sq[data-sq="' + mv.slice(2, 4) + '"]').click();
-    await page.waitForFunction(() => window.__coach.st.bk.ply >= 1); await settle(page, 400);
-    assert.deepEqual(await said(page), []);
+    await page.waitForFunction(() => window.__coach.st.bk.ply >= 2 && !window.__coach.st.bk.wait); await settle(page, 600);
+    const why = await page.evaluate(() => { const B = window.__coach.st.bk; return B.line.why[0]; }), heard = await said(page);
+    assert.ok(why && why.length > 10, 'the line has a reason for its first move');
+    assert.deepEqual(heard, [await line(page, [why])], 'the reason, once, still once after the other side’s reply');
+    assert.ok(!/book move/i.test(heard[0]), 'not the headline');
     return page;
   }],
   // ---------- criterion 13: phones and wide, light and dark ----------

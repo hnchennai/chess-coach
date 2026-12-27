@@ -1,0 +1,885 @@
+[
+ {
+  "id": "it1",
+  "side": "w",
+  "name": "Italian: Giuoco Piano",
+  "isNew": false,
+  "moves": [
+   "e4",
+   "e5",
+   "Nf3",
+   "Nc6",
+   "Bc4",
+   "Bc5",
+   "c3",
+   "Nf6",
+   "d3",
+   "d6",
+   "O-O",
+   "O-O",
+   "Re1"
+  ],
+  "why": [
+   "Take the centre and open lines for your bishop and queen.",
+   "Bring a knight out and attack the e5 pawn.",
+   "The bishop aims at f7, the weakest square near Black's king.",
+   "Get ready to push d4 and build a big centre.",
+   "Guard the e4 pawn and open the way for your other bishop.",
+   "Castle. Your king is safe and your rook joins the game.",
+   "The rook backs up the e4 pawn and waits behind the centre."
+  ]
+ },
+ {
+  "id": "it2",
+  "side": "w",
+  "name": "Italian: Two Knights",
+  "isNew": false,
+  "moves": [
+   "e4",
+   "e5",
+   "Nf3",
+   "Nc6",
+   "Bc4",
+   "Nf6",
+   "d3",
+   "Be7",
+   "O-O",
+   "O-O",
+   "Re1",
+   "d6",
+   "c3"
+  ],
+  "why": [
+   "Take the centre and open lines for your bishop and queen.",
+   "Bring a knight out and attack the e5 pawn.",
+   "The bishop aims at f7, the weakest square near Black's king.",
+   "Black's knight attacks e4. Guard it the quiet way.",
+   "Castle. Your king is safe and your rook joins the game.",
+   "The rook backs up the e4 pawn and waits behind the centre.",
+   "Take the d4 square away from Black's knight and get ready for your own d4 push."
+  ]
+ },
+ {
+  "id": "it3",
+  "side": "w",
+  "name": "Italian vs Hungarian Defense",
+  "isNew": false,
+  "moves": [
+   "e4",
+   "e5",
+   "Nf3",
+   "Nc6",
+   "Bc4",
+   "Be7",
+   "d4",
+   "d6",
+   "d5",
+   "Nb8",
+   "Nc3",
+   "Nf6",
+   "O-O"
+  ],
+  "why": [
+   "Take the centre and open lines for your bishop and queen.",
+   "Bring a knight out and attack the e5 pawn.",
+   "The bishop aims at f7, the weakest square near Black's king.",
+   "Black played quietly. Take the centre with a second pawn.",
+   "Push on. The knight must go back and you gain space.",
+   "Bring the other knight out. It guards e4 and d5.",
+   "Castle. Your king is safe and your rook joins the game."
+  ]
+ },
+ {
+  "id": "rl1",
+  "side": "w",
+  "name": "Ruy Lopez",
+  "isNew": true,
+  "moves": [
+   "e4",
+   "e5",
+   "Nf3",
+   "Nc6",
+   "Bb5",
+   "a6",
+   "Ba4",
+   "Nf6",
+   "O-O",
+   "Be7",
+   "Re1",
+   "b5",
+   "Bb3",
+   "d6",
+   "c3"
+  ],
+  "why": [
+   "Take the centre and open lines for your bishop and queen.",
+   "Bring a knight out and attack the e5 pawn.",
+   "Press the knight that guards e5.",
+   "Step back and keep the bishop aimed at the knight.",
+   "Castle first. If Black grabs e4, your rook wins the pawn back on the e file.",
+   "Guard e4 with the rook. Now your threat to win e5 is real.",
+   "Step back again. The bishop now aims at f7.",
+   "Give your bishop a way back to c2 and get ready for d4."
+  ]
+ },
+ {
+  "id": "sc1",
+  "side": "w",
+  "name": "Scotch Game",
+  "isNew": true,
+  "moves": [
+   "e4",
+   "e5",
+   "Nf3",
+   "Nc6",
+   "d4",
+   "exd4",
+   "Nxd4",
+   "Nf6",
+   "Nc3",
+   "Bb4",
+   "Nxc6",
+   "bxc6",
+   "Bd3"
+  ],
+  "why": [
+   "Take the centre and open lines for your bishop and queen.",
+   "Bring a knight out and attack the e5 pawn.",
+   "Open the centre at once and free both your bishops.",
+   "Take the pawn back. Your knight stands well in the centre.",
+   "Guard e4 and bring another piece out.",
+   "Your knight on c3 is pinned, so e4 is in danger. Trade knights first.",
+   "Guard e4 and get ready to castle."
+  ]
+ },
+ {
+  "id": "pe1",
+  "side": "w",
+  "name": "White vs Petrov",
+  "isNew": true,
+  "moves": [
+   "e4",
+   "e5",
+   "Nf3",
+   "Nf6",
+   "Nxe5",
+   "d6",
+   "Nf3",
+   "Nxe4",
+   "d4",
+   "d5",
+   "Bd3",
+   "Be7",
+   "O-O"
+  ],
+  "why": [
+   "Take the centre and open lines for your bishop and queen.",
+   "Bring a knight out and attack the e5 pawn.",
+   "Take the pawn. Black will win one back soon.",
+   "The knight is attacked. Bring it home to its best square.",
+   "Take the centre and open the way for your bishop.",
+   "Bring the bishop out and press the knight on e4.",
+   "Castle. Your king is safe and your rook joins the game."
+  ]
+ },
+ {
+  "id": "ph1",
+  "side": "w",
+  "name": "White vs Philidor",
+  "isNew": true,
+  "moves": [
+   "e4",
+   "e5",
+   "Nf3",
+   "d6",
+   "d4",
+   "exd4",
+   "Nxd4",
+   "Nf6",
+   "Nc3",
+   "Be7",
+   "Be2",
+   "O-O",
+   "O-O"
+  ],
+  "why": [
+   "Take the centre and open lines for your bishop and queen.",
+   "Bring a knight out and attack the e5 pawn.",
+   "Black's set-up is quiet. Take space in the centre.",
+   "Take the pawn back. Your knight stands well in the centre.",
+   "Guard e4 and bring another piece out.",
+   "Bring the bishop to a safe square and get ready to castle.",
+   "Castle. Your king is safe and your rook joins the game."
+  ]
+ },
+ {
+  "id": "si1",
+  "side": "w",
+  "name": "White vs Sicilian: Open",
+  "isNew": true,
+  "moves": [
+   "e4",
+   "c5",
+   "Nf3",
+   "d6",
+   "d4",
+   "cxd4",
+   "Nxd4",
+   "Nf6",
+   "Nc3",
+   "a6",
+   "Be2",
+   "e5",
+   "Nb3"
+  ],
+  "why": [
+   "Take the centre and open lines for your bishop and queen.",
+   "Bring a knight out and get ready to push d4.",
+   "Open the centre. Your pieces come out faster than Black's.",
+   "Take the pawn back. Your knight stands well in the centre.",
+   "Guard e4 and bring another piece out.",
+   "Bring the bishop to a safe square and get ready to castle.",
+   "The knight is attacked. Step back to a safe square that still watches the centre."
+  ]
+ },
+ {
+  "id": "si2",
+  "side": "w",
+  "name": "White vs Sicilian: Alapin",
+  "isNew": true,
+  "moves": [
+   "e4",
+   "c5",
+   "c3",
+   "Nf6",
+   "e5",
+   "Nd5",
+   "d4",
+   "cxd4",
+   "Nf3",
+   "Nc6",
+   "cxd4",
+   "d6",
+   "Bc4"
+  ],
+  "why": [
+   "Take the centre and open lines for your bishop and queen.",
+   "Get ready to push d4 and take back with a pawn.",
+   "Your e4 pawn is attacked. Push it and chase the knight.",
+   "Now build the centre you planned.",
+   "Bring a knight out first. The pawn on d4 can wait: you will win it back.",
+   "Take the pawn back. You now have two pawns in the centre.",
+   "Bring the bishop out and attack the knight on d5."
+  ]
+ },
+ {
+  "id": "fr1",
+  "side": "w",
+  "name": "White vs French: Advance",
+  "isNew": true,
+  "moves": [
+   "e4",
+   "e6",
+   "d4",
+   "d5",
+   "e5",
+   "c5",
+   "c3",
+   "Nc6",
+   "Nf3",
+   "Qb6",
+   "a3"
+  ],
+  "why": [
+   "Take the centre and open lines for your bishop and queen.",
+   "Black left the centre to you. Take it with two pawns.",
+   "Push on and take space. Black's bishop on c8 is shut in.",
+   "Black attacks d4. Hold it with a pawn.",
+   "Guard d4 again and bring a knight out.",
+   "Get ready to push b4 and win space on the queen's side."
+  ]
+ },
+ {
+  "id": "ck1",
+  "side": "w",
+  "name": "White vs Caro-Kann: Exchange",
+  "isNew": true,
+  "moves": [
+   "e4",
+   "c6",
+   "d4",
+   "d5",
+   "exd5",
+   "cxd5",
+   "Bd3",
+   "Nc6",
+   "c3",
+   "Nf6",
+   "Bf4",
+   "Bg4",
+   "Qb3"
+  ],
+  "why": [
+   "Take the centre and open lines for your bishop and queen.",
+   "Black left the centre to you. Take it with two pawns.",
+   "Trade pawns for a simple, open game.",
+   "Take the best diagonal first, so Black's bishop cannot go to f5.",
+   "Black attacks d4. Hold it with a pawn.",
+   "Bring the bishop out to an active square.",
+   "Your queen is attacked. Go to b3, where it hits two pawns: b7 and d5."
+  ]
+ },
+ {
+  "id": "sd1",
+  "side": "w",
+  "name": "White vs Scandinavian",
+  "isNew": true,
+  "moves": [
+   "e4",
+   "d5",
+   "exd5",
+   "Qxd5",
+   "Nc3",
+   "Qa5",
+   "d4",
+   "Nf6",
+   "Nf3",
+   "c6",
+   "Bc4",
+   "Bf5",
+   "Bd2"
+  ],
+  "why": [
+   "Take the centre and open lines for your bishop and queen.",
+   "Take the pawn. Black's queen must come out early to win it back.",
+   "Bring a knight out and attack the queen. You gain time.",
+   "Take the centre and open the way for your bishop.",
+   "Bring the other knight out and watch e5.",
+   "The bishop aims at f7, the weakest square near Black's king.",
+   "Line the bishop up against the queen. Now your knight can jump with a threat."
+  ]
+ },
+ {
+  "id": "lo1",
+  "side": "w",
+  "name": "London System",
+  "isNew": true,
+  "moves": [
+   "d4",
+   "d5",
+   "Bf4",
+   "Nf6",
+   "e3",
+   "c5",
+   "c3",
+   "Nc6",
+   "Nd2",
+   "e6",
+   "Ngf3",
+   "Bd6",
+   "Bg3"
+  ],
+  "why": [
+   "Take the centre and open the way for your dark bishop.",
+   "Bring the bishop out before the e pawn shuts it in.",
+   "Hold d4 and open the way for your other bishop.",
+   "Black attacks d4. Hold it with a second pawn.",
+   "Bring the knight out without blocking the c pawn.",
+   "Bring the other knight out and watch e5.",
+   "Black wants to trade bishops. Step back and let Black come to you."
+  ]
+ },
+ {
+  "id": "qg1",
+  "side": "w",
+  "name": "Queen’s Gambit: Declined",
+  "isNew": true,
+  "moves": [
+   "d4",
+   "d5",
+   "c4",
+   "e6",
+   "Nc3",
+   "Nf6",
+   "Bg5",
+   "Be7",
+   "e3",
+   "O-O",
+   "Nf3",
+   "h6",
+   "Bh4"
+  ],
+  "why": [
+   "Take the centre and open the way for your dark bishop.",
+   "Attack the d5 pawn from the side. If Black takes, you can win the pawn back.",
+   "Bring a knight out and press d5.",
+   "Pin the knight that guards d5.",
+   "Hold d4 and open the way for your other bishop.",
+   "Bring the other knight out and watch e5.",
+   "Step back and keep the pin."
+  ]
+ },
+ {
+  "id": "qg2",
+  "side": "w",
+  "name": "Queen’s Gambit: Accepted",
+  "isNew": true,
+  "moves": [
+   "d4",
+   "d5",
+   "c4",
+   "dxc4",
+   "e3",
+   "Nf6",
+   "Bxc4",
+   "e6",
+   "Nf3",
+   "c5",
+   "O-O"
+  ],
+  "why": [
+   "Take the centre and open the way for your dark bishop.",
+   "Attack the d5 pawn from the side. If Black takes, you can win the pawn back.",
+   "Open the way for your bishop to win the pawn back.",
+   "Take the pawn back. The bishop aims at f7.",
+   "Bring a knight out and guard d4.",
+   "Castle. Your king is safe and your rook joins the game."
+  ]
+ },
+ {
+  "id": "ki1",
+  "side": "w",
+  "name": "White vs King’s Indian",
+  "isNew": true,
+  "moves": [
+   "d4",
+   "Nf6",
+   "c4",
+   "g6",
+   "Nc3",
+   "Bg7",
+   "e4",
+   "d6",
+   "Nf3",
+   "O-O",
+   "Be2",
+   "e5",
+   "O-O"
+  ],
+  "why": [
+   "Take the centre and open the way for your dark bishop.",
+   "Take more space in the centre.",
+   "Bring a knight out and get ready for e4.",
+   "Black lets you have the centre. Take it with three pawns.",
+   "Bring the other knight out and guard d4.",
+   "Bring the bishop to a safe square and get ready to castle.",
+   "Castle before the centre opens."
+  ]
+ },
+ {
+  "id": "sl1",
+  "side": "w",
+  "name": "White vs Slav",
+  "isNew": true,
+  "moves": [
+   "d4",
+   "d5",
+   "c4",
+   "c6",
+   "Nf3",
+   "Nf6",
+   "Nc3",
+   "dxc4",
+   "a4",
+   "Bf5",
+   "e3",
+   "e6",
+   "Bxc4"
+  ],
+  "why": [
+   "Take the centre and open the way for your dark bishop.",
+   "Attack the d5 pawn from the side. If Black takes, you can win the pawn back.",
+   "Bring a knight out and watch e5.",
+   "Bring the other knight out and press d5.",
+   "Stop Black from holding the extra pawn with b5.",
+   "Open the way for your bishop to take on c4.",
+   "Take the pawn back. The pawns are level and your pieces are out."
+  ]
+ },
+ {
+  "id": "b1",
+  "side": "b",
+  "name": "Black vs Italian",
+  "isNew": false,
+  "moves": [
+   "e4",
+   "e5",
+   "Nf3",
+   "Nc6",
+   "Bc4",
+   "Bc5",
+   "c3",
+   "Nf6",
+   "d3",
+   "d6",
+   "O-O",
+   "O-O"
+  ],
+  "why": [
+   "Meet the pawn in the centre and open lines for your pieces.",
+   "Guard the e5 pawn and bring a knight out.",
+   "Put the bishop on its best diagonal, aiming at f2.",
+   "Bring the knight out and attack the e4 pawn.",
+   "Guard e5 again and open the way for your other bishop.",
+   "Castle. Your king is safe and your rook joins the game."
+  ]
+ },
+ {
+  "id": "b2",
+  "side": "b",
+  "name": "Black vs Ruy Lopez",
+  "isNew": false,
+  "moves": [
+   "e4",
+   "e5",
+   "Nf3",
+   "Nc6",
+   "Bb5",
+   "a6",
+   "Ba4",
+   "Nf6",
+   "O-O",
+   "Be7",
+   "Re1",
+   "b5",
+   "Bb3",
+   "d6"
+  ],
+  "why": [
+   "Meet the pawn in the centre and open lines for your pieces.",
+   "Guard the e5 pawn and bring a knight out.",
+   "Ask the bishop a question. It must step back or trade.",
+   "Bring the knight out and attack the e4 pawn.",
+   "Block the e file before White's rook comes, and get ready to castle.",
+   "White now threatens to take your knight and then the e5 pawn. Push the bishop away.",
+   "Guard e5 for good and open the way for your bishop."
+  ]
+ },
+ {
+  "id": "b3",
+  "side": "b",
+  "name": "Black: Queen’s Gambit Declined",
+  "isNew": false,
+  "moves": [
+   "d4",
+   "d5",
+   "c4",
+   "e6",
+   "Nc3",
+   "Nf6",
+   "Bg5",
+   "Be7",
+   "e3",
+   "O-O",
+   "Nf3",
+   "h6"
+  ],
+  "why": [
+   "Meet the pawn in the centre and stop e4.",
+   "Hold the d5 pawn with a pawn. Your centre stays strong.",
+   "Bring a knight out and guard d5 again.",
+   "Break the pin on your knight and get ready to castle.",
+   "Castle. Your king is safe and your rook joins the game.",
+   "Ask the bishop where it is going. Your king also gets some air."
+  ]
+ },
+ {
+  "id": "b4",
+  "side": "b",
+  "name": "Black vs London",
+  "isNew": false,
+  "moves": [
+   "d4",
+   "d5",
+   "Bf4",
+   "Nf6",
+   "e3",
+   "e6",
+   "Nf3",
+   "c5",
+   "c3",
+   "Nc6"
+  ],
+  "why": [
+   "Meet the pawn in the centre and stop e4.",
+   "Bring a knight out. It watches e4 and d5.",
+   "Open the way for your bishop and hold d5.",
+   "Hit White's centre from the side and gain space.",
+   "Bring the knight out behind the c pawn and add pressure on d4."
+  ]
+ },
+ {
+  "id": "b5",
+  "side": "b",
+  "name": "Black vs Scotch",
+  "isNew": true,
+  "moves": [
+   "e4",
+   "e5",
+   "Nf3",
+   "Nc6",
+   "d4",
+   "exd4",
+   "Nxd4",
+   "Nf6",
+   "Nc3",
+   "Bb4",
+   "Nxc6",
+   "bxc6",
+   "Bd3",
+   "d5"
+  ],
+  "why": [
+   "Meet the pawn in the centre and open lines for your pieces.",
+   "Guard the e5 pawn and bring a knight out.",
+   "Take the pawn. If you leave it, White takes on e5.",
+   "Bring the knight out and attack the e4 pawn.",
+   "Pin the knight that guards e4.",
+   "Take back with the b pawn. It will back up your d5 push.",
+   "Strike in the centre before White has castled."
+  ]
+ },
+ {
+  "id": "b6",
+  "side": "b",
+  "name": "Black vs the Knight Attack",
+  "isNew": true,
+  "moves": [
+   "e4",
+   "e5",
+   "Nf3",
+   "Nc6",
+   "Bc4",
+   "Nf6",
+   "Ng5",
+   "d5",
+   "exd5",
+   "Na5",
+   "Bb5+",
+   "c6",
+   "dxc6",
+   "bxc6"
+  ],
+  "why": [
+   "Meet the pawn in the centre and open lines for your pieces.",
+   "Guard the e5 pawn and bring a knight out.",
+   "Bring the knight out and attack the e4 pawn.",
+   "White attacks f7 twice. Block the bishop with a pawn.",
+   "Do not take back on d5 with the knight: White can then sacrifice on f7. Attack the bishop.",
+   "Block the check with a pawn and attack the bishop.",
+   "Take back and attack the bishop again. You are a pawn down, but your pieces come out fast."
+  ]
+ },
+ {
+  "id": "b7",
+  "side": "b",
+  "name": "Black: Sicilian Dragon",
+  "isNew": true,
+  "moves": [
+   "e4",
+   "c5",
+   "Nf3",
+   "d6",
+   "d4",
+   "cxd4",
+   "Nxd4",
+   "Nf6",
+   "Nc3",
+   "g6",
+   "Be2",
+   "Bg7",
+   "O-O",
+   "O-O"
+  ],
+  "why": [
+   "Fight for the d4 square from the side and keep your centre pawns at home.",
+   "Stop e5 and open the way for your bishop.",
+   "Trade a side pawn for a centre pawn. The c file opens for your rook.",
+   "Attack e4, so White must guard it with the knight.",
+   "Make a home for your bishop on the long diagonal.",
+   "The bishop aims down the whole board at White's centre.",
+   "Castle. Your king is safe and your rook joins the game."
+  ]
+ },
+ {
+  "id": "b8",
+  "side": "b",
+  "name": "Black: French vs the Advance",
+  "isNew": true,
+  "moves": [
+   "e4",
+   "e6",
+   "d4",
+   "d5",
+   "e5",
+   "c5",
+   "c3",
+   "Nc6",
+   "Nf3",
+   "Qb6",
+   "Be2",
+   "cxd4",
+   "cxd4",
+   "Nh6"
+  ],
+  "why": [
+   "Get ready to push d5 with a pawn behind it.",
+   "Attack the e4 pawn and claim your share of the centre.",
+   "Attack the base of White's pawn chain.",
+   "Add a second attacker on d4.",
+   "A third attacker on d4. The queen also eyes b2.",
+   "Trade now. The c file opens and d4 stays a target.",
+   "The knight heads for f5, where it attacks d4 once more."
+  ]
+ },
+ {
+  "id": "b9",
+  "side": "b",
+  "name": "Black: Caro-Kann",
+  "isNew": true,
+  "moves": [
+   "e4",
+   "c6",
+   "d4",
+   "d5",
+   "Nc3",
+   "dxe4",
+   "Nxe4",
+   "Bf5",
+   "Ng3",
+   "Bg6",
+   "Nf3",
+   "Nd7"
+  ],
+  "why": [
+   "Get ready to push d5 with a pawn behind it.",
+   "Attack the e4 pawn and claim your share of the centre.",
+   "Trade the centre pawn and free your game.",
+   "Bring the bishop out with an attack on the knight, before e6 shuts it in.",
+   "The bishop is attacked. Step back and stay on the good diagonal.",
+   "Stop White's knight from jumping to e5."
+  ]
+ },
+ {
+  "id": "b10",
+  "side": "b",
+  "name": "Black: Scandinavian",
+  "isNew": true,
+  "moves": [
+   "e4",
+   "d5",
+   "exd5",
+   "Qxd5",
+   "Nc3",
+   "Qa5",
+   "d4",
+   "Nf6",
+   "Nf3",
+   "c6",
+   "Bc4",
+   "Bf5"
+  ],
+  "why": [
+   "Challenge the e4 pawn at once.",
+   "Take the pawn back.",
+   "The queen is attacked. Go to a5, where it is safe and still active.",
+   "Bring a knight out. It watches e4 and d5.",
+   "Give your queen a way home and guard d5.",
+   "Bring the bishop out before e6 shuts it in."
+  ]
+ },
+ {
+  "id": "b11",
+  "side": "b",
+  "name": "Black: King’s Indian",
+  "isNew": true,
+  "moves": [
+   "d4",
+   "Nf6",
+   "c4",
+   "g6",
+   "Nc3",
+   "Bg7",
+   "e4",
+   "d6",
+   "Nf3",
+   "O-O",
+   "Be2",
+   "e5"
+  ],
+  "why": [
+   "Bring a knight out and stop e4 for now.",
+   "Make a home for your bishop on the long diagonal.",
+   "The bishop aims down the whole board at White's centre.",
+   "Stop e5 and get ready for your own push in the centre.",
+   "Castle first. Your king is safe before the fight starts.",
+   "Now strike at White's big centre."
+  ]
+ },
+ {
+  "id": "b12",
+  "side": "b",
+  "name": "Black: Slav",
+  "isNew": true,
+  "moves": [
+   "d4",
+   "d5",
+   "c4",
+   "c6",
+   "Nf3",
+   "Nf6",
+   "Nc3",
+   "dxc4",
+   "a4",
+   "Bf5",
+   "e3",
+   "e6"
+  ],
+  "why": [
+   "Meet the pawn in the centre and stop e4.",
+   "Hold d5 with a pawn and keep the diagonal open for your bishop.",
+   "Bring a knight out and guard d5 again.",
+   "Take the pawn now. White must spend time to win it back.",
+   "Bring the bishop out before e6 shuts it in. It also stops e4.",
+   "Open the way for your other bishop and get ready to castle."
+  ]
+ },
+ {
+  "id": "b13",
+  "side": "b",
+  "name": "Black: Nimzo-Indian",
+  "isNew": true,
+  "moves": [
+   "d4",
+   "Nf6",
+   "c4",
+   "e6",
+   "Nc3",
+   "Bb4",
+   "e3",
+   "O-O",
+   "Bd3",
+   "d5",
+   "Nf3",
+   "c5"
+  ],
+  "why": [
+   "Bring a knight out and stop e4 for now.",
+   "Open the way for your bishop.",
+   "Pin the knight, so White cannot push e4.",
+   "Castle. Your king is safe and your rook joins the game.",
+   "Claim your share of the centre.",
+   "Hit d4 from the side as well."
+  ]
+ }
+]

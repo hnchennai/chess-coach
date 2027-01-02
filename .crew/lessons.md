@@ -49,3 +49,63 @@ Numbers: slices 2 (PR 8, PR 9), blockers 0 in review, 1 fault found by the owner
 - L25 [friction][Phase 5] The first PR test build could not be installed: its version (CI run number) was lower than the release already on the phone. Rule: before asking for a phone test, push the branch so the build number is above the latest release, and give the direct artifact link. Scope: project. Confidence: high.
 - L26 [friction][Phase 5] "Tested, works fine" referred to the release, not the PR build. Rule: when asking for a device test, name the exact version to look for in the app and ask which version was tested before acting on the answer. Scope: crew. Confidence: medium.
 - L27 [questions][Phase 0] The owner asked "why did we make it public?" after the switch. The licence choice had been explained once, several steps earlier. Rule: at an irreversible checkpoint, restate in two lines why it is being done and what it exposes, right at the point of asking. Scope: crew. Confidence: medium.
+
+---
+
+The entries below, from 23 Nov to 27 Dec 2026, were written on 1 Jan 2027, after the fact. Sources: the fix-round files in this folder, the commit messages and the specs. The PR texts were not read. What nobody wrote down at the time is marked "not recorded". From here on, an entry is added before the last PR of a run is merged.
+Slice scores are not given below: CI results and 7-day checks were mostly not recorded, and for several slices it is open whether an approved point was changed. Where the specs do not name a size, it is judged from the work.
+
+## 2026-11-23 chess-coach board screens: G1, G2a, G2d, G2b, G2c (size L, PRs #12 to #16)
+Numbers: slices 5, blockers 1 (G2a), overridden: not recorded, fix rounds 8 (G1 2, G2a 2, G2d 1, G2b 2, G2c 1), CI reds: not recorded, corrections after gate at least 2 (D50 replaced at every width by G-D35, "Back to my game" renamed by G-D29), escapes: not checked. F3b (#11, the ads banner) went in just before: two reviews, no blocker, 2 fix rounds.
+Slice scores: not given.
+User verdict: not recorded.
+- L28 [rework][Phase 4] G2a's blocker: after a Learn end card, the tip and the ad banner could sit over a game that was still going on. The rule asked whether an end card was up, not what was on the board. Rule: a rule for an overlay or an ad starts from what the screen holds at that moment, and is tested for every way to get there. Scope: app. Confidence: high.
+- L29 [rework][Phase 4] In G1, G2a and G2b the second round repaired what the first round's fixes had broken or left behind: a piece tag cut off at the edge, a page left scrolled, a resumed drill that opened nothing. Rule: the delta review answers one fixed question first: what can happen now that could not happen before this fix? Seen since in two other apps. Scope: crew. Confidence: high.
+- L30 [rework][Phase 3] Two kinds of test proved little. In G1 a limit was set just above what had been measured from one easy camera angle. In G2a waits in seconds failed on a busy machine, and in G2b a test leaned on how many times one tap redraws the screen. Rule: a limit comes from what a person can accept, and is checked at the worst view. A test waits for the event it is about, not for the clock. Scope: crew. Confidence: high.
+
+## 2026-11-24 chess-coach Play listing and daily puzzle: F4 prep, D1, D2 (size M each, PRs #17 to #20)
+Numbers: slices 3, plus a plan change (#18), blockers 0 named, fix rounds 3 (one each), with one more small review fix in D1 and in D2, CI reds: not recorded, corrections after gate 1 (the 14-day closed test became a short internal test), escapes: not checked.
+Slice scores: not given.
+User verdict: not recorded.
+- L31 [rework][Phase 4] D1 wrote to the synced profile while Home was being drawn. Opening the app on an old device would have made its old settings win the next merge. Rule: drawing a screen never writes to a synced record. A test opens the app on a new day and checks that the record's time did not change. Extends L1. Scope: crew. Confidence: high.
+- L32 [win][Phase 4] A reviewer read the store listing against the app and found claims that went too far. Rule: every claim in a listing, a landing page or a help text is checked against the running app by someone who did not write it. Scope: crew. Confidence: high.
+- L33 [correction][Phase 1] The 14-day test with 12 testers was planned and written up, then dropped. It is asked of personal accounts, and the owner chose an organization account. Rule: settle the account type first, then read the store's rules for that type. Extends L7. Scope: crew. Confidence: medium.
+
+## 2026-11-27 chess-coach small slices: D52, G3, D53 and a test repair (size S to M, PRs #25, #26, #28, #29)
+Numbers: slices 3 plus #26, fix rounds 2 recorded (G3), blockers: not recorded, CI reds: not recorded, corrections after gate 1 (D52 amends D49), escapes 1, found later (D53's missed lines, L35).
+Slice scores: not given.
+User verdict: not recorded.
+- L34 [friction][Phase 5] Three browser tests had gone stale on main by 27 Nov (#26), and one more from 14 to 24 Dec (#54). CI builds the Android app, but of the app's own 44 unit test files it runs one, and no browser test. Rule: CI runs the whole unit suite on every push, and the browser suite before a merge or once a day. Scope: crew. Confidence: high.
+- L35 [escape][Phase 3] D53 took engine words and ratings out of later course text. Two lines were missed and fixed two weeks later (D54, #49). The test covered course units and one card, not the roadmap and the step texts. It is L8 again. Rule: the search for a banned word runs as a test over every text the app can show. Scope: crew. Confidence: high.
+
+## 2026-12-01 chess-coach friend challenges: FC1 to FC5 and FC6a (size L, PRs #21 to #24, #27, #30)
+Numbers: slices 6, blockers 1 (FC4, found by both reviewers), overridden: not recorded, fix rounds 13 (FC1 2, FC2 2, FC3 2, FC4 2, FC5 2, FC6a 3), CI reds: not recorded, corrections after gate at least 3 (FC-D3 by FC-D30, nicknames kept out of the cloud save by FC-D29, FC-D28 widened by FC-D33), owner decisions made after a slice was built 21 (FC-D21, D22, D25 to D36, D39 to D41, D46 to D49), escapes: not checked (the feature is behind a switch).
+Slice scores: not given.
+User verdict: not recorded.
+- L36 [rework][Phase 0] "Delete my data" took most of five rounds (FC2's two, FC6a's three). A sign-in stays valid for an hour after the delete, so a late call could bring data back. A delete that stopped halfway had to be finished. Calls already under way at the tap had to be held. Rule: an action that cannot be undone gets a table before any code: each step, and what happens if it fails, is cut off, or meets a call already under way. Scope: crew. Confidence: high. Severe: personal data, caught before the merge.
+- L37 [rework][Phase 4] FC1's sync asked for "everything after time T". A change gets its time before it is saved, so a slow save could be skipped for good. Rule: a sync cursor stays behind the clock by more than the longest write, answers may overlap, and the app keeps the higher version. Scope: crew. Confidence: high.
+- L38 [rework][Phase 4] FC4's blocker: a friend's game was a new way to use the board, with many ways out, and one of them wiped an unfinished game with one tap. Rule: a new mode on a shared screen lists every way in and out, leaves through one function, and has a test per way that what was waiting is still there. Extends L14 and L18. Scope: crew. Confidence: high. Severe: lost progress, caught before the merge.
+- L39 [win][Phase 3] FC3's browser tests ran the real server rules on an in-memory store behind a fake host. Rule: a fake back end in tests runs the real rules, or one contract test runs the same cases against both. Scope: crew. Confidence: high.
+
+## 2026-12-03 chess-coach 3D character sets: nine sets, M3D to H3D (size M each, PRs #31 to #39)
+Numbers: slices 9 in three days, blockers: not recorded, fix rounds: not recorded, CI reds: not recorded, escapes: not checked. The owner approved a figure sheet per set.
+Slice scores: not given.
+User verdict: not recorded.
+- L40 [win][Phase 2] Every set followed one recipe: a cast table, an approved figure sheet, one new file, and a fixture test that the earlier sets still build exactly as before (L16). No rework is recorded. Rule: settle the recipe on the first of a series and keep it for the rest. Scope: crew. Confidence: medium.
+
+## 2026-12-11 chess-coach full screen board, UX review and polish: FS1, FS2, U0, U2 to U7, D54 (size L, PRs #40 to #49)
+Numbers: slices 10, blockers: not recorded, fix rounds 12 recorded (FS1 2, FS2 2, U2 2, U3 2, U4 1, U5 2, U6 1, none for U0, U7 and D54), CI reds: not recorded, corrections after gate 2 (Reset view moved off the 3D picture, FS-D15, and U5's criterion 3 withdrawn), escapes 2, both fixed here (U0, and the move dots in U6).
+Slice scores: not given.
+User verdict: not recorded.
+- L41 [win][Phase 4] A UX review on 3 Dec was not tied to one slice. It gave at least 11 findings, on puzzles, Home, the set picker, text and sound, and slices U2 to U5 came from them. One: after a puzzle on a 360 by 800 phone, Next was below the screen, though L15 was already a rule. Rule: after every 8 to 10 UI slices, and before a store launch, one review walks the whole app at the smallest phone size, tied to no diff. Scope: crew. Confidence: high.
+- L42 [escape][Phase 3] Hint 3's chip showed the word "undefined" (U0). Four places built the same move by hand, without the piece. Rule: one function builds each shared shape, and the browser tests fail when "undefined", "null" or "NaN" shows on a page. Scope: crew. Confidence: high. Severe: customer-facing.
+- L43 [escape][Phase 4] A green move dot could not be seen on dark green marble. The owner found it on his phone. Rule: when boards, themes or skins change, screenshots show the marks on top (selected, last move, hint, dots) on the darkest and the lightest theme. Scope: crew. Confidence: high.
+
+## 2026-12-27 chess-coach puzzle bank, voice, own mistakes, sprint, brought games, openings: P1, RS1, LM1, PS1, BG1, OT1, OT2 (size L, PRs #50 to #57)
+Numbers: slices 7, plus a test repair (#54), blockers: not recorded, fix rounds 11 recorded (P1 1, RS1 2, LM1 2, PS1 2, BG1 1, OT1 2, OT2 1), CI reds: not recorded, escapes: not checked.
+Slice scores: not given.
+User verdict: not recorded.
+- L44 [win][Phase 0] A comparison with five other chess apps on 11 Dec put numbers on the gaps (353 puzzles, no checkmate puzzles, a silent coach). The first two slices of this run, P1 and RS1, came from it. Rule: before a growth phase, measure the app against four or five others and start with the weakest numbers. Scope: crew. Confidence: medium.
+- L45 [rework][Phase 4] New synced fields needed a second look at merging: an old copy that won (LM1), a clock that ran ahead (OT1). Rule: each new synced field ships with a merge table (older copy, newer copy, both changed, wrong clock, unknown value) and one test per row. Extends L1 and L2. Scope: crew. Confidence: high.
+- L46 [friction][Phase 3] One test dealt a random puzzle and failed about 4 times in 100 (RS1). Rule: a test deals fixed cases. A random one prints its seed. Scope: crew. Confidence: high.
+- L47 [friction][Phase 7] 47 PRs (#11 to #57) went by with no entry here, and from 26 Nov no crew file was committed. One commit names a fix-round file that is not in the repo. Rule: a run is not closed until its entry is in this file, on the last PR's branch. Scope: crew. Confidence: high.
